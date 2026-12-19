@@ -1,0 +1,6 @@
+*
+!pom.xml
+!mvnw
+!.mvn/
+!src/
+src/test/

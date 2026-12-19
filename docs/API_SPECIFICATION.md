@@ -1,0 +1,194 @@
+# REST contract proposal
+
+Phase 1 introduced GET /api/v1/health as a read-only infrastructure probe on the development origin. No credentials, body, parameters or replay key. Return 200 with {"status":"UP"} when the migrated marker is readable, otherwise 503 with {"status":"DOWN"}. This probe uses a fixed health payload outside the business Problem Details contract. GET /internal/live and optional GET /internal/openapi are for direct internal access only. Phase 2 sessions and Phase 3 organization administration are also available. Other routes remain denied.
+
+Base /api/v1/ (append paths below without duplicating slash). Spring DTOs, JSON UTF-8, generated OpenAPI client planned. No entity binding. Each row inherits the following contract, including error and concurrency rules. [Schema](DATABASE_SCHEMA.md) supplies enum literals. [Questions](OPEN_QUESTIONS.md) gate unresolved actions.
+
+## Contract shared by all routes
+
+- P public, U authenticated principal, I isolated identity/operator interface (never expose provisioning on public ingress), O selected organization, B selected branch, C explicit authorized branches within one organization defaulting to selected branch. + requires all grants. Follow [scope resolution](MULTI_TENANCY.md), require X-Context-Revision from Session on O/B/C, reauthorize every replay. Organization administration requires organization authority. Clinical decisions also require qualified assignment. Require patient.notes for restricted notes, discount.apply for discounts and invoice.correct for financial cancellation adjustments. Dashboard sections require underlying read grants. Never accept tenant ownership fields.
+- {id} is the preceding resource UUID. GET fields are query parameters, other fields JSON body except multipart. — empty. ? optional, others required, PATCH accepts nonempty subset. Reject unknown fields, blank required strings, malformed UUIDs, unsupported enums, invalid dates, duplicate IDs, oversized collections and forbidden fields. Validate referenced IDs in scope. RFC 3339 timestamps with offset, YYYY-MM-DD business dates in branch zone, half-open from/to, reject inverted intervals. Money and precise numeric values are plain decimal strings, no exponent or nonfinite values.
+- [] means paged {items,page,size,total} after authorization. Optional page zero-based default 0, size 1–100 default 25, sort createdAt or -createdAt with id tie-break (directory lists also name, worklist dueAt, permissions code only). Default newest first except permissions by code. Only listed filters, exact match except q/name prefix. Mask search and barcode parameters from logs.
+- Default success 200, explicit override in row, 204 empty. GET and patient search/quote are read-only consistent snapshots without replay keys. PDF application/pdf private no-store. Require CSRF header on unsafe methods. Login, reset, recovery, context, lock, unlock, reauthentication and logout use locked session/token transitions, no automatic retry, recheck state after disconnect. Other mutations require Idempotency-Key UUID, including uploads and provisioning (operator journal before tenant creation). Serialize by scope, actor, method and canonical path plus key, hash normalized payload and expected versions. Same hash returns original status and safe DTO reconstructed from immutable references or protected stored response, different hash 409. Recheck rights before replay. Never persist reset secrets in replay data.
+- Mutable targets including nested commands require expectedVersion integer in body (0 for first draft). Use invoice version for payment/refund, order version for item cancellation and releases including amendments, result version for clinical changes, employee version for grants. For immutable original or rejected parent lock it and check child uniqueness. Creation without parent uses unique constraints. Append by code under locked parent or scoped unique revision. Resolve replay before stale checks. Lock and recheck business state, audit in same transaction. See [billing](BILLING_ENGINE.md) and [release](REPORT_ENGINE.md).
+- Every route can return 400 malformed/missing headers, 403 CSRF or grant failure, 422 invalid fields/domain policy, 429 throttle, 500 sanitized failure or 503 dependency outage. Protected calls add 401 expired session, 404 absent or concealed target, 409 context conflict. All writes add 409 duplicate, stale version, ineligible transition or replay mismatch. Use [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457.html) application/problem+json with stable code, correlationId and optional errors array of field/code pairs. No patient data. Retry uncertain writes only with original key.
+
+### Version and permission details
+
+For branches, employees, roles, patients, tests, invoices, specimens and jobs use the named resource version. Organization settings use the configuration version. For price publication, packages and templates supply the latest revision of the scoped series as expectedVersion, zero on first publication. Return version on Order, Result, Invoice, Employee, Organization, Test, Branch, Role, Patient, Specimen and Job. Report and order projections expose orderVersion for release commands. The invoice detail supplies invoice version for refunds. Commands returning only a child DTO require a fresh parent read before the next write. Return the new context revision after selection. For patient search use only documented criteria and paging fields in the JSON body.
+
+Use organization authority for organization-wide settings, employee lifecycle, shared roles, branch creation and organization defaults. Branch grant replacement uses employee.manage in the target branch and the delegation checks in [security](SECURITY_ARCHITECTURE.md). Booking and quote require catalog.read and price.read, booking also requires patient.read. Gate review queues by result.verify, report.authorize or report.release according to the requested stage. A patient.create caller without patient.read receives a duplicate warning without candidate details. Clinical return, reopen and release follow [report rules](REPORT_ENGINE.md).
+
+## Endpoint inventory
+
+Method and path | Scope and permission | Input | Success DTO | Purpose and additional checks
+---|---|---|---|---
+GET /auth/csrf|P public|—|Token(token)|Create or refresh CSRF token, throttle anonymous sessions
+POST /auth/login|P public|login,password,otp?|Session|Authenticate active account, generic 401 on mismatch
+POST /auth/logout|U session|—|204|Invalidate current session even after membership loss
+POST /auth/lock|U session|—|204|Lock workstation until verified unlock
+POST /auth/unlock|U session|password,otp?|Session|Verify credentials, rotate session
+POST /auth/reauth|U session|password,otp?|Session|Renew recent authentication
+GET /workspace|B workspace.read|—|Workspace|Validate X-Context-Revision and return authorized branch label
+POST /auth/reset|P public|code,newPassword|204|Consume valid unused code, generic 422 otherwise
+GET /me|U session|—|Session|List own active memberships and granted branches only
+POST /context|U session|membershipId,branchId|Session|Select active pair, reject revoked selection
+Operator provision command|I organization.provision|verified operator, evidence, request key, host, laboratory, branch, owner|Organization and user references|No HTTP handler. See deployment guide.
+GET /organization|O organization.read|—|Organization|Show profile and defaults, redact management fields
+PATCH /organization|O organization.manage|Profile|Organization|Change settings, check timezone, currency continuity and number collisions
+GET /branches|O branch.read|active?|Branch[]|List granted branches only
+POST /branches|O branch.manage|BranchInput,managerId|201 Branch|Create unique code and authorized initial grant
+PATCH /branches/{id}|B branch.manage|BranchInput|Branch|Edit selected branch, block unsafe deactivation with open work
+GET /employees|O employee.manage|active?|Employee[]|List memberships, omit credentials
+POST /employees|O employee.manage|login,displayName,identityProofRef|201 Employee|Enroll verified identity, prevent duplicate membership or account takeover
+PATCH /employees/{id}|O employee.manage|active,displayName|Employee|Deactivate membership or edit profile, protect last manager
+PUT /employees/{id}/roles|B employee.manage|roleIds|Employee|Replace selected branch grants only, empty revokes, prohibit self-escalation
+GET /permissions|O role.manage|—|Permission[]|List delegable codes
+GET /roles|O role.manage|—|Role[]|List organization roles
+POST /roles|O role.manage|name,permissionCodes|201 Role|Create unique role with delegable permissions
+PUT /roles/{id}|O role.manage|name,permissionCodes|Role|Replace role after checking all affected grants
+POST /patients/search|O patient.read|name?,mobile?,patientNo?,page?,size?,sort?|PatientSummary[]|Find minimal matches, require one normalized criterion, mark potential duplicates
+POST /patients|O patient.create|PatientInput,duplicateReason?|201 Patient|Allocate patient number, 409 possible duplicate until reviewed
+GET /patients/{id}|O patient.read|—|Patient|Read demographics, gate notes separately
+PATCH /patients/{id}|O patient.update|PatientInput|Patient|Correct demographics with audit, preserve historical snapshots
+GET /patients/{id}/visits|B visit.read|from?,to?|Visit[]|List selected branch visits for exact patient
+GET /patients/{id}/reports|B report.read|from?,to?|Report[]|Return only released history for exact patient
+GET /doctors|O patient.read|name?|Doctor[]|Find active referring doctors
+POST /doctors|O doctor.manage|name,contact|201 Doctor|Register validated contact
+GET /catalog/departments|O catalog.read|—|Department[]|List departments
+POST /catalog/departments|O catalog.manage|code,name|201 Department|Create unique department code
+GET /catalog/tests|O catalog.read|q?,departmentId?,active?|Test[]|Find available codes and versions
+POST /catalog/tests|O catalog.manage|code,departmentId|201 Test|Reserve unique code inactive
+PATCH /catalog/tests/{id}|O catalog.manage|active|Test|Toggle only with approved version before activation
+POST /catalog/tests/{id}/versions|O catalog.publish|Definition|201 Definition|Publish validated immutable configuration, require qualified approval
+GET /catalog/tests/{id}/versions|O catalog.read|revision?|Definition[]|Read exact historical definitions
+GET /catalog/packages|O catalog.read|q?|Package[]|Find selectable packages
+POST /catalog/packages|O catalog.manage|code,name,testVersionIds|201 Package|Append revision, require unique active components
+GET /catalog/prices|B price.read|effectiveAt?|PriceList[]|Resolve scoped and default lists, flag missing price
+POST /catalog/prices|B price.manage|scope,currency,effectiveAt,entries|201 PriceList|Publish revision, require organization authority for default
+POST /estimates|B estimate.create|EstimateInput|201 Estimate|Save branch draft without patient registration
+GET /estimates|B estimate.read|estimateNo?,state?,from?,to?|EstimateSummary[]|Look up scoped history by exact number, effective state or creation date
+GET /estimates/{id}|B estimate.read|—|Estimate|Read original terms and permitted conversion reference
+PUT /estimates/{id}|B estimate.create+estimate.read|EstimateInput|Estimate|Replace draft only, 409 after issue
+POST /estimates/{id}/issue|B estimate.create+estimate.read|quoteDigest|Estimate|Allocate number once, require configured validity and matching current quote
+POST /estimates/{id}/cancel|B estimate.cancel+estimate.read|reason|Estimate|Require nonblank reason and unconverted active or expired document
+GET /estimates/{id}/file|B estimate.read|disposition|PDF|Private inline or attachment for issued snapshot, 409 unissued, 503 rendering unavailable
+POST /bookings/quote|B price.read|Selection or estimateId,estimateVersion|Quote|Resolve versions and discounts, reject missing or ambiguous policy
+POST /bookings|B order.create+invoice.create|patientId,doctorId?,priority,Selection or estimateAcceptance,quoteDigest|201 Booking|Commit walk-in visit through invoice and planned samples, 409 if quote changed
+GET /orders|B order.read|patientId?,from?,to?,priority?|Order[]|List branch bookings with progress
+GET /orders/{id}|B order.read|—|Order|Show items, events and report status without result values
+POST /order-items/{id}/cancel|B order.cancel|reason,approvalRef?|Order|Cancel eligible item and reconcile affected charges atomically
+GET /invoices|B invoice.read|state?,paymentStatus?,from?,to?|Invoice[]|List invoices with balances
+GET /invoices/{id}|B invoice.read|—|Invoice|Read snapshot, adjustments, tenders and refunds
+GET /invoices/{id}/file|B invoice.read|—|PDF|Print issued document with lifecycle marking
+POST /invoices/{id}/payments|B payment.collect|tenders|201 Settlement|Record positive unique tenders atomically within balance
+GET /payments/{id}/receipt|B invoice.read|—|PDF|Print committed receipt only
+POST /payments/{id}/refunds|B refund.approve|amount,reason,approvalRef|201 Refund|Check eligible amount and authority under invoice lock
+POST /invoices/{id}/adjustments|B invoice.correct|lines,reason,approvalRef|201 Adjustment|Apply authorized signed deltas to original lines, reject invalid totals
+POST /invoices/{id}/cancel|B invoice.cancel|reason,approvalRef|Invoice|Reverse eligible lines, block unresolved settlements
+GET /collections|C collections.read|date,branchIds?|Collections|Reconcile by method and business date
+GET /specimens|B sample.read|state?,barcode?,from?,to?|Specimen[]|Collection queue or exact scan
+GET /specimens/{id}|B sample.read|—|Specimen|Track linked items, replacements and events
+GET /specimens/{id}/label|B sample.label|—|PDF|Print configured label only for eligible sample
+POST /specimens/{id}/collect|B sample.collect|Scan|Specimen|Require pending sample and matching patient
+POST /specimens/{id}/receive|B sample.receive|Scan|Specimen|Require collected identity and correct branch
+POST /specimens/{id}/reject|B sample.reject|Scan,reason|Specimen|Require eligible state, stop dependent work
+POST /specimens/{id}/recollect|B sample.collect|reason|201 Specimen|Create single linked replacement for rejected sample
+POST /specimens/{id}/events|B sample.process|Scan,state,reason?|Specimen|Advance processing or approved cancellation/disposal only
+GET /worklist|B worklist.read|departmentId?,date?,priority?,barcode?,overdue?|Task[]|List pending items with identity and deadlines
+GET /order-items/{id}/results|B result.read|revision?|Result[]|Read exact item history and flags
+PUT /order-items/{id}/result-draft|B result.enter|specimenIds,values,observations?,reason?|Result|Append manual revision, validate links and types, reject submitted edits
+POST /order-items/{id}/submit|B result.enter|revision|Result|Require complete current draft and approved interpretation
+POST /order-items/{id}/critical-events|B result.acknowledge|revision,valueId,action,recipient,occurredAt,details|201 CriticalEvent|Record communication or acknowledgment against flagged value
+GET /reviews|B result.read|state,departmentId?|Review[]|Queue submitted or verified versions within review authority
+POST /order-items/{id}/return|B result.verify|revision,reason|Result|Return submitted version for new draft with reason
+POST /order-items/{id}/verify|B result.verify|revision|Result|Verify exact submitted revision with qualification checks
+POST /order-items/{id}/authorize|B report.authorize|revision|Result|Bind signer to verified revision after clinical gates
+POST /order-items/{id}/reopen|B report.amend|revision,reason,originalReportId?|Result|Start correction revision, preserve prior authorization and released evidence
+POST /files|B template.manage|multipart file,purpose=LOGO,scope=BRANCH or ORGANIZATION|201 File|PNG up to 512 KiB. Default requires all-site authority. PDF deferred to Phase 11.
+GET /files/{id}|B template.manage|—|image/png|Audited private preview of a scoped logo.
+GET /templates|B template.read|scope?|Template[]|List accessible template versions
+POST /templates|B template.manage|name,scope,mode,layout,logoId?,backgroundId?|201 Template|Append approved version by name, validate assets and margins, default requires organization authority
+POST /orders/{id}/report-releases|B report.release|ReleaseInput|202 Report|Freeze eligible authorized set and queue once
+GET /reports|B report.read|orderId?,state?,from?,to?|Report[]|List scoped history and progress
+GET /reports/{id}|B report.read|—|Report|Poll release state and amendment links
+GET /reports/{id}/file|B report.read|disposition|PDF|Preview inline or download attachment, 409 unless released, 503 unavailable
+POST /reports/{id}/amendments|B report.amend+report.release|ReleaseInput,reason|202 Report|Link new authorized snapshot to released original
+GET /dashboard|C dashboard.read|date,branchIds?|Metrics|Return only independently permitted metrics
+GET /audit-events|C audit.read|from,to,actorId?,action?,entityId?,branchIds?|AuditEvent[]|Restrict organization events to organization authority
+GET /admin/jobs|B jobs.read|state?|Job[]|Return safe job summaries
+POST /admin/jobs/{id}/retry|B jobs.retry+report.release|reason|202 Job|Revalidate failed release and enqueue same target
+GET /admin/backups|O backup.read|—|BackupStatus|Read sanitized last check, no paths or restore credentials
+
+### Estimate contracts
+
+All routes inherit branch, CSRF, replay, error and validation rules. POST /bookings/quote remains read-only. Add optional estimateValidity to BranchInput (positive duration set by authorized branch administrator, no implicit default). Estimate writes use expectedVersion of the estimate for update, issue and cancellation. Creation has no parent. Require catalog.read and price.read for selection and current pricing. Apply discount.apply whenever a discount is requested.
+
+- EstimateInput contains Selection plus optional enquiryName and enquiryMobile. Validate supplied contact format, never require patientId. EstimateSummary(id,version,estimateNo?,state,createdAt,expiresAt?,currency,total). Estimate adds selection, optional contacts, issuedAt?, immutable quoted lines, gross, discount, tax, quoteDigest, orderId? and cancellationReason?. List filters include effective EXPIRED.
+- For conversion preview pass estimateId and estimateVersion instead of Selection to POST /bookings/quote with estimate.read and estimate.convert. Quote adds estimateId, estimateVersion, expired, termsChanged and reviewDigest binding original and current terms. Return 422 for unavailable components. Never accept client totals.
+- For conversion replace Selection in POST /bookings with estimateAcceptance {estimateId,estimateVersion,reviewDigest,agreed,confirmExpired,confirmChanged}. Retain patientId, priority, optional doctorId and current quoteDigest. Require estimate.read and estimate.convert in addition to normal booking permissions. agreed must be true and applicable flags explicitly true. Reject mixed input or missing confirmations (422), stale preview, already converted or cancelled estimate (409), concealed foreign branch (404). Booking adds estimateId on conversion. [Billing](BILLING_ENGINE.md) defines locks and replay.
+
+Example synthetic draft input
+
+~~~json
+{"items":[{"testVersionId":"00000000-0000-4000-8000-000000000005"}]}
+~~~
+
+## DTO dictionary
+
+Use camelCase. Named objects below specify exposed fields, not arbitrary JSON. Include id and createdAt for resources, version for mutable resources. Mini projections embedded in other resources omit private fields. Required configuration schemas must be approved before publishing OpenAPI.
+
+- Session(userId, contextRevision, membershipId?, branchId?, scopes[{organizationId,organizationName,membershipId,branchId,branchName,displayName,authorizationVersion,privileged,permissions}],lockSeconds,idleSeconds). Each scope is one allowed pair. Group by membershipId for the picker. Workspace(branchId,branchName). Token(token) is for CSRF only. Organization(name,contact,registration,accreditation,currency,timezone,numbering,logoId?,defaultTemplateId?,mobileRequired) uses Profile of same fields. BranchInput(code,name,contact,timezone,active,templateId?,numbering). Branch adds identity. Contact contains phone, address and optional email. Numbering contains kind, prefix and period rules. Employee(displayName,active,roleIds), Role(name,permissionCodes), Permission(code). User IDs are server verified, no password in employee DTO.
+- PatientInput(fullName,birthDate OR age{value,unit,observedOn},sex?,contacts[{kind,value}],doctorId?,restrictedNotes?). Apply organization mobile policy. PatientSummary(patientNo,fullName,ageDisplay,maskedMobile?,possibleDuplicate), Patient adds authorized input fields. Visit(visitNo,patientId,doctorId?,orderIds), Doctor(name,contact).
+- Department(code,name), Test(code,departmentId,active,currentVersionId?), Definition(name,departmentId,turnaroundSeconds,parameters[{code,label,kind,unit?,options?,formula?,ranges[{criteria,limits,critical?,display}]}],requirements[{material,instructions}],approvalRef). Output includes revision and child IDs. Package(code,name,revision,testVersionIds). PriceList(scope,currency,effectiveAt,entries[{testVersionId OR packageId,amount,taxPolicy}]). Scope ORGANIZATION or BRANCH. Validate positive duration, approved typed rule sets and complete dependencies. No executable strings.
+- Selection(items[{testVersionId OR packageId}],discount?{kind,value,approvalRef}). At least one distinct selection. Quote(currency,lines,gross,discount,tax,total,quoteDigest). Booking(visitId,orderId,invoiceId,specimenIds). Order(orderNo,visitId,priority,items[{id,testVersionId,state,dueAt}],events,reportStatus).
+- Invoice(invoiceNo,orderId,state,currency,lines,total,adjustments,payments,refunds,outstanding,paymentStatus). Price lines expose label,gross,discount,tax,total. Adjustment(lines[{lineId,delta}],reason). Settlement(payments[{id,receiptNo,tenderId,method,amount,reference?}],invoiceVersion,outstanding,paymentStatus). Request tenders omit server id and receiptNo. Refund(paymentId,amount,reason,invoiceVersion,outstanding). Collections(date,branchId,currency,billed,collected,refunded,net,outstanding,byMethod) per branch in a branches array.
+- Scan(barcode,patientId,occurredAt). Specimen(sampleNo,orderId,patientId,material,itemIds,state,replacesId?,events[{state,actorId,occurredAt,reason?}]). Task(itemId,patientSummary,sampleNo,testName,departmentId,priority,dueAt,overdue). Result(itemId,revision,state,authorizationId?,source,specimenIds,values,observations?,events). Input values [{parameterId,numericValue OR textValue,unit?}], output adds valueId, flags, range display and calculated rows. CriticalEvent(valueId,action,occurredAt,actorId). Review includes Task and Result plus decision history. For authorized versions expose authorizationId, signer, orderVersion and eligibility to qualified release reviewers. Include AUTHORIZED as a review filter for report.release holders with result.read.
+- File(mime,bytes,sha256), Template(name,scope,revision,mode,layout,logoId?,backgroundId?). Layout contains margins in mm, approved header/footer and style choices. ReleaseInput(templateVersionId,authorizationIds) nonempty. Report(reportNo,orderId,state,templateVersionId,originalReportId?,releasedAt?). disposition inline or attachment. Never expose keys.
+- Metrics(branches[{branchId,date,visits,billed,collected,refunded,net,outstanding,pendingSamples,pendingTests,pendingApprovals,releasedReports,overdueTests}]) omit unauthorized fields. AuditEvent(branchId?,actorId,action,entityType,entityId,changes,correlationId). Job(kind,state,attempts,nextRun,errorCode?). BackupStatus(outcome,checkedAt,completedAt?).
+
+## Synthetic payment exchange
+
+POST /api/v1/invoices/00000000-0000-4000-8000-000000000001/payments with session, context, CSRF and unique replay key.
+
+~~~json
+{"expectedVersion":2,"tenders":[{"tenderId":"00000000-0000-4000-8000-000000000002","method":"CASH","amount":"40.00"}]}
+~~~
+
+201 for an invoice with 100.00 due
+
+~~~json
+{"payments":[{"id":"00000000-0000-4000-8000-000000000003","receiptNo":"DEMO-1","tenderId":"00000000-0000-4000-8000-000000000002","method":"CASH","amount":"40.00"}],"invoiceVersion":3,"outstanding":"60.00","paymentStatus":"PARTIALLY_PAID"}
+~~~
+
+409 for a different command using stale state
+
+~~~json
+{"type":"urn:labbuddy:stale-version","title":"Reload the invoice","status":409,"code":"STALE_VERSION","correlationId":"00000000-0000-4000-8000-000000000004"}
+~~~
+
+Backup execution and restore remain controlled operator procedures per [deployment](DEPLOYMENT_GUIDE.md).
+
+## Phase 2 transport
+
+Use X-CSRF-TOKEN from GET /auth/csrf on all unsafe methods. Fetch again after rotation. Host is matched against provisioned laboratory hosts. Recovery issuance is an offline operator command, never a public HTTP endpoint. No replay keys for authentication, workstation or context transitions. Send X-Context-Revision with selected-scope requests and switching. Lock returns 423 on protected reads. Return 401 for expired or obsolete sessions, 403 for denied grants and 409 for stale tabs. Session selection uses membershipId and branchId only. A session with no selected pair can only select context or manage authentication.
+
+Q21 uses a stable UUID per intent, scoped by organization, branch, actor and operation. Hash canonical inputs including expected version. Return only a reauthorized immutable reference. Reject different payloads, expired retries and stale pending releases. Default response window 24 hours, metadata 30 days, no automatic deletion without retention approval. Retain durable uniqueness in financial and clinical records.
+
+The first request after authorization-version change terminates the selected session. Request a new login to pick any remaining authorized scope. Stale revisions return 409, unassigned pairs return 403 and domain data remains unavailable until a pair is selected. Membership and branch selectors share one server ticket per browser session. Recovery and MFA issuance instructions are in the [operator guide](DEPLOYMENT_GUIDE.md).
+
+## Phase 3 transport
+
+Use the existing session cookie, CSRF, context revision, idempotency and paging contracts. PATCH bodies use expectedVersion. Branch creation requires active=true, an existing administrative manager membership ID, code, name, time zone and contact. The initial manager must already hold all owner grants throughout the organization. The acting owner is also assigned. Branch editing operates on the selected active site. Numbering is a list of distinct uppercase kind and prefix pairs with period CONTINUOUS, YEARLY or MONTHLY. Empty initial settings do not establish any billing or clinical default. Employee creation takes the single-use identityProofRef UUID. Returned roleIds refer to the selected branch. Empty roleIds removes that branch's assignments. Sensitive changes need recent authentication. Employee, role and branch IDs are scoped UUIDs. Invalid or reused verification evidence returns 403. The directory exposes no credential or global account identifier.
+
+File POST accepts multipart purpose LOGO, scope BRANCH or ORGANIZATION and one file. The returned immutable id can be previewed with an authenticated GET and selected as logoId on the organization only for an organization-scoped upload. No public object URL or path. Profile and report template selection remain separate.
+
+## Java transport contracts
+
+Resource controllers bind explicit request records and return response records. Keep entity fields and private storage keys out of public responses. Phase 3.5 separates employee, role and permission routes in generated OpenAPI. Regenerate and review client code that depends on generated operation IDs or schema names. Preserve versioned paths, JSON fields, context headers and replay keys.
+
+## Phase 4 implementation details
+
+Use full replacement demographics on PATCH with expectedVersion and both patient.read and patient.update. Omitted restricted notes remain unchanged for staff without patient.notes. Authorized editors can clear notes with null. Creation without patient.read returns identifiers and version only. Contact kinds are MOBILE, EMAIL and ADDRESS. Age units are YEARS, MONTHS and DAYS. Search by name prefix, normalized mobile or exact patientNo. Return the observation context or DOB and at most four trailing mobile digits.
+
+A 409 POSSIBLE_DUPLICATE rolls back the write. Readers receive a review value bound to the actor, organization, proposed identity and matching records. Review candidates using search, then resubmit with review, duplicateReason and a fresh key. Changed matches require renewed review. Create-only callers must refer the case to a reader with write privileges. Doctors support page and size. Doctor contact accepts optional phone and email. History endpoints remain scheduled for Phases 8 and 11.

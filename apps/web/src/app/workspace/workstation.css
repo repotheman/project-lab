@@ -1,0 +1,17 @@
+@reference "../globals.css";
+
+.workstation h1 { @apply text-2xl font-semibold tracking-tight; }
+.workstation label { @apply text-sm font-semibold; }
+.workstation input, .workstation select {
+  @apply mt-1.5 block min-h-11 w-full rounded-md border border-slate-400 bg-white px-3 text-base font-normal focus:outline-2 focus:outline-ring;
+}
+.workstation input[type="hidden"] { display: none; }
+.workstation button:not(.bg-primary), .workstation a {
+  @apply text-sm font-semibold text-primary underline-offset-4 hover:underline;
+}
+.workstation button { @apply cursor-pointer; }
+.workstation [role="alert"] { @apply text-sm text-destructive; }
+.workstation:has(.administration) { @apply max-w-5xl; }
+.administration input[type="checkbox"] { @apply inline-block size-4 min-h-0 align-middle accent-primary mt-0; }
+.administration th, .administration td { @apply border-b border-border p-3; }
+.administration button:disabled { @apply cursor-not-allowed opacity-50; }

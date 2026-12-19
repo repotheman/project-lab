@@ -1,0 +1,38 @@
+package com.labbuddy.shared.service;
+
+import com.labbuddy.shared.repository.ReplayRepository;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.*;
+import java.util.function.Supplier;
+import com.labbuddy.shared.tenancy.TenantTransactions.Scope;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class IdempotencyService {
+    private final ReplayRepository db;
+    public IdempotencyService(ReplayRepository db) { this.db = db; }
+
+    /** Call only after live authorization. Bind canonical bytes including target and expected version. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID once(Scope scope, String operation, UUID key, byte[] canonical, Supplier<UUID> command) {
+        String digest;
+        try {
+            digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        if (!db.reserve(scope,operation,key,digest)) {
+            var rows = db.results(scope,operation,key,digest);
+            if (rows.size()!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return rows.getFirst();
+        }
+        UUID outcome = Objects.requireNonNull(command.get());
+        if (!db.seal(scope,operation,key,outcome))
+            throw new IllegalStateException("Replay record missing");
+        return outcome;
+    }
+}
