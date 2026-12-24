@@ -51,6 +51,12 @@ public class ApiErrors {
         if (error instanceof MethodArgumentNotValidException) status = HttpStatus.UNPROCESSABLE_CONTENT;
         if (status == HttpStatus.TOO_MANY_REQUESTS && error instanceof ErrorResponse web)
             response.setHeader("Retry-After", web.getHeaders().getFirst("Retry-After"));
-        return problem(status);
+        ProblemDetail body = problem(status);
+        if (error instanceof org.springframework.web.server.ResponseStatusException rse
+                && rse.getReason() != null
+                && java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN").contains(rse.getReason())) {
+            body.setProperty("code", rse.getReason());
+        }
+        return body;
     }
 }

@@ -1,8 +1,8 @@
 # LabBuddy
 
-Phase 4 adds patient registration, duplicate review, demographic corrections and referring doctors to the [staff workspace](http://127.0.0.1:8080/login). A new database has no users or default password. Use synthetic data only. Read the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [deployment guide](docs/DEPLOYMENT_GUIDE.md) before changing the environment.
+Phase 5A includes patient management, laboratory departments and inactive test definitions in the [staff workspace](http://127.0.0.1:8080/login). A new database has no users or default password. Use synthetic data only. Read the [roadmap](docs/DEVELOPMENT_ROADMAP.md) and [deployment guide](docs/DEPLOYMENT_GUIDE.md) before changing the environment.
 
-For an existing development stack, preserve the credentials and back up the database before upgrading. Run docker compose up --build --wait --wait-timeout 300 from the repository root. The migration container applies outstanding migrations through V9. Follow [first owner and employee setup](docs/DEPLOYMENT_GUIDE.md#provisioning-a-laboratory-and-enrolling-employees) from an authorized private console. Open Administration after signing in. For reception access follow [the private grant procedure](docs/DEPLOYMENT_GUIDE.md#enabling-reception-after-employee-enrollment). Select Patients in the assigned workspace. The synthetic browser fixture enables Patients in Test branch 2 only. The browser test fixture below is exclusively for an empty, disposable database.
+For an existing development stack, preserve the credentials and back up the database before upgrading. Run docker compose up --build --wait --wait-timeout 300 from the repository root. The migration container applies outstanding migrations through V25. Review the [stage C upgrade precautions](docs/DEPLOYMENT_GUIDE.md#v11v25-upgrade-precautions) first. Live authorization uses the existing role and grant checks. Follow [first owner and employee setup](docs/DEPLOYMENT_GUIDE.md#provisioning-a-laboratory-and-enrolling-employees) from an authorized private console. Open Administration after signing in. For reception access follow [the private grant procedure](docs/DEPLOYMENT_GUIDE.md#enabling-reception-after-employee-enrollment). Select Patients in the assigned workspace. The synthetic browser fixture enables Patients in Test branch 2 only. The browser test fixture below is exclusively for an empty, disposable database.
 
 ## Start a disposable development stack
 
@@ -74,3 +74,9 @@ In apps/web set DEV_API_ORIGIN=http://127.0.0.1:8080 and run pnpm dev. Visit por
 ## Backend navigation
 
 Follow the [backend architecture guide](docs/BACKEND_ARCHITECTURE.md) for a worked employee request, package conventions and database ownership. Backend verification uses a full JDK 21 including `jdeps`. Run `./mvnw verify` from `backend` with Docker available.
+
+## Configurable laboratory platform
+
+For routine test setup, see the [Test Master staff guide](docs/TEST_MASTER.md). After onboarding, authorized staff use the workstation for daily configuration. Keep developer commands out of laboratory procedures.
+
+LabBuddy provides configurable tools. Authorized laboratory staff supply and approve their own masters. See [the Masters architecture](docs/ADR-33.md), [development and onboarding evidence](docs/PHASE_5_APPROVALS.md) and [current roadmap](docs/DEVELOPMENT_ROADMAP.md). Development can use isolated synthetic cases without real customer settings. Live clinical and financial use remains subject to validation and release controls.

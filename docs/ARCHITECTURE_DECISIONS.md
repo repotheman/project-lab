@@ -34,7 +34,7 @@ ADR-20 Requirements | A | Legacy group meanings unknown | Preserve groups and ad
 ADR-21 Estimates | A | Enquiries before registration | Billing owns branch estimates and converts through atomic booking | Require upfront registration | No phantom patients or debt | Snapshot and expiry checks | Test retries, privacy and repricing | Approved commercial terms change
 ADR-22 Scope | A | Repeated discovery adds work | Discover at selection, validate current access in transactions | Session-only grants | Prompt revocation | Database check | Benchmark before caching | High latency
 ADR-23 Staff login | A | Shared workstations | Trusted hostname aliases, PostgreSQL sessions, Argon2id, offline TOTP and lock | Global login names | Local operation | Secure key custody | Reauthenticate sensitive actions | Pilot security review
-ADR-24 Roles | A | Staff cover several duties | Union role grants within branch only | Personal overrides | Predictable delegation | More templates | Keep clinical qualifications separate | Phase 3 review
+ADR-24 Roles | A | Staff cover several duties | Branch role union (employee exceptions added by ADR-32) | Personal overrides | Predictable delegation | More templates | Keep clinical qualifications separate | Phase 3 review
 ADR-25 Retries | A | Lost acknowledgments | Atomic scoped key and digest plus permanent business constraints | Response cache alone | Avoid duplicate writes | Retention controls | Reauthorize on replay | Before each sensitive command
 
 ## Source reconciliation
@@ -45,7 +45,7 @@ Sequential delivery governs the first full slice in Phase 11. Booking is exposed
 
 ## Approved Phase 3 decisions · 18 December 2026
 
-**ADR-26 — Administrative scope.** Approved by the product owner. Require the relevant permission in every active branch for shared administration. Use a restricted database operation to inspect grants across sites, serialize writes within the organization and protect the last active administrator. Selected-branch assignments may only delegate rights held there. A separate organization administrator flag would introduce a second grant model. Revisit if consolidated administration requires a dedicated authority.
+**ADR-26 — Administrative scope.** Approved by the product owner. Require the relevant permission in every active branch for shared administration. Use a restricted database operation to inspect grants across sites, serialize writes within the organization and protect the last active administrator. V10 couples assignment to exercise. ADR-32 replaces that rule on cutover. A separate organization administrator flag would introduce a second grant model. Revisit if consolidated administration requires a dedicated authority.
 
 **ADR-27 — Verified staff binding.** Approved by the product owner. An offline operator verifies evidence and binds a global account to a laboratory and login. Enrollment consumes a single-use reference. A browser cannot link an arbitrary user UUID. No public provisioning endpoint. This requires access to an authorized operator, including for local installations. Revisit after enrollment drills.
 
@@ -62,3 +62,40 @@ Flag shared normalized mobile numbers or a matching normalized name with the sam
 ## ADR-30 — Initial patient reception access
 
 Approved by the product owner on 2026-12-19. The existing owner and administrative delegation boundaries remain unchanged. An independently authorized operator may bind a verified active non-privileged employee to the Patient reception role at one existing assigned branch. Grant only workspace.read, patient.read, patient.create, patient.update and doctor.manage. Reject role drift and wrong-lab binding. Record the operator reference, evidence, subject, branch and request correlation. No grant of notes, visit or report access.
+
+## ADR-31 — Phase 5A explicit organization-scoped catalog authority
+
+Approved by the product owner on 2026-12-19. Departments and test definitions are organization-owned resources. Do not derive organization-wide catalog management authority from branch-scoped grants across every active branch (`covers_sites`).
+
+- Introduce `organization_role_grants(organization_id, membership_id, role_id, granted_by, granted_at)` for explicit organization-scoped role assignments, with forced ticket-bound RLS, `bump_authority()` invalidation trigger, and no runtime DML.
+- Offline operator provisioning (`CATALOG` mode in `Provisioning` / `CatalogGrant`) may bind a verified active non-privileged employee to the `Catalog manager` role with `workspace.read`, `catalog.read` and `catalog.manage` only. Require operator reference, independent verification evidence, documented laboratory approval UUID, transactional execution, and audit record (`GRANT_CATALOG_MANAGER`, `scope: ORGANIZATION`). Exclude `catalog.publish`, `price.read`, `price.manage`, clinical, financial and administrative permissions.
+- Branch-scoped `catalog.read` permits reading the shared catalog. Branch-scoped `catalog.manage` never authorizes modifying organization-wide departments or tests.
+- Standardize catalog codes as uppercase `^[A-Z0-9_-]{1,24}$` using locale-independent normalization, enforce uniqueness per organization, and keep codes immutable at the database privilege level.
+- Use dedicated `organization_idempotency_records` keyed by `(organization_id, actor_id, operation, request_key)` so retries from another branch return the original outcome without duplicating records, while preserving branch-scoped `idempotency_records` untouched. Audit events preserve `organization_id`, selected `branch_id`, and `"scope": "ORGANIZATION"` in `changes`.
+- **Recorded architectural issue — recurring delegation deadlock:** Under ADR-26 (`covers_sites`), existing owners cannot assign newly seeded operational permissions they do not personally exercise. Before subsequent operational modules (Phases 5B–11), design an explicit delegation authority model separating the right to *assign/delegate* a permission (e.g., `role.assign:<domain>` or explicit delegable-permission registries authorized by lab governance) from the right to *exercise* that operational permission. ADR-32 subsequently approved the design. Private implementation has progressed through V25. Live cutover is pending. This gate applies to dependent operational use, not synthetic development.
+- ADR-32 CON-06 resolves the schema mapping. Qualified evidence validation remains open.
+- **ADR-31 compliance review (2026-12-19):** Verified against `AGENTS.md` (§§6–10, §12, §15, §26), ADR-22–30, `SECURITY_ARCHITECTURE.md`, and `MULTI_TENANCY.md`. Confirmed forced ticket-bound RLS on all four V10 tables, strict separation between `organization_role_grants` and branch `role_grants`, immediate revocation via `bump_authority()` / `authorization_version`, column-level immutability (`code`, `tests.active`), deterministic lock order (`departments` sorted UUID -> `tests`), single-connection `TenantTransactions` + JPA/JDBC interoperability, `granted_by = NULL` for offline operator actions, and zero runtime escalation or owner permission drift. Low/non-blocking observations: (1) `CatalogGrant` intentionally allows reusing one `labApproval` UUID across multiple approved staff while keeping `evidence_ref` unique per verification; (2) `CatalogGrant` increments `authorization_version` both via `bump_authority()` trigger on insert and explicitly (harmless double-bump on first insert); (3) `CatalogGrant` interactive console prompts remain manually untested; (4) `catalog.manage` is non-privileged by design (no MFA requirement) — revisit if governance later elevates catalog writes to step-up/privileged authority alongside `catalog.publish`.
+
+## ADR-32 — Employee access, delegation and laboratory policies
+
+**Accepted by the product owner on 19 December 2026.** [ADR-32](ADR-32.md) amends ADR-24 and ADR-26 with scoped employee grants, deny precedence and independent bounded delegation. It preserves explicit ADR-31 organization scope. Standard and sole-admin governance, system-owned permission codes, lab-owned roles, typed audit actors, risk-based assurance and bounded policies are approved. [Implementation contracts](AUTHORIZATION_CONTRACTS.md) define cutover. V10 behavior remains until implementation.
+
+ADR-32 clarifications CON-03–06 approved 19 December 2026. Four risk tiers, independent suspension and restoration controls, typed branch-optional organization audit events and future clinical approval evidence are binding design decisions. See [ADR-32](ADR-32.md).
+
+ADR-32 employee restriction addendum accepted. See [the governing decision](ADR-32.md) and [approved boundaries](ADR-32_REVIEW_PROPOSAL.md). The 15-code table is approved for candidate checks only. Draft infrastructure may proceed separately from clinical interpretation, financial evaluation and production activation.
+
+## ADR-33 — Configurable laboratory Masters and release gates
+
+**Approved for development by the product owner.** [Design and delivery plan](ADR-33.md). Customer data belongs to onboarding and revision management. Generic capabilities can be developed without customer values. No prior ADR status, clinical authority, money rule, role mapping or migration changes through this cross-reference.
+
+| Existing decision | Impact of the correction |
+| --- | --- |
+| ADR-01–10 and ADR-22–25 | Retain domain ownership, common Cloud and Local code, PostgreSQL isolation, session checks, scoped replay and restricted deployment. Masters is a workspace within this architecture. |
+| ADR-11, ADR-12 and ADR-16 | Versioned customer configuration and typed formulas must preserve result authorization, report release and historical meaning. |
+| ADR-13, ADR-17, ADR-18 and ADR-21 | Keep ledger invariants and atomic booking. Exercise configurable decimal options on synthetic data. ADR-18 remains proposed. Customer rate choices cannot authorize an unvalidated method. |
+| ADR-15, ADR-26–32 | Keep bootstrap restrictions, module boundaries, patient safeguards, explicit organization catalog grants, independent delegation, qualifications and candidate-only cutover status. No module-specific operator command. |
+| ADR-14, ADR-19 and ADR-20 | Analyzer work stays deferred. Include revision history in recovery evidence and preserve existing traceability identifiers. |
+
+## ADR-34 — MVP access and laboratory delivery
+
+[ADR-34](ADR-34.md) approved for MVP implementation and isolated verification. The owner has already frozen advanced ADR-32 development at V28. Preserve staged code and migrations without enabling them. The [delivery order](DEVELOPMENT_ROADMAP.md#delivery-order) takes priority over older governance sequencing. Existing operational controls stay in place.

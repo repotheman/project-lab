@@ -44,6 +44,53 @@ If documentation is missing, contradictory, or insufficient:
 
 Do not silently modify product requirements.
 
+## 2.1 Configurable laboratory platform
+
+LabBuddy supplies generic software. Authorized laboratory staff maintain
+their own clinical, operational and commercial masters. Separate generic
+capability, configurable policy, mandatory invariant, customer value
+and qualified validation in requirements and acceptance criteria.
+Missing customer values do not block generic development. Use clearly
+labeled synthetic fixtures in isolated tests, never as production
+defaults. Keep unresolved domain choices explicit and fail closed.
+
+Q05, Q15b, Q08 and Q09 require qualified validation of supported engine
+semantics and separate approval of each lab's configuration before use.
+Do not ask developers to supply real lab data. Continue generic work
+within existing approvals. Preserve sections 12, 13 and 26, ADR-32,
+draft isolation, inactive tests and the prohibition on live pricing or
+formal clinical review without approval. See docs/PHASE_5_APPROVALS.md
+and docs/ADR-33.md (approved design, no new authority).
+
+## 2.2 MVP priority
+
+Follow the delivery order in docs/DEVELOPMENT_ROADMAP.md. Advanced
+ADR-32 governance is frozen at V28. Preserve code, migrations and
+tests. Keep staging disabled. Do not resume enterprise governance
+as an MVP prerequisite. ADR-34 is approved for implementation and isolated verification.
+Routine permission codes follow its classification and default-deny
+rules. Continue synthetic workflow development without live cutover.
+Retain live access checks and clinical, financial and release gates.
+
+## 2.3 Self-service acceptance
+
+After initial onboarding, authorized lab staff must be able to complete routine
+work from the application without developer help, CLI provisioning, manual SQL,
+source changes or a support ticket. Reserve operator tools for exceptional
+bootstrap and recovery. Never make a job title a substitute for permissions.
+
+Build one usable workflow at a time across storage, API, UI and tests. Let
+laboratories configure their own values. Show scope, inheritance, validation,
+change impact and recovery from mistakes. Apply permitted branch overrides
+and employee restrictions without weakening mandatory safeguards. Avoid
+speculative enterprise features and repeated approvals for routine engineering.
+
+Before reporting a workflow complete, demonstrate it with synthetic records
+through the workstation and real backend, including reopening saved data and
+handling an error. Record usable tasks separately from isolated previews,
+remaining engineering, qualified validation and production activation. Keep
+sections 2.1, 2.2, 12, 13 and 26 in force.
+
 ## 3. Technology Stack
 
 ### Frontend

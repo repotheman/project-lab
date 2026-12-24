@@ -4,6 +4,7 @@ import com.labbuddy.organization.dto.request.AssignmentRequest;
 import com.labbuddy.organization.dto.request.EmployeeRequest;
 import com.labbuddy.organization.dto.request.EnrollmentRequest;
 import com.labbuddy.organization.dto.response.EmployeeResponse;
+import com.labbuddy.organization.dto.response.EmployeeAccessResponse;
 import com.labbuddy.organization.dto.response.Page;
 import com.labbuddy.organization.service.EmployeeService;
 import com.labbuddy.shared.tenancy.SessionAccess;
@@ -20,6 +21,12 @@ record EmployeeController(EmployeeService service) {
     Page<EmployeeResponse> employees(@AuthenticationPrincipal SessionAccess actor,
             @RequestHeader("X-Context-Revision") UUID revision, @RequestParam Map<String,String> query) {
         return service.employees(actor,revision,query);
+    }
+
+    @GetMapping("/employees/{id}/access")
+    EmployeeAccessResponse access(@AuthenticationPrincipal SessionAccess actor,
+            @RequestHeader("X-Context-Revision") UUID revision,@PathVariable UUID id) {
+        return service.access(actor,revision,id);
     }
 
     @PostMapping("/employees")

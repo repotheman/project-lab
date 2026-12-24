@@ -115,6 +115,20 @@ class FoundationTest extends com.labbuddy.identity.operator.AuthScenarios {
                 "permissions", "files", "files/{id}")) {
             assertTrue(paths.has("/api/v1/" + endpoint), endpoint);
         }
+        for (String blocked : java.util.List.of("catalog/prices", "catalog/discounts", "catalog/packages")) {
+            assertFalse(paths.has("/api/v1/" + blocked), blocked + " operational route must stay closed");
+            assertEquals(401, request("GET", "/api/v1/" + blocked).statusCode(), blocked + " GET must deny");
+            assertEquals(403, request("POST", "/api/v1/" + blocked).statusCode(), blocked + " POST must deny");
+        }
+        for (String draftRoute : java.util.List.of("catalog/price-drafts/schedules", "catalog/price-drafts/categories",
+                "catalog/package-drafts", "billing/discount-drafts", "billing/discount-drafts/restrictions")) {
+            assertTrue(paths.has("/api/v1/" + draftRoute), draftRoute + " must be documented");
+            assertEquals(401, request("GET", "/api/v1/" + draftRoute).statusCode(), draftRoute + " GET requires auth");
+        }
+        for (String draftPost : java.util.List.of("catalog/price-drafts/schedules", "catalog/package-drafts",
+                "billing/discount-drafts")) {
+            assertEquals(403, request("POST", "/api/v1/" + draftPost).statusCode(), draftPost + " POST requires CSRF");
+        }
         assertFalse(spec.body().contains("storageKey"));
     }
 

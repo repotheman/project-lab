@@ -16,4 +16,15 @@ public class AuditRepository {
             values(?,?,?,?,?,?,?)
             """,organization,branch,actor,action,type,entity,correlation);
     }
+
+    public void insertWithChanges(UUID organization, UUID branch, UUID actor, String targetScope, String action,
+                                  String type, UUID entity, UUID correlation, String changesJson) {
+        if (!java.util.Set.of("ORGANIZATION", "BRANCH").contains(targetScope)) {
+            throw new IllegalArgumentException("Unsupported audit target scope: " + targetScope);
+        }
+        db.update("""
+            insert into audit_events(organization_id,branch_id,actor_id,action,entity_type,entity_id,correlation_id,changes,target_scope)
+            values(?,?,?,?,?,?,?,?::jsonb,?)
+            """,organization,branch,actor,action,type,entity,correlation,changesJson,targetScope);
+    }
 }

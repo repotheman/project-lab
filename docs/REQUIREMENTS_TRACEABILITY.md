@@ -161,3 +161,19 @@ GET /admin/jobs | PDF
 POST /admin/jobs/{id}/retry | PDF
 
 Phase 2 covers identity and scope enforcement plus foundational events. IAM employee lifecycle, role administration, broader audit commands and application-wide isolation evidence require subsequent phases.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Map IAM-003–008 to AC01–06 and AC09. Map attribution, replay and invalidation to AC07 and policy safety to AC08. These are design references only. Record test evidence separately before claiming implementation. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Masters architecture traceability
+
+These references supplement existing requirements and retain their status. See [ADR-33](ADR-33.md), the [evidence split](PHASE_5_APPROVALS.md) and [proposed tests](TESTING_STRATEGY.md#configurable-masters-acceptance-plan).
+
+| Capability | Questions and existing decisions | Acceptance cases |
+| --- | --- | --- |
+| TST-001–008, TST-011–016 test, parameter, formula and version management | Q05, ADR-12, ADR-16 | M01–M04, M07 |
+| TST-009–010 specimen and turnaround configuration | Q15b, ADR-12 | M01, M02, M05 |
+| TST-017 packages, profiles, rate categories and billing | Q08, Q09, ADR-13, ADR-18, ADR-21 | M01, M02, M06, M07 |
+| Report layout and historical evidence | Q04, Q06, Q07, ADR-11 | M02, M07 |
+| All Masters actions, scope, lifecycle and audit | ADR-22–25, ADR-31, ADR-32 | M01, M02, M07 and the existing authorization acceptance cases |

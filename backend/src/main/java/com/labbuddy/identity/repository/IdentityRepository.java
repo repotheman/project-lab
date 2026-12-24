@@ -18,10 +18,18 @@ public final class IdentityRepository {
     public TransactionTemplate tx() { return tx; }
 
     public List<ScopeResponse> scopes(UUID user, UUID membership, UUID branch) {
-        return db.query("select * from available_scopes(?,?,?)", (rs, i) ->
-            new ScopeResponse(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
+        return db.query("""
+            select s.organization_id, s.organization_name, s.membership_id, s.branch_id, s.branch_name,
+                   s.display_name, s.authorization_version, s.privileged, s.grants,
+                   available_organization_grants(?, s.membership_id)
+            from available_scopes(?,?,?) s
+            """, (rs, i) -> {
+            var orgGrants = rs.getArray(10);
+            List<String> orgPerms = orgGrants == null ? List.of() : List.of((String[]) orgGrants.getArray());
+            return new ScopeResponse(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
                 rs.getObject(4, UUID.class), rs.getString(5), rs.getString(6), rs.getLong(7),
-                rs.getBoolean(8), List.of((String[]) rs.getArray(9).getArray())), user, membership, branch);
+                rs.getBoolean(8), List.of((String[]) rs.getArray(9).getArray()), orgPerms);
+        }, user, user, membership, branch);
     }
 
     public void event(UUID user, String action) {

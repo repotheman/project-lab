@@ -30,7 +30,7 @@ public class CredentialService {
         dummy = encoder.encode(UUID.randomUUID().toString());
     }
 
-    public record Verified(UUID id, long epoch, List<ScopeResponse> scopes) {}
+    public record Verified(UUID id, long epoch, List<ScopeResponse> scopes, boolean totpVerified) {}
 
     public Verified verify(String host, String login, SessionAccess current, String password, String otp, String ip) {
         UUID id = current != null ? current.userId() : store.resolve(host,login.toLowerCase(Locale.ROOT));
@@ -41,7 +41,8 @@ public class CredentialService {
         }
         var scopes = store.scopes(id, null, null);
         if (scopes.isEmpty() || (current != null && account.epoch() != current.epoch())) throw denied(id);
-        if (account.secret() != null) {
+        boolean totpVerified = account.secret() != null;
+        if (totpVerified) {
             long step = factors.match(id, account.secret(), otp, clock.instant().getEpochSecond());
             if (step < 0 || !store.acceptStep(account,step)) throw denied(id);
         } else if (scopes.stream().anyMatch(ScopeResponse::privileged)) {
@@ -52,7 +53,7 @@ public class CredentialService {
             store.rehash(account,encoder.encode(password));
         }
         throttle.success(bucket, ip);
-        return new Verified(id, account.epoch(), scopes);
+        return new Verified(id, account.epoch(), scopes, totpVerified);
     }
 
     private ResponseStatusException denied(UUID actor) {

@@ -75,3 +75,13 @@ Authorize estimate.read for each inline preview or attachment, no public URL or 
 ## Phase 2 access preconditions
 
 Require recent reauthentication for authorization in addition to clinical qualification and exact revision checks. Revalidate pending release eligibility before retries. Preserve release identity beyond temporary replay expiry.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+A template choice or release grant cannot confer signer qualifications. Check the exact approved revision, live eligibility, required independent decisions and validated template before the protected effect. Retain previous artifacts and version references. Clinical decisions remain gated. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+The future clinical publication record retains approval_ref separately from approved_by and approved_at. Validate tenant ownership, evidence lifecycle and appropriate qualified approval before use. An evidence reference alone never authorizes publication or release.
+
+## Master revision boundary
+
+Under [approved ADR-33](ADR-33.md), the laboratory defines parameter order, display units, labels and permitted report layouts. Use the exact approved definition, selected reference context, authorized result revision and template retained for that report. A current master edit cannot regenerate a released artifact in place. Keep synthetic previews visibly separate from reports. Template permissions confer no clinical authority.

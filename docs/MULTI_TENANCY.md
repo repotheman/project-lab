@@ -68,3 +68,19 @@ TenantTransactions establishes transaction-local scope on the connection used by
 ## Patient management
 
 The active branch grant authorizes organization-scoped demographics and referring doctors. The selected branch is retained on the audit event. Never copy a patient to another branch for lookup. History remains independently branch-scoped. The V9 policies enforce the verified ticket and organization on counters, doctors, patients, contacts and revision snapshots.
+
+## Phase 5A catalog isolation and explicit organization authority
+
+Departments and test definitions are organization-owned resources with forced ticket-bound RLS (`organization_id = lab.org AND valid_runtime_scope()`). Read access (`GET /catalog/departments`, `GET /catalog/tests`) accepts either branch-scoped `catalog.read` or explicit organization-scoped `catalog.read`. Mutating operations (`POST`/`PATCH` on departments and tests) require **explicit** `organization_role_grants` membership holding `catalog.manage` verified via `verify_organization_scope`. Branch-scoped `catalog.manage` — even held across every active branch — never authorizes org-wide catalog writes.
+
+`Session.scopes` exposes `organizationPermissions` separately from branch `permissions`. Organization-owned catalog mutations use `organization_idempotency_records` keyed by `(organization_id, actor_id, operation, request_key)` so retries from another authorized branch deduplicate safely without modifying branch-scoped `idempotency_records`. Audit records preserve `organization_id`, selected `branch_id`, and `changes.scope = "ORGANIZATION"`.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+A membership belongs to one organization. Branch grants never aggregate into explicit organization rights. Check local restrictions even on organization fallback reads. Shared administration still requires wide management authority. Evaluate delegation independently for every affected branch and employee. Keep forced ticket-bound RLS and version checks. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+V14 restricts shadow comparisons to the current ticket's own active membership and selected branch. Branch-only grants cannot authorize an organization catalog edit. Staged rules invalidate existing authority versions, but do not change live permissions. Use existing access controls for any real suspension or revocation until coordinated cutover.
+
+## Masters isolation
+
+Each lab owns its codes, configuration values, schedules and revisions. A matching display code in another lab carries no identity or authority. Scope all reads, references, locks, history, previews, exports and cache keys by the verified tenant and applicable branch and revision. An allowed branch override may refer only to an exact parent in the same organization. Never copy another tenant's masters into onboarding defaults. See [ADR-33](ADR-33.md).

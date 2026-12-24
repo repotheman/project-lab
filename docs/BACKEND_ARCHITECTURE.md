@@ -45,3 +45,15 @@ Run `./mvnw verify` from `backend` using a full JDK 21 with `jdeps` and Docker. 
 ## Patient management
 
 PatientController and DoctorController bind the versioned routes. PatientService handles authorization, replay, numbering and audit. PatientRules checks age and contact semantics. PatientRepository uses JDBC for atomic counter allocation, the organization lock, correlated duplicate projections, revision snapshots and version-checked multi-table replacements. Keep the transaction on the scoped connection. ReceptionGrant is an offline identity operation and has no web controller.
+
+## Catalog management (Phase 5A)
+
+`DepartmentController` and `TestController` bind `/api/v1/catalog/departments` and `/api/v1/catalog/tests`. `CatalogService` enforces explicit organization-scoped `catalog.manage` on mutations (`TenantTransactions.executeOrganization`), allows either branch-scoped or org-scoped `catalog.read` on reads (`executeReadOrOrganization`), uses `IdempotencyService.onceOrganization` (`organization_idempotency_records`), and appends `audit_events` with `changes.scope = "ORGANIZATION"` and selected `branch_id`. `Department` and `TestDefinition` use Spring Data JPA with `@Version` and `updatable = false` on immutable columns (matching PostgreSQL column-level grants); `CatalogRepository` handles parameterized prefix search, sorted `FOR SHARE`/`FOR UPDATE` locking, and active-test deactivation checks on the same scoped transaction. `CatalogGrant` is an offline identity operation with no web controller.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Keep the decision service in identity, transaction context in shared and actor attribution in audit. Expose reviewed service contracts to administration controllers. Replace direct resolver shortcuts and old grant-list calculations at coordinated cutover. Never authorize from UI projections. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Stage C implementation boundary
+
+The identity/domain classes AuthorityDecision, Delegation and MembershipLifecycle evaluate candidate decisions from trusted projections only. ShadowAccessRepository compares selected catalog and patient permissions inside an existing tenant transaction. Never treat a comparison as a grant. No public endpoint calls it. Membership lifecycle evidence and votes must eventually be assembled from locked server records, never accepted from a client. Current TenantTransactions remains the enforcement path.

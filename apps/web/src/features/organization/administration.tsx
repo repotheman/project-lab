@@ -2,22 +2,26 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AccessError } from '@/lib/api/session';
+import { AccessError, type Session } from '@/lib/api/session';
 import { Button } from '@/components/ui/button';
 import { list, message, write, type Row, type Section, type Scope, type Write, type Save } from './api';
 import { Settings } from './settings';
-import { EmployeeForm, GrantEditor } from './access';
+import { EmployeeForm, EmployeeGrants, GrantEditor } from './access';
+import { EmployeeDiscountRestrictions } from './discount-restrictions';
 
 const sections = [
   ['organization','Lab profile','organization.read'],['branches','Branches','branch.read'],
   ['employees','Employees','employee.manage'],['roles','Roles','role.manage'],
 ] as const;
-type Editor={row?:Row;assign?:boolean};
+type Editor={row?:Row;assign?:boolean;inspect?:boolean;restrictions?:boolean;template?:Row};
 
-export function Administration({scope,revision,close,selected,setSection}:{
+export function Administration({scope,revision,close,selected,setSection,onSessionUpdate}:{
   scope:Scope;revision:string;close:()=>void;selected?:Section;setSection:(section:Section)=>void;
+  onSessionUpdate?:(next:Session)=>void;
 }) {
   const can=(code:string)=>scope.permissions.includes(code);
+  const canOrg=(code:string)=>(scope.organizationPermissions??[]).includes(code);
+  const canRestrictAny=can('discount.restrict')||canOrg('discount.restrict');
   const visible=sections.filter(item=>can(item[2]));
   const section=visible.find(item=>item[0]===selected)?.[0]??visible[0][0];
   const [page,setPage]=useState(0);
@@ -85,10 +89,15 @@ export function Administration({scope,revision,close,selected,setSection}:{
       {failure && <p role="alert">{message(failure)} <button onClick={()=>leave(()=>void query.refetch())}>Reload</button></p>}
       {query.isPending && <p role="status">Loading {title}…</p>}
       {editor && <fieldset disabled={action.isPending} onChange={()=>setDirty(true)}>
-        {branch||profile?<Settings row={row} branch={branch} manager={scope.membershipId}
+        {staff&&editor.restrictions&&row?<EmployeeDiscountRestrictions row={row} revision={revision}
+          selfMembershipId={scope.membershipId} branchId={scope.branchId} branchName={scope.branchName}
+          canRestrictOrg={canOrg('discount.restrict')} canRestrictBranch={can('discount.restrict')}
+          onSessionUpdate={onSessionUpdate}/>:
+          staff&&editor.inspect&&row?<EmployeeGrants row={row} revision={revision} branchId={scope.branchId} branchName={scope.branchName}/>:
+          branch||profile?<Settings row={row} branch={branch} manager={scope.membershipId}
           revision={revision} branding={can('template.manage')} save={save}/>:
           staff&&!editor.assign?<EmployeeForm row={row} save={save}/>:
-          <GrantEditor row={row} assignment={!!editor.assign} revision={revision} save={save}/>}
+          <GrantEditor row={row} template={editor.template} assignment={!!editor.assign} revision={revision} save={save}/>}
       </fieldset>}
       {action.isPending && <p role="status">Saving…</p>}
       {!editor && query.data && <>
@@ -107,6 +116,9 @@ export function Administration({scope,revision,close,selected,setSection}:{
                 {!roles&&<td>{item.active?'Active':'Inactive'}</td>}
                 <td><div className="flex gap-3">
                   {editable&&<button onClick={()=>leave(()=>setEditor({row:item}))}>Edit</button>}
+                  {staff&&can('role.manage')&&<button onClick={()=>leave(()=>setEditor({row:item,inspect:true}))}>View grants</button>}
+                  {staff&&canRestrictAny&&<button onClick={()=>leave(()=>setEditor({row:item,restrictions:true}))}>Discount restrictions</button>}
+                  {roles&&editable&&<button onClick={()=>leave(()=>setEditor({template:item}))}>Copy role</button>}
                   {staff&&!self&&item.active&&can('role.manage')&&<button onClick={()=>leave(()=>setEditor({row:item,assign:true}))}>Assign roles</button>}
                   {branch&&editable&&<button onClick={()=>{if(confirm('Deactivate this branch and end access to it?'))
                     void save({method:'PATCH',path:'branches/'+item.id,body:{active:false,expectedVersion:item.version}});}}>Deactivate</button>}

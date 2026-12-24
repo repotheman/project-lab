@@ -21,8 +21,9 @@ public final class Provisioning {
 
     public static void operate() {
         Console c=Objects.requireNonNull(System.console(),"Private interactive console required");
-        String mode=c.readLine("PROVISION laboratory, VERIFY staff or RECEPTION grant: ");
-        if (!Set.of("PROVISION","VERIFY","RECEPTION").contains(mode)) throw new IllegalArgumentException();
+        String mode=c.readLine("PROVISION, VERIFY, RECEPTION, CATALOG, MVP_SCOPE, GOVERNANCE_ENROLL or GOVERNANCE_REVOKE: ");
+        if (!Set.of("PROVISION","VERIFY","RECEPTION","CATALOG","MVP_SCOPE","GOVERNANCE_ENROLL","GOVERNANCE_REVOKE")
+            .contains(mode)) throw new IllegalArgumentException();
         boolean first=mode.equals("PROVISION");
         UUID key=UUID.fromString(c.readLine("Unique request UUID: "));
         UUID operator=UUID.fromString(c.readLine("Authorized operator reference UUID: "));
@@ -37,10 +38,55 @@ public final class Provisioning {
         var source=new DriverManagerDataSource(System.getenv("DB_URL"),"lab_migrator",
             Objects.requireNonNull(System.getenv("MIGRATION_DB_PASSWORD")));
         var store=new OperatorDatabase(new JdbcTemplate(source),new TransactionTemplate(new JdbcTransactionManager(source)));
+        if (mode.equals("MVP_SCOPE")) {
+            if (!"true".equals(System.getenv("LABBUDDY_ISOLATED_MVP")) || user==null)
+                throw new IllegalStateException("Isolated MVP database and existing account required");
+            UUID member=store.db().queryForObject("""
+                select m.id from memberships m join organizations o on o.id=m.organization_id
+                where o.hostname=? and m.login=? and m.user_id=?
+                """,UUID.class,host,login,user);
+            UUID person=UUID.fromString(c.readLine("Verified person UUID (same for linked accounts): "));
+            UUID approval=UUID.fromString(c.readLine("Independent lab approval UUID: "));
+            var changes=new ArrayList<MvpAccess.Scope>();
+            while (true) {
+                String site=c.readLine("Branch UUID or ORGANIZATION, blank to finish: ").strip();
+                if (site.isEmpty()) break;
+                String code=c.readLine("Exact permission code: ").strip();
+                var action=MvpAccess.Action.valueOf(c.readLine("GRANT, REVOKE, RESTRICT or RELAX: ").strip());
+                String decision=c.readLine("ENABLE or DISABLE assignment authority: ").strip();
+                if (!Set.of("ENABLE","DISABLE").contains(decision)) throw new IllegalArgumentException();
+                changes.add(new MvpAccess.Scope(site.equals("ORGANIZATION")?null:UUID.fromString(site),
+                    code,action,decision.equals("ENABLE")));
+            }
+            c.printf("Verified identity %s, membership %s, exact scope changes %s%n",person,member,changes);
+            if (!"CONFIRM".equals(c.readLine("Confirm independent evidence and reviewed changes with CONFIRM: "))) return;
+            MvpAccess.configure(store,host,member,person,new MvpAccess.Evidence(operator,approval,evidence),key,changes);
+            c.printf("Recorded private MVP configuration. No live access granted.%n");
+            return;
+        }
+        if (mode.equals("GOVERNANCE_ENROLL") || mode.equals("GOVERNANCE_REVOKE")) {
+            boolean enroll=mode.equals("GOVERNANCE_ENROLL");
+            var action=enroll?GovernancePersonEnrollment.Action.ENROLL:GovernancePersonEnrollment.Action.REVOKE;
+            UUID approval=UUID.fromString(c.readLine("Documented laboratory approval UUID: "));
+            UUID subject=UUID.fromString(c.readLine(enroll
+                ?"Independently verified stable person UUID: ":"Expected active enrollment UUID: "));
+            GovernancePersonEnrollment.record(store,new GovernancePersonEnrollment.Request(
+                action,key,operator,evidence,approval,host,login,Objects.requireNonNull(user),subject));
+            c.printf("Governance identity evidence recorded.%n");
+            return;
+        }
         if (mode.equals("RECEPTION")) {
             ReceptionGrant.grant(store,new ReceptionGrant.Request(key,operator,evidence,host,login,
                 Objects.requireNonNull(user),UUID.fromString(c.readLine("Verified branch UUID: "))));
             c.printf("Reception grant recorded.%n");
+            return;
+        }
+        if (mode.equals("CATALOG")) {
+            UUID approval=UUID.fromString(c.readLine("Documented laboratory approval UUID: "));
+            UUID branch=UUID.fromString(c.readLine("Verified branch UUID: "));
+            CatalogGrant.grant(store,new CatalogGrant.Request(key,operator,evidence,approval,host,login,
+                Objects.requireNonNull(user),branch));
+            c.printf("Catalog manager grant recorded.%n");
             return;
         }
         char[] password=user==null?c.readPassword("New account passphrase (15 to 128 characters): "):new char[0];

@@ -40,6 +40,7 @@ GET /branches|O branch.read|active?|Branch[]|List granted branches only
 POST /branches|O branch.manage|BranchInput,managerId|201 Branch|Create unique code and authorized initial grant
 PATCH /branches/{id}|B branch.manage|BranchInput|Branch|Edit selected branch, block unsafe deactivation with open work
 GET /employees|O employee.manage|active?|Employee[]|List memberships, omit credentials
+GET /employees/{id}/access|O employee.manage + role.manage across active branches|X-Context-Revision|EmployeeAccessResponse|Inspect current organization grants and selected branch role sources in one scoped read. Foreign or absent employee returns 404. No target branch or organization parameter.
 POST /employees|O employee.manage|login,displayName,identityProofRef|201 Employee|Enroll verified identity, prevent duplicate membership or account takeover
 PATCH /employees/{id}|O employee.manage|active,displayName|Employee|Deactivate membership or edit profile, protect last manager
 PUT /employees/{id}/roles|B employee.manage|roleIds|Employee|Replace selected branch grants only, empty revokes, prohibit self-escalation
@@ -55,17 +56,49 @@ GET /patients/{id}/visits|B visit.read|from?,to?|Visit[]|List selected branch vi
 GET /patients/{id}/reports|B report.read|from?,to?|Report[]|Return only released history for exact patient
 GET /doctors|O patient.read|name?|Doctor[]|Find active referring doctors
 POST /doctors|O doctor.manage|name,contact|201 Doctor|Register validated contact
-GET /catalog/departments|O catalog.read|—|Department[]|List departments
-POST /catalog/departments|O catalog.manage|code,name|201 Department|Create unique department code
-GET /catalog/tests|O catalog.read|q?,departmentId?,active?|Test[]|Find available codes and versions
-POST /catalog/tests|O catalog.manage|code,departmentId|201 Test|Reserve unique code inactive
-PATCH /catalog/tests/{id}|O catalog.manage|active|Test|Toggle only with approved version before activation
+GET /catalog/departments|O catalog.read|q?,active?,page?,size?,sort?|Department[]|List departments (branch or org catalog.read)
+POST /catalog/departments|O(explicit) catalog.manage|code,name|201 Department|Create unique normalized department code, org-scoped replay
+PATCH /catalog/departments/{id}|O(explicit) catalog.manage|expectedVersion,name?,active?|Department|Update name or toggle active; block deactivation with active tests
+GET /catalog/tests|O catalog.read|q?,departmentId?,active?,page?,size?,sort?|Test[]|Find available codes and inactive stubs (branch or org catalog.read)
+POST /catalog/tests|O(explicit) catalog.manage|code,name,departmentId|201 Test|Reserve unique normalized code inactive (active department required)
+POST /catalog/tests/{id}/duplicate|O(explicit) catalog.read + catalog.manage|code,name,departmentId,expectedRevision|201 Test|Copy latest saved configuration into a new inactive identity. Supply X-Context-Revision and Idempotency-Key. Zero means no saved configuration. A changed revision or duplicate code returns 409. An unavailable source or target department returns 404.
+PATCH /catalog/tests/{id}|O(explicit) catalog.manage|expectedVersion,name?,departmentId?,active?|Test|Edit name or active department; reject active=true (409 CLINICAL_APPROVAL_REQUIRED)
 POST /catalog/tests/{id}/versions|O catalog.publish|Definition|201 Definition|Publish validated immutable configuration, require qualified approval
 GET /catalog/tests/{id}/versions|O catalog.read|revision?|Definition[]|Read exact historical definitions
 GET /catalog/packages|O catalog.read|q?|Package[]|Find selectable packages
 POST /catalog/packages|O catalog.manage|code,name,testVersionIds|201 Package|Append revision, require unique active components
 GET /catalog/prices|B price.read|effectiveAt?|PriceList[]|Resolve scoped and default lists, flag missing price
 POST /catalog/prices|B price.manage|scope,currency,effectiveAt,entries|201 PriceList|Publish revision, require organization authority for default
+GET /catalog/price-drafts/branches|O/B price.read|—|BranchOption[]|Minimal active org branches for eligible-branch selectors (V33 draft-only)
+GET /catalog/price-drafts/items|O/B price.read|—|PriceableItem[]|Latest clinical drafts (and packages only with package.read)
+GET /catalog/price-drafts/categories|O/B price.read|kind?,q?,active?,page?,size?|Category[]|List draft price categories
+POST /catalog/price-drafts/categories|O(explicit) price.read+price.manage+MFA|kind,code,name|201 Category|Create category with org replay & audit
+PATCH /catalog/price-drafts/categories/{id}|O(explicit) price.read+price.manage+MFA|expectedVersion,name?,active?|Category|Update category metadata
+GET /catalog/price-drafts/schedules|O/B price.read|branchId?,orgOnly?,categoryKind?,categoryId?,currency?,active?,q?,page?,size?,sort?|Schedule[]|List org defaults (and matching branch overrides for branch readers)
+POST /catalog/price-drafts/schedules|O(explicit) or B price.read+price.manage+MFA|code,name,description?,branchId?,categoryKind,categoryId,currency|201 Schedule|Create draft schedule identity
+PATCH /catalog/price-drafts/schedules/{listId}|O(explicit) or B price.read+price.manage+MFA|expectedVersion,name?,description?,active?|Schedule|Update schedule metadata
+POST /catalog/price-drafts/schedules/{listId}/preview|O(explicit) or B price.read+price.manage|BulkRevision|BulkPreview|Dry-run diff and overlap check (no write)
+POST /catalog/price-drafts/schedules/{listId}/revisions|O(explicit) or B price.read+price.manage+MFA|BulkRevision|201 Saved|Atomic bulk draft revision append with overlap/stale/replay guards
+GET /catalog/price-drafts/schedules/{listId}/history|O/B price.read|page?,size?|Revision[]|Immutable draft schedule revisions
+GET /catalog/price-drafts/compare|O/B price.read|branchId,orgRevisionId,branchRevisionId?,q?,departmentId?|InheritedEntry[]|Inherited vs overridden comparison (exact decimals)
+GET /catalog/package-drafts|O/B package.read|kind?,active?,q?,page?,size?,sort?|Summary[]|List draft packages and profiles
+GET /catalog/package-drafts/available-tests|O/B package.read|—|AvailableTest[]|Minimal metadata for inactive tests with clinical drafts
+POST /catalog/package-drafts|O(explicit) package.read+package.manage|kind,code,name,description?,reason,definitionRevisions|201 Saved|Create draft package/profile; rejects duplicate test identity
+POST /catalog/package-drafts/{groupId}/revisions|O(explicit) package.read+package.manage|expectedRevision,name,reason,definitionRevisions|201 Saved|Append immutable composition revision
+PATCH /catalog/package-drafts/{groupId}|O(explicit) package.read+package.manage|expectedVersion,description?,active?|Summary|Update package metadata
+GET /catalog/package-drafts/{groupId}/history|O/B package.read|page?,size?|RevisionDetail[]|History; proposedPrices included only when price.read is held
+GET /catalog/package-drafts/revisions/{revisionId}/preview|O/B package.read|standalone?|RevisionDetail|Configuration preview and overlap warnings (prices gated on price.read)
+GET /catalog/package-drafts/{groupId}/diff|O/B package.read|from,to|ComponentDiff[]|Component diff between revisions
+GET /billing/discount-drafts|O/B discount.read or discount.restrict|q?,kind?,active?,page?,size?,sort?|Summary[]|List draft discount definitions
+GET /billing/discount-drafts/branches|O/B discount.read or discount.restrict|—|BranchOption[]|Minimal active org branches for discount selectors
+POST /billing/discount-drafts|O(explicit) discount.read+discount.manage+MFA|CreateDiscount|201 Saved|Create org definition with maxOverrideValue for BOUNDED_REPLACEMENT
+POST /billing/discount-drafts/{definitionId}/revisions|O(explicit) or B discount.read+discount.manage+MFA|ReviseDiscount|201 Saved|Append org revision or bounded branch override
+GET /billing/discount-drafts/{definitionId}/history|O/B discount.read or discount.restrict|branchId?,page?,size?|Revision[]|Immutable discount revisions
+GET /billing/discount-drafts/{definitionId}/audit|O/B discount.read or discount.restrict|limit?|AuditEntry[]|Scoped discount draft/restriction audit events
+POST /billing/discount-drafts/{definitionId}/preview|O/B discount.read or discount.restrict|PreviewEffective|EffectivePreview|Preview resolved org/branch/employee limit (no invoice math)
+GET /billing/discount-drafts/restrictions|O/B discount.read or discount.restrict|definitionId?,membershipId?|Restriction[]|List employee discount restrictions and revocation state
+POST /billing/discount-drafts/{definitionId}/restrictions|O(explicit) or B discount.restrict+freshTOTP|AddRestriction|201 Saved|Add employee tightening restriction; blocks self-targeting
+POST /billing/discount-drafts/restrictions/{restrictionId}/revoke|O(explicit) or B discount.restrict+freshTOTP|RevokeRestriction|200 Saved|Append revocation record; blocks self-relaxation
 POST /estimates|B estimate.create|EstimateInput|201 Estimate|Save branch draft without patient registration
 GET /estimates|B estimate.read|estimateNo?,state?,from?,to?|EstimateSummary[]|Look up scoped history by exact number, effective state or creation date
 GET /estimates/{id}|B estimate.read|—|Estimate|Read original terms and permitted conversion reference
@@ -192,3 +225,71 @@ Resource controllers bind explicit request records and return response records. 
 Use full replacement demographics on PATCH with expectedVersion and both patient.read and patient.update. Omitted restricted notes remain unchanged for staff without patient.notes. Authorized editors can clear notes with null. Creation without patient.read returns identifiers and version only. Contact kinds are MOBILE, EMAIL and ADDRESS. Age units are YEARS, MONTHS and DAYS. Search by name prefix, normalized mobile or exact patientNo. Return the observation context or DOB and at most four trailing mobile digits.
 
 A 409 POSSIBLE_DUPLICATE rolls back the write. Readers receive a review value bound to the actor, organization, proposed identity and matching records. Review candidates using search, then resubmit with review, duplicateReason and a fresh key. Changed matches require renewed review. Create-only callers must refer the case to a reader with write privileges. Doctors support page and size. Doctor contact accepts optional phone and email. History endpoints remain scheduled for Phases 8 and 11.
+
+## Phase 5A catalog transport details
+
+- `Session.scopes` adds `organizationPermissions` (explicit `organization_role_grants` codes only) alongside branch `permissions`.
+- `GET /catalog/departments` and `GET /catalog/tests` accept either branch-scoped or org-scoped `catalog.read`. Query params: `q` (case-insensitive prefix on `code` or `name`), `active`, `page` (default `0`), `size` (`1–100`, default `25`), `sort` (`createdAt`, `-createdAt`, `name`, `-name`). Tests also accept `departmentId`.
+- `POST`/`PATCH` on `/catalog/departments` and `/catalog/tests` require **explicit** organization-scoped `catalog.manage` and use organization-scoped idempotency (`organization_idempotency_records`, safe across branch switches).
+- Business codes (`departments.code`, `tests.code`) are normalized (`trim().toUpperCase(Locale.ROOT)`), validated against `^[A-Z0-9_-]{1,24}$`, unique per organization, and immutable (unknown property `code` on `PATCH` returns `400`).
+- `POST /catalog/tests` always creates inactive tests (`active: false`); unknown `active` field on `POST` returns `400`. `PATCH /catalog/tests/{id}` with `active: true` returns `409 CLINICAL_APPROVAL_REQUIRED`. Department deactivation checks for active tests (`409 DEPARTMENT_HAS_ACTIVE_TESTS`) and assigning/moving a test to an inactive department returns `422`.
+- Generic configuration and synthetic validation do not require customer data. Q05, Q15b, Q08 and Q09 govern validated semantics and local approval. Publication, evaluation and live pricing require separate release authorization. Future Definition.approvalRef maps to test_versions.approval_ref alongside approved_by and approved_at.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Section 4 of the contracts defines access and policy endpoints, payloads, status codes and review transitions. Existing V10 endpoints remain current. After cutover GET /permissions must derive delegable choices from mandates. Use the scoped assignable-role projection for branch administration. Legacy routes cannot bypass new checks. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Private clinical drafts
+
+The only draft operations currently exposed are GET and POST /api/v1/catalog/tests/{testId}/drafts. Both require a verified active context, X-Context-Revision and **both** explicit organization grants catalog.read and catalog.manage. Branch grants do not qualify. POST also requires CSRF and Idempotency-Key. The service rechecks grants before replay. All data remains unapproved. No price or clinical decision route is exposed.
+
+GET returns 200 with items, page, size and total. Use zero-based page and size 1–25 (default 10). Newest revision first. The page and total come from the same database snapshot. For this contiguous revision history, total is also the current revision, including on an empty page. Each item has id, testId, revision, reason, definition and createdAt. POST returns 201 with that same immutable record. Submit expectedRevision 0 for the first snapshot, otherwise the latest revision. The reason must be nonblank and at most 500 characters. Include the entire definition on each save. The server enforces a 128 KiB limit on the serialized request and test identifier.
+
+Synthetic example for an existing inactive test and active department
+
+```json
+{
+  "expectedRevision": 0,
+  "reason": "Synthetic configuration exercise",
+  "definition": {
+    "name": "Synthetic panel",
+    "department": "00000000-0000-4000-8000-000000000001",
+    "parameters": [{
+      "code": "EXAMPLE",
+      "label": "Synthetic parameter",
+      "kind": "NUMERIC",
+      "unit": {"code": "demo", "label": "Synthetic unit"},
+      "options": [],
+      "ranges": []
+    }],
+    "specimens": [{"material": "Synthetic material", "instructions": "Draft only"}],
+    "turnaroundReviewNote": null
+  }
+}
+```
+
+Use NUMERIC, QUALITATIVE or DESCRIPTIVE. QUALITATIVE needs unique nonblank options. Others use an empty list. Unit is optional. Each proposed range has criteria and display text, optional numeric lower and upper with matching explicit includeLower and includeUpper flags, and an optional criticalReviewNote. No clinical matching, formula evaluation or threshold decisions occur. See [DraftData](../backend/src/main/java/com/labbuddy/catalog/dto/DraftData.java).
+
+Optional extensions to the same private draft request and snapshot follow. Omitting them preserves old drafts.
+
+| Field | Structural validation on save |
+| --- | --- |
+| definition.shortName, definition.reportLabel | Optional nonblank draft labels, up to 64 and 160 characters respectively. No automatic report layout or publication. |
+| specimens[].quantity, specimens[].quantityUnit | Both absent or a positive plain decimal string and a nonblank unit. Preserve decimal precision. No implicit conversion or inferred specimen compatibility. |
+| definition.timing | Nonblank, distinct startEvent and endEvent labels and positive minutes as a string of up to nine digits. No clock is started. |
+| specimens[].container | Nonblank proposal label. No compatibility inference. |
+| parameters[].formula | Restricted [arithmetic grammar](CATALOG_SIMULATION.md), NUMERIC with a unit. References resolve only within this revision to numeric parameters with explicit units. Invalid compilation returns 400 and rolls back the revision, audit and replay reservation. |
+| ranges[].purpose | REFERENCE or CRITICAL. Missing purpose remains unspecified. |
+| ranges[].applicability | Optional nonblank sex criterion and/or minAge or maxAge as whole nonnegative digit strings of up to nine digits. Supply ageUnit (DAYS, MONTHS or YEARS) exactly when bounds exist. Minimum cannot exceed maximum. |
+
+These fields are review metadata only. There is no price, package, formal review, publication or activation endpoint in this change.
+
+Handle 400 for invalid fields, 403 for missing authority, 404 for concealed or unavailable targets, 409 for stale context, revision or key conflicts, and 413 for oversized payloads. Reload before resubmitting a changed proposal. Never infer approval from creation. No production release or order workflow reads these records.
+
+## Masters contract boundary
+
+[ADR-33](ADR-33.md) adds no live endpoint. Preserve the existing private clinical draft contract, including both explicit organization grants. Keep pricing private. Future domain-specific commands must derive tenant, actor and authority from the authenticated session. Separate draft validation from qualified approval and operational activation. Validate expected revision, effective period, dependency references and replay keys. Never accept a client assertion of qualification, approval or activation. Synthetic previews must never issue an estimate, start a workflow or write to the ledger.
+
+## MVP access status
+
+[ADR-34](ADR-34.md) supersedes the proposed mandatory enterprise administration endpoints for MVP sequencing. V29 adds no HTTP routes. Existing APIs continue to use live checks. The private synthetic order rehearsal is not an implementation of the planned booking, payment, result or report endpoints.

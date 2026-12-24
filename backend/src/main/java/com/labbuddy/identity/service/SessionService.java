@@ -70,7 +70,7 @@ public class SessionService {
         var access = new SessionAccess(id,actor.id(),scope==null?null:scope.membershipId(),
             scope==null?null:scope.branchId(),UUID.randomUUID(),false,actor.epoch());
         store.tx().executeWithoutResult(status -> {
-            tickets.open(access,prior,host,scope,policy);
+            tickets.open(access,prior,host,scope,policy,actor.totpVerified());
             store.event(actor.id(),"LOGIN");
         });
         return view(access,actor.scopes());
@@ -94,7 +94,7 @@ public class SessionService {
     public SessionResponse resume(SessionAccess actor, CredentialService.Verified verified) {
         UUID next = UUID.randomUUID();
         store.tx().executeWithoutResult(status -> {
-            changed(tickets.resume(actor,verified.epoch(),next));
+            changed(tickets.resume(actor,verified.epoch(),next,verified.totpVerified()));
             store.event(actor.userId(),actor.locked() ? "UNLOCK" : "REAUTH");
         });
         return new SessionResponse(actor.userId(),next,actor.membershipId(),actor.branchId(),verified.scopes(),

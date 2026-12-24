@@ -35,4 +35,24 @@ public class IdempotencyService {
             throw new IllegalStateException("Replay record missing");
         return outcome;
     }
+
+    /** Organization-scoped replay for organization-owned mutations (safe across branch switches). */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID onceOrganization(Scope scope, String operation, UUID key, byte[] canonical, Supplier<UUID> command) {
+        String digest;
+        try {
+            digest = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(canonical));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+        if (!db.reserveOrganization(scope,operation,key,digest)) {
+            var rows = db.resultsOrganization(scope,operation,key,digest);
+            if (rows.size()!=1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return rows.getFirst();
+        }
+        UUID outcome = Objects.requireNonNull(command.get());
+        if (!db.sealOrganization(scope,operation,key,outcome))
+            throw new IllegalStateException("Organization replay record missing");
+        return outcome;
+    }
 }

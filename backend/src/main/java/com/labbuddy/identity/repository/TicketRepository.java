@@ -30,7 +30,8 @@ public class TicketRepository {
         db.update("update auth_tickets set last_activity=now() where id=?",ticket);
     }
 
-    public void open(SessionAccess access, UUID prior, String host, ScopeResponse scope, AuthPolicy policy) {
+    public void open(SessionAccess access, UUID prior, String host, ScopeResponse scope, AuthPolicy policy,
+                     boolean totpVerified) {
         UUID active = db.queryForObject(
             "select id from users where id=? and active and security_epoch=? for update",
             UUID.class,access.userId(),access.epoch());
@@ -43,13 +44,14 @@ public class TicketRepository {
                 order by last_activity desc offset ?)
                 """,active,policy.maxSessions()-1);
         }
+        UUID verifiedRevision=totpVerified && scope!=null ? access.revision() : null;
         db.update("""
             insert into auth_tickets(id,user_id,epoch,hostname,revision,organization_id,
-                membership_id,branch_id,authorization_version,expires_at)
-            values (?,?,?,?,?,?,?,?,?,now()+? * interval '1 second')
+                membership_id,branch_id,authorization_version,expires_at,totp_verified_at,totp_verified_revision)
+            values (?,?,?,?,?,?,?,?,?,now()+? * interval '1 second',case when ?::uuid is not null then now() end,?)
             """,access.ticket(),active,access.epoch(),host,access.revision(),
             scope==null?null:scope.organizationId(),access.membershipId(),access.branchId(),
-            scope==null?null:scope.authorizationVersion(),policy.absoluteSeconds());
+            scope==null?null:scope.authorizationVersion(),policy.absoluteSeconds(),verifiedRevision,verifiedRevision);
     }
 
     public boolean enrolled(UUID user) {
@@ -58,22 +60,28 @@ public class TicketRepository {
 
     public int select(SessionAccess actor, ScopeResponse choice, UUID next) {
         return db.update("""
-            update auth_tickets set organization_id=?,membership_id=?,branch_id=?,authorization_version=?,revision=?
+            update auth_tickets set organization_id=?,membership_id=?,branch_id=?,authorization_version=?,revision=?,
+                totp_verified_at=null,totp_verified_revision=null
             where id=? and revision=? and not locked
             """,choice.organizationId(),choice.membershipId(),choice.branchId(),choice.authorizationVersion(),next,
             actor.ticket(),actor.revision());
     }
 
-    public int resume(SessionAccess actor, long epoch, UUID next) {
+    public int resume(SessionAccess actor, long epoch, UUID next, boolean totpVerified) {
+        UUID verifiedRevision=totpVerified && actor.branchId()!=null ? next : null;
         return db.update("""
-            update auth_tickets set locked=false,last_activity=now(),authenticated_at=now(),revision=?
+            update auth_tickets set locked=false,last_activity=now(),authenticated_at=now(),revision=?,
+                totp_verified_at=case when ?::uuid is not null then now() end,totp_verified_revision=?
             where id=? and revision=? and epoch=? and locked=?
-            """,next,actor.ticket(),actor.revision(),epoch,actor.locked());
+            """,next,verifiedRevision,verifiedRevision,actor.ticket(),actor.revision(),epoch,actor.locked());
     }
 
     public int lock(SessionAccess actor) {
-        return db.update("update auth_tickets set locked=true,revision=gen_random_uuid() where id=? and revision=?",
-            actor.ticket(),actor.revision());
+        return db.update("""
+            update auth_tickets set locked=true,revision=gen_random_uuid(),
+                totp_verified_at=null,totp_verified_revision=null
+            where id=? and revision=?
+            """,actor.ticket(),actor.revision());
     }
 
     public List<UUID> users(UUID id) {

@@ -3,7 +3,9 @@ import { z } from 'zod';
 const scope = z.object({
   organizationId: z.uuid(), organizationName: z.string(), membershipId: z.uuid(),
   branchId: z.uuid(), branchName: z.string(), displayName: z.string(),
-  permissions: z.array(z.string()), authorizationVersion: z.number(),
+  permissions: z.array(z.string()),
+  organizationPermissions: z.array(z.string()).default([]),
+  authorizationVersion: z.number(),
 });
 
 const session = z.object({

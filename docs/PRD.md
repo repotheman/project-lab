@@ -1,10 +1,24 @@
 # LabBuddy — MVP Product Requirements Document
 
+## Self-service acceptance
+
+After onboarding, a trained, authorized employee should be able to complete a routine task in the application without calling the vendor. This includes maintaining tests, parameters, validated ranges, formulas, specimen requirements, tariffs, discounts, packages, employee access, branch settings and reporting preferences. Labs own their values. LabBuddy enforces permissions, tenant boundaries, financial invariants and clinical safety. Routine administration must not require provisioning commands.
+
+Measure completion by tasks demonstrated against a real backend. For Test Master the employee must be able to find, create, configure, revise, duplicate and reopen a test without changing old revisions. Track clinical activation and operational use separately.
+
 **Version:** 0.2.0
 **Status:** Phase 0 development baseline. Clinical, industry and production validation pending.
 **Market:** Indian pathology laboratories  
 **Deployment:** Cloud and on-premises, single codebase  
-**Scope:** Manual result entry; no machine interfacing
+**Scope:** Manual result entry with no machine interfacing
+
+### Product and configuration ownership
+
+LabBuddy is a commercial multi-tenant platform for independent laboratories and branches. The vendor provides configurable capabilities, safe operating boundaries, validation tools and version history. Authorized customer staff create and maintain their own masters. No laboratory's ranges, formulas, specimen rules, packages, rate schedules, tax settings or discounts are universal defaults or prerequisites for writing generic software.
+
+The approved [Masters workspace](ADR-33.md) groups Department, Test, Parameter where reusable, Specimen, Package and Profile, Rate, Billing Settings, Turnaround Time, Doctor, Report Template, and Roles and Permissions. Each area needs scoped access, audit history and appropriate lifecycle controls. The approved workspace design does not grant new permissions or make a draft usable in operations.
+
+**Acceptance.** Two synthetic laboratories can independently configure the same test code with different parameters, display order, specimen requirements, package membership and rates. Approved branch variations cannot leak between sites. Changing a master cannot alter a historical order, invoice or report. Missing required setup blocks only the dependent operation. Qualified engine validation, customer approval and release authorization remain distinct [gates](PHASE_5_APPROVALS.md).
 
 ## 1. Product overview
 
@@ -94,9 +108,11 @@ See [estimate rules](BILLING_ENGINE.md) and [workstation flow](UI_UX_GUIDELINES.
 | TST-016 | Version test configurations and preserve historical meaning. |
 | TST-017 | Configurable test packages. |
 
-Example CBC parameters: hemoglobin (g/dL), RBC count (million/µL), WBC and platelet counts (cells/µL), hematocrit (%). Clinical ranges and formulas require qualified laboratory approval; examples are not clinical defaults.
+Test Master supports laboratory-defined single and multi-parameter tests, numeric, qualitative, textual and calculated results, units, age and sex criteria, boundary inclusion, critical thresholds, typed dependencies, specimen requirements, turnaround configuration and report ordering. Store proposed values separately from approved versions. Reject invalid dependencies and arbitrary executable code. A text note is never an executable formula or interval rule.
 
 ### 3.6 Billing and payments (BIL)
+
+Rate Master and Billing Settings must support organization lists, permitted branch overrides, customer and corporate rate categories, effective dates, test and package pricing, tax classifications, inclusive and exclusive tax options, currency precision, supported rounding methods, discount limits, allowed payment methods and package overlap policies. Only validated options are eligible for live use. No customer-specific price or commercial rule is hardcoded.
 
 | ID | Requirement |
 |---|---|
@@ -269,3 +285,7 @@ Validate registration fields, test catalog and clinical ranges, barcode printers
 ## 12. Repository documentation
 
 Use the [traceability matrix](REQUIREMENTS_TRACEABILITY.md) for versioned group and child acceptance keys and [measurement definitions](TESTING_STRATEGY.md) for performance evidence. The baseline preserves every legacy group. Original individual meanings within a group remain unspecified. Machine integration documentation remains future scope.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Laboratories own custom roles and employee exceptions within the system permission vocabulary. Separate assignment authority, exercise, operating policy and professional eligibility. Support explicitly verified sole-administrator and standard governance. No implicit owner access or title-based capabilities. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).

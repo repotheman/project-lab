@@ -87,3 +87,65 @@ Run Maven verify with a full JDK 21. ArchitectureTest inspects compiled classes 
 ## Phase 4
 
 Use synthetic records only. Race organization counter issuance. Verify normalized mobile matching, masked search, name and age matches, review with an audited reason, stale versions, replay, missing permissions, hidden notes, foreign patient IDs and absent transaction scope. The browser fixture gives synthetic reception staff patient read/create/update and doctor management. Exercise doctor registration, DOB registration, lookup, correction and shared-mobile review.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Trace AC01–09 in contract §6 to synthetic fixtures, expected decisions and evidence. Test clean and populated upgrades, revocation races and browser workflows separately. A design example, mocked UI or earlier Phase 5A run cannot certify the target resolver. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Stage C executable checks
+
+Run Maven verify on Java 21 with Docker available. AuthorityUpgradeTest always uses its own PostgreSQL 18 Testcontainer even if FoundationTest is configured for native PostgreSQL. It populates V10, dumps and restores to a second database inside the container, then upgrades the original, validates Flyway replay and compares identity-discovery results. This checks synthetic database recovery only, not production backup readiness. AuthorityDecisionTest covers candidate rules. AuthScenarios covers live ticket invalidation, operator attribution and candidate comparisons. The other agent's acceptance scenarios are specifications, not executed test totals.
+
+### Candidate review transactions
+
+Run AuthorityUpgradeTest with PostgreSQL 18 Testcontainers. ReviewScenarios extends that fixture after legacy parity checks. It uses synthetic verification references, temporary operation classifications and a database constraint that rejects the application audit event. Verify no vote, grant or version increment survives that failure, then retry and require a single effect. Race two independent transactions after the first protected vote and verify only one terminal outcome. Run deterministic approval and rejection paths separately. These checks cover a private bounded branch grant only. They do not establish trusted MFA intake, multi-operation review, live authorization, or browser behavior.
+
+### Phase 5 draft regression checks
+
+CatalogDraftTest checks synthetic shape, explicit bounds, options, duplicate identifiers and decimal preservation. EmployeePolicyTest covers intersection, mandatory check union, provenance, scope and expiry with synthetic fields. AuthorityUpgradeTest checks the candidate matrix, restricted table privileges, tenant keys and version bumps. The catalog scenario in FoundationTest checks HTTP draft access with both, neither and each single explicit grant, replay after revocation, stale revision, audit, foreign targets and inactive-only safety. PriceDraftScenarios exercises private scope, dates, history, entry immutability, rollback, exact amounts and audit. Browser sign-off remains independent.
+
+The catalog HTTP test also checks revision totals for empty, populated and out-of-range history pages. V22 regressions distinguish password-only tickets, unscoped TOTP login, scoped TOTP verification, lock and context rotation. The populated upgrade fixture includes a legacy ticket and checks that migration adds no positive evidence to it. V23 tests offline enrollment and revocation replay, failed-operation rollback, immutable identity, typed operator audit and authority invalidation.
+
+The V24 governance case uses a real scoped TOTP login for owner intake and synthetic persisted reviewer tickets to exercise the private database verifier. It checks stale revisions and authority, mismatched branch and operation, same-person independence, expired and missing TOTP, exact retry, fixture-path isolation, a rejected vote, concurrent final review and rollback of proof, vote and grant on audit failure. It also checks legacy access after a staged grant. The draft browser case checks exact decimal serialization and read-back on the running backend.
+
+## Configurable Masters acceptance plan
+
+[ADR-33](ADR-33.md) defines approved design behavior. Use the roadmap for executed evidence. Partial checks below do not certify an entire case. Keep synthetic fixtures isolated from installation data, demo exports and customer onboarding. Require distinct evidence for engineering correctness, qualified engine validation, customer configuration approval and release authorization.
+
+| Case | Synthetic setup | Required observation |
+| --- | --- | --- |
+| M01 | Two labs reuse test codes and category names. Switch branches and pooled connections. | No cross-tenant read, reference, price, export or cache leak. Branch grants never substitute for explicit organization rights. |
+| M02 | Missing configuration, conflicting dates, revision change during editing and duplicate retry. | Block dependent work only. No silent fallback or duplicate revision. Preserve audit and rollback atomically. |
+| M03 | Typed dependencies include a cycle, missing reference, incompatible unit, unknown operator, excessive nesting and division by zero. | Deterministic validation errors or blocked evaluation. No code execution, guessed result or automatic release. |
+| M04 | Synthetic age events, missing applicability facts, endpoint equality, overlapping bands and gaps. | Explicit selection or review-required outcome according to the supported contract. Qualified reviewers verify expected boundary cases separately. |
+| M05 | Two synthetic routes, incompatible sharing, rejection, clock pause and calendar changes. | Preserve specimen identity, custody, prior events and pinned clock rules. No invented compatibility or deadline. |
+| M06 | Multiple categories, partial overrides, conflicting rates, inclusive and exclusive modes, mixed packages, rounding residuals and repeated tenders. | No implicit precedence, duplicate charge or floating-point arithmetic. Reconcile exact totals and preserve financial snapshots. |
+| M07 | Revise a test, formula, package, rate and template after booking. Revoke edit authority mid-write. | Original order, invoice, authorized result and report remain reproducible. Reject stale unauthorized mutations. |
+
+Run relevant backend and browser regression tests on Cloud and Local paths. Keep proposed semantic options out of operational use until reviewers validate expected outcomes and qualified customer staff approve their own versions.
+
+### Isolated catalog verification
+
+FormulaPlanTest covers the synthetic arithmetic subset of M03 including parameter references, revision scope, ordering, precision and bounded failures. DraftConfigurationTest covers part of M01, M04 and M06 with synthetic grouped intervals, tenant/category mismatches and private rate timeline conflicts. These are domain tests. The caller must still verify membership and load scoped revisions. No clinical matching, production rate selection, operational result write or qualification review is covered by these simulations.
+
+### V26 protected branch staging
+
+Run `FoundationTest#verifiedProtectedGrantRequiresTwoCustodians` on disposable PostgreSQL only. It temporarily reclassifies one synthetic exercise of patient.read and restores the V20 classification in a finally block. Check same-person alternate logins, wrong host, replay, rejection, revoked reviewer epoch, atomic rollback on audit failure and concurrent final votes. Run the populated `AuthorityUpgradeTest` and the complete suite to detect shared fixture collisions. Production eligibility remains empty.
+
+### V27 shared role staging
+
+Run SharedRoleReviewTest, AuthorityUpgradeTest and FoundationTest.sharedRoleRequiresBothMandatesAcrossDormantAndActiveScopes on disposable PostgreSQL. Confirm the exact binding count including inactive users, deny on absent or mismatched authority, stale identity and duplicate account checks, rejection of protected changes and no unbound edits. Hold a competing membership update open and observe a blocked database backend before commit. Check that the stale request fails, an injected audit error leaves neither effects nor a version increment, and a successful candidate records the exact source differences without changing live permissions.
+
+### V28 private governance and structural composition
+
+Exercise continuity in disposable PostgreSQL using verified synthetic identities, explicit independent appointment evidence, paired administrative and custodian capacities, disabled membership, missing MFA, grant removal, scheduled DENY and branch creation, closure and reopening. Evaluate expiring appointments, concurrent withdrawals and emergency audit. Ensure stale or unqualified draft authors cannot write, competing revisions yield one successor and immutable history grants no authority. Use synthetic exact test revisions to check tenant collisions, old snapshots, duplicate components, conflicts between versions, presentation-only profiles and package overlaps. Never calculate a charge from those structural findings.
+
+### ADR-34 and synthetic patient-to-print rehearsal
+
+Use Java 21 Maven verify with Docker and PostgreSQL Testcontainers. FoundationTest.mvpAccessIsIndependentBoundedAndPrivate checks distinct exercise and assignment rights, scope, audit and candidate isolation. FoundationTest.syntheticPatientToPrint registers a synthetic patient through the real authenticated HTTP endpoint, retries the registration, then supplies its ID to an isolated single-item domain rehearsal. The rehearsal uses supplied synthetic staff, qualifications and a fixed total. It does not resolve live permissions, select clinical criteria, compute taxes or write a production invoice.
+
+After a successful run copy backend/target/synthetic-report.html from the disposable build to .local/synthetic-report.html. Run `node apps/web/tests/print-synthetic-report.mjs` from the repository root with installed Playwright Chromium. The offline check requires the warning, exact value and identifiers and prints one A4 page to .local/synthetic-report.pdf. This HTML fixture is test-only. No printer, signed release, JasperReports template, patient data or clinical acceptance is implied.
+
+## Self-service workflow checks
+
+Use the disposable browser fixture from README. Run `pnpm --dir apps/web exec playwright test catalog-drafts-live.spec.ts catalog-drafts.spec.ts catalog.spec.ts` with BASE_URL and LAB_TEST_PASSWORD supplied by that fixture. The live scenarios cover department and test maintenance, saving parameters and specimen details, reopening history, recovering from a duplicate code and revising a copy independently. Mock scenarios separately cover picking department 101, sorting, access changes, concurrent edits, retry and scope switching. Never count a mock workflow alone as live acceptance.

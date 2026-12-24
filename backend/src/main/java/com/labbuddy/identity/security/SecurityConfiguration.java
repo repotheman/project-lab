@@ -31,6 +31,7 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET,"/api/v1/organization","/api/v1/branches","/api/v1/files/{id}").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/files").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/employees","/api/v1/permissions","/api/v1/roles").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/employees/{id}/access").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/branches","/api/v1/employees","/api/v1/roles").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/organization","/api/v1/branches/{id}","/api/v1/employees/{id}").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/employees/{id}/roles","/api/v1/roles/{id}").authenticated()
@@ -39,6 +40,45 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.GET,"/api/v1/patients/{id}","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/patients","/api/v1/patients/search","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/patients/{id}").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/tests/{id}/drafts").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/drafts").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/duplicate").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()
+                .requestMatchers(HttpMethod.PATCH,"/api/v1/catalog/departments/{id}","/api/v1/catalog/tests/{id}").authenticated()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/catalog/price-drafts/branches",
+                    "/api/v1/catalog/price-drafts/items",
+                    "/api/v1/catalog/price-drafts/categories",
+                    "/api/v1/catalog/price-drafts/schedules",
+                    "/api/v1/catalog/price-drafts/schedules/{listId}/history",
+                    "/api/v1/catalog/price-drafts/compare",
+                    "/api/v1/catalog/package-drafts",
+                    "/api/v1/catalog/package-drafts/available-tests",
+                    "/api/v1/catalog/package-drafts/{groupId}/history",
+                    "/api/v1/catalog/package-drafts/revisions/{revisionId}/preview",
+                    "/api/v1/catalog/package-drafts/{groupId}/diff",
+                    "/api/v1/billing/discount-drafts",
+                    "/api/v1/billing/discount-drafts/branches",
+                    "/api/v1/billing/discount-drafts/restrictions",
+                    "/api/v1/billing/discount-drafts/{definitionId}/history",
+                    "/api/v1/billing/discount-drafts/{definitionId}/audit").authenticated()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/v1/catalog/price-drafts/categories",
+                    "/api/v1/catalog/price-drafts/schedules",
+                    "/api/v1/catalog/price-drafts/schedules/{listId}/preview",
+                    "/api/v1/catalog/price-drafts/schedules/{listId}/revisions",
+                    "/api/v1/catalog/package-drafts",
+                    "/api/v1/catalog/package-drafts/{groupId}/revisions",
+                    "/api/v1/billing/discount-drafts",
+                    "/api/v1/billing/discount-drafts/{definitionId}/revisions",
+                    "/api/v1/billing/discount-drafts/{definitionId}/preview",
+                    "/api/v1/billing/discount-drafts/{definitionId}/restrictions",
+                    "/api/v1/billing/discount-drafts/restrictions/{restrictionId}/revoke").authenticated()
+                .requestMatchers(HttpMethod.PATCH,
+                    "/api/v1/catalog/price-drafts/categories/{id}",
+                    "/api/v1/catalog/price-drafts/schedules/{listId}",
+                    "/api/v1/catalog/package-drafts/{groupId}").authenticated()
                 .anyRequest().denyAll())
             .addFilterBefore(new OriginCheck(errors),CsrfFilter.class)
             .addFilterBefore(new TicketFilter(sessions,errors),AnonymousAuthenticationFilter.class)

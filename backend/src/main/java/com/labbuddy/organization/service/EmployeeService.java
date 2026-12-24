@@ -4,6 +4,7 @@ import com.labbuddy.organization.dto.request.AssignmentRequest;
 import com.labbuddy.organization.dto.request.EmployeeRequest;
 import com.labbuddy.organization.dto.request.EnrollmentRequest;
 import com.labbuddy.organization.dto.response.EmployeeResponse;
+import com.labbuddy.organization.dto.response.EmployeeAccessResponse;
 import com.labbuddy.organization.dto.response.Page;
 import com.labbuddy.shared.tenancy.SessionAccess;
 import java.util.Map;
@@ -17,6 +18,10 @@ public class EmployeeService {
 
     EmployeeService(AdministrationService commands) {
         this.commands = commands;
+    }
+
+    public EmployeeAccessResponse access(SessionAccess actor,UUID revision,UUID employee) {
+        return commands.access(actor,revision,employee);
     }
 
     public Page<EmployeeResponse> employees(SessionAccess actor, UUID revision, Map<String,String> query) {

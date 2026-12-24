@@ -1,0 +1,52 @@
+export { MastersWorkspace } from './masters-workspace';
+export {
+  MASTER_AREA_BY_ID,
+  MASTER_AREA_DEFINITIONS,
+  MASTER_GROUPS,
+  MASTER_GROUP_BY_ID,
+} from './catalog';
+export {
+  computeScopeKey,
+  createControlledSelectionState,
+  describeAction,
+  describeBlockedReason,
+  describeLifecycle,
+  describeOverrideStatus,
+  describeScope,
+  formatMastersError,
+  formatMastersTimestamp,
+  formatRecordCount,
+  groupAllowedAreas,
+  nextKeyboardIndex,
+  reconcileControlledSelection,
+  resolveAllowedAreas,
+  resolveEffectiveSelectionId,
+  resolveMastersViewState,
+  searchAllowedAreas,
+} from './presentation';
+export {
+  ALL_MASTER_AREA_IDS,
+  SYNTHETIC_MASTERS_CONTEXT,
+  SYNTHETIC_MASTER_AREAS,
+} from './synthetic-fixtures';
+export type {
+  ControlledSelectionState,
+  MasterActionAvailability,
+  MasterActionKind,
+  MasterAreaDefinition,
+  MasterAreaId,
+  MasterAreaSummary,
+  MasterBlockedReasonCode,
+  MasterGroupDefinition,
+  MasterGroupId,
+  MasterLifecycleState,
+  MasterOverrideStatus,
+  MasterRevisionMetadata,
+  MasterScopeKind,
+  MastersContextSummary,
+  MastersErrorInfo,
+  MastersStatus,
+  MastersViewState,
+  MastersWorkspaceProps,
+  ResolvedMasterArea,
+} from './types';

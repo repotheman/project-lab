@@ -2,6 +2,7 @@ package com.labbuddy.organization.service;
 
 import com.labbuddy.organization.domain.AdministrationRules;
 import com.labbuddy.organization.dto.response.EmployeeResponse;
+import com.labbuddy.organization.dto.response.EmployeeAccessResponse;
 import com.labbuddy.organization.dto.response.Page;
 import com.labbuddy.organization.repository.AdministrationRepository;
 import com.labbuddy.shared.service.IdempotencyService;
@@ -36,6 +37,14 @@ record AdministrationService(TenantTransactions tx, AdministrationRepository rep
             UUID receipt=replay.once(scope,action.name()+"/"+id,key,json.writeValueAsBytes(request),()->
                 repository.execute(action.name(),id,body,UUID.fromString(MDC.get("correlationId"))));
             return repository.receipt(receipt,action.name(),response);
+        });
+    }
+
+    EmployeeAccessResponse access(SessionAccess actor,UUID revision,UUID employee) {
+        return tx.execute(actor,revision,"employee.manage",false,scope->{
+            repository.require("employee.manage",true);
+            repository.require("role.manage",true);
+            return repository.access(scope.organization(),scope.branch(),employee);
         });
     }
 

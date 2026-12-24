@@ -1,6 +1,12 @@
 # Billing and reconciliation
 
-Canonical proposed financial rules for [booking and ledger commands](API_SPECIFICATION.md). The PRD requires decimal arithmetic, immutable transactions and authorization. Examples illustrate arithmetic only. Q08–Q10 in [open questions](OPEN_QUESTIONS.md) require finance approval before implementing policy.
+Canonical proposed financial rules for [booking and ledger commands](API_SPECIFICATION.md). The PRD requires decimal arithmetic, immutable transactions and authorization. Examples illustrate arithmetic only. Q08 and Q09 require independent validation of supported methods and separate laboratory approval of actual settings. Q10 still governs issuance. See [open questions](OPEN_QUESTIONS.md).
+
+## Commercial configuration boundary
+
+Develop typed rate, tax, discount and settlement mechanisms with clearly labeled synthetic scenarios. The following example algorithms and calculation order remain proposals. No jurisdiction, customer price, tax rate, scale, method, category, precedence or overlap option is a built-in customer default.
+
+The [Masters architecture](ADR-33.md) separates effective-dated organization rates, permitted branch variation and explicit customer or corporate categories from ledger operations. Select exactly one approved rate per eligible item using a validated precedence policy. Missing, overlapping or incompatible inputs block pricing. Test both tax bases, package overlaps, explicit decimal rounding modes and allocation conservation. Snapshot every applied revision and result. A laboratory can select only supported, validated methods. No setting can relax refund caps, double-capture prevention, transaction locks or immutable invoice history. V21 pricing remains private.
 
 ## Estimates before registration (P0, canonical lifecycle)
 
@@ -68,3 +74,7 @@ Use branch local midnight to next local midnight as instants, persist posting da
 ## Approved retry policy
 
 Apply [ADR-25 transport rules](API_SPECIFICATION.md) alongside permanent tender, conversion and receipt constraints. Require fresh authentication for refund approval. Unknown cash outcomes require receipt reconciliation before any new intent.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Financial authority, employee ceilings and branch policy all apply. A mandate cannot authorize collection. Validate approved price, tax, currency, replay, refund and ledger invariants independently. No numeric example in the access design establishes commercial terms. Q08 and Q09 remain open. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).

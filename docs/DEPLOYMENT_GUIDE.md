@@ -112,3 +112,42 @@ Use a full JDK 21 with jdeps in verification environments. Rebuild the backend f
 Use the private provision console described above. Enroll the verified employee and assign ordinary workspace access at the intended branch first. Obtain independent authorization for reception duties. Choose RECEPTION. Supply a new request UUID, authorized operator UUID, independent evidence UUID, laboratory hostname, lowercase staff login, existing user UUID and verified branch UUID. Do not enter NEW. Never use an owner or privileged administrator. Reuse the exact same input only to retry a lost acknowledgement.
 
 The grant checks the employee and branch, records evidence, adds the five permissions listed in ADR-30 through a branch role and advances the organization authorization version. Refresh affected sessions. Confirm the employee can open Patients at the approved branch. Restricted notes and clinical history require separate grants. The existing role delegation checks continue to apply. Review ongoing access with the authorized operator.
+
+## Enabling catalog management (Phase 5A, ADR-31)
+
+Use the same private `provision` console. Enroll the verified non-privileged active employee and assign ordinary workspace access at an active branch first. Obtain independent verification evidence and a documented laboratory approval UUID. Choose `CATALOG`. Supply a new request UUID, authorized operator UUID, independent evidence UUID, laboratory hostname, lowercase staff login, existing user UUID, documented laboratory approval UUID and verified branch UUID. Never use an owner or privileged administrator.
+
+The grant records `operator_journal`, `security_events` and `audit_events` (`GRANT_CATALOG_MANAGER`, `scope: ORGANIZATION`, `labApprovalRef`), creates or verifies the non-privileged `Catalog manager` role (`workspace.read`, `catalog.read`, `catalog.manage` only), inserts into `organization_role_grants` (never branch `role_grants`), and advances `organizations.authorization_version`. Affected sessions must re-authenticate. No `catalog.publish`, pricing, clinical, financial or administrative permissions are granted.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Until cutover the V10 operator procedures remain current. After activation restrict operational grant commands to verified bootstrap and recovery. Use central administration for routine changes. Verify backups, mandate coverage, parity and rollback readiness per organization. Never roll back to a resolver that ignores denials. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## V11–V25 upgrade precautions
+
+Use a private backup and verify restoration before upgrading a populated installation. Plan a maintenance window for the V11 and V15 capture locks and audit constraints. Run outstanding migrations in order. Do not assign risk tiers, set an owner allowlist, or populate candidate grants through manual production SQL. Existing lab setup and grant verification remain in force. RECEPTION also rejects privileged organization roles and refuses to fill an empty reception role already bound at organization scope. After upgrade inspect new operator attribution and compare V15 pins and revision entries with current bindings and permissions. Reconcile any differences from V11 and track later edits through cutover. Never use a schema downgrade to bypass restrictions.
+
+V16 through V18 install private staging structures. Do not connect the application to the migration role or manually insert governance evidence. No verifier or live administration route is provisioned. V19 stages employee constraints. Verify V20 against the [candidate table](PHASE_5_APPROVALS.md), with exactly four owner candidates and no new grants. V21 introduces private clinical drafts for dual organization grantees. Pricing remains unavailable to runtime roles. Do not use production data or grant price access to runtime. Exercise the review command only against disposable test data. A candidate grant advances the organization version and can invalidate context even while V10 remains authoritative.
+
+V22 adds context-bound TOTP evidence. Existing tickets have empty evidence fields. V23 adds private membership-based identity enrollment for the approved governance staging path. Use the existing `provision` command in an authorized offline console against a disposable lab with governance staging already configured. Use `GOVERNANCE_ENROLL` after independent verification and laboratory approval. Supply the existing active lab account, its independently verified stable person UUID, and the operator, evidence and approval references. A verified person with multiple accounts must have the same person UUID on each binding. Keep supporting identity records in the approved external register.
+
+Use `GOVERNANCE_REVOKE` with the exact active enrollment UUID and new independent evidence and approval references. Repeating the same request is safe. A stale enrollment UUID cannot revoke a replacement binding. Enrollment and revocation atomically write the operator journal, typed audit event and organization authority increment, which can require workstation reauthentication. These modes record identity evidence. Reviewer appointment, proof production and approval remain separate.
+
+V24 preserves earlier rehearsal records and adds enrollment-backed provenance for isolated sole-owner requests and scoped reviewer proofs. Run the verified intake and review path only in disposable staging fixtures with separate appointments. It has no HTTP or operator console entry point. No new database access is granted to application roles.
+
+V25 adds private receipt storage for a bounded branch grant under an exact existing mandate. The preview and apply methods are exercised in disposable staging fixtures. Mandate validity and branch management entry are rechecked at application and replay. Ordinary workstations continue to use the existing live authorization path.
+
+## Customer onboarding and release evidence
+
+Provision a clean laboratory without medical, price, tax, formula or package defaults from another customer or from test fixtures. Authorized staff configure masters using supported options. Record the validated engine build, approved configuration versions, scope, evidence, effective periods and release decision. Verify role boundaries, backups and historical restoration for the intended deployment. Block affected live workflows if evidence is missing. Onboarding does not require vendor developers to supply customer data.
+
+[ADR-33](ADR-33.md) is approved for development. Its acceptance does not authorize live pricing, clinical publication, access to production data or an ADR-32 cutover. No new deployment step or migration is required for this documentation correction.
+
+## Isolated MVP assignment-scope configuration
+
+Use a disposable lab database only. The existing private Provisioning console accepts MVP_SCOPE when LABBUDDY_ISOLATED_MVP=true in that operator process. Keep the flag absent from deployed services. Use existing protected operator access and independently verify the lab approval, account, operator and person before entry. The operator reference must be the verified operator's person ID in the same identity namespace. Never let an employee supply or approve their own authority.
+
+1. Enter a unique request ID, independent operator and evidence references, exact hostname, login, existing user ID, canonical verified person ID and lab approval reference. Reuse the same person ID across linked accounts.
+2. Leave the scope list empty for identity only. For assignment authority add exact branch UUID or ORGANIZATION, code, action and ENABLE or DISABLE. Enter only the reviewed changes. Confirm the full list. No wildcard or implied site inheritance.
+3. For a newly created site first establish the authorized administrator's access using existing branch administration. Check all active branches. Explicitly enable only the approved actions for that site. Disabling a scope stops future assignment. Revoke existing operational grants separately when required.
+4. Obtain a new session context and inspect the changes in the isolated verification harness. The operator action does not give anyone live permission. No module-specific commands or changes to the production deployment are required.

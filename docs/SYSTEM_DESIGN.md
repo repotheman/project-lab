@@ -1,8 +1,20 @@
 # LabBuddy — MVP System Design
 
+Deliver each routine laboratory workflow through the existing workstation, scoped services and persistence. No customer-specific code paths or recurring operator intervention. Prefer extending an existing Master over parallel configuration systems. Public-facing controls must reflect actual server capabilities. Keep protected operations unavailable until their release conditions are satisfied.
+
 **Version:** 0.2.0 | **Status:** Phase 0 architecture baseline, subject to [decision gates](OPEN_QUESTIONS.md)
 **Companion:** `docs/PRD.md` v0.2.0  
 **Scope:** Manual-entry pathology laboratory workflow; cloud and local deployment.
+
+## Configuration architecture
+
+[ADR-33](ADR-33.md) defines one Masters workspace over the existing modular monolith. Catalog owns department, test, parameter and package definitions. Specimen and laboratory workflows validate compatibility and timing semantics. Catalog rate definitions supply versioned pricing inputs to billing, which owns monetary calculations, transaction snapshots and ledger safeguards. Existing doctor, reporting and identity owners retain their data. Cross-module calls use approved interfaces. Avoid an untyped global settings table or a second authorization engine.
+
+**Write path.** Resolve the authenticated tenant and scope, authorize the precise action under ADR-32, validate structure and dependencies, then append the revision, audit and replay record atomically. Publishing must additionally verify qualified evidence, dependency versions, effective periods and override compatibility. Keep the V21 draft boundary intact. New review and publishing paths require separate approval.
+
+**Read path.** At the defined business event, resolve the exact approved subject and revision, apply permitted branch variation and employee restrictions, and enforce independent qualifications and hard invariants. Pin the result and provenance on dependent records. Historical reads use pinned revisions. Current access is rechecked independently. Arbitrary expressions and implicit fallback to another site, a draft or synthetic data are prohibited.
+
+**Evidence.** Build and exercise generic engines against synthetic cases. Validate the engine's supported modes with qualified reviewers separately from the laboratory's supplied values. Neither a successful calculation nor an approved value alone enables operational use.
 
 ## 1. Architecture decisions
 
@@ -356,3 +368,11 @@ Pending: actual clinical approval/critical-result policies, partial reports, inv
 ## Phase 3 boundary
 
 The identity module runs standalone operator provisioning, the organization module handles authenticated administration and storage handles private PNG files. The web API cannot run the operator command. Use the existing runtime pool and transaction-local scope for administration, serialize writes per laboratory, and execute permission-sensitive changes through the restricted database operation. See [ADR-26 and ADR-27](ARCHITECTURE_DECISIONS.md) and the [operator workflow](DEPLOYMENT_GUIDE.md).
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Identity resolves scoped rights for the entire monolith. Organization coordinates access changes. Each domain enforces its own policy and immutable safety rules. One verified connection carries resolution, mutation, replay and audit. Compare old and new decisions before switching every consumer together. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Isolated manual-order rehearsal
+
+The workflow module exercises a single manual item using a scoped patient identifier, exact test and rate revisions, precomputed amount, separate payments, specimen linkage and revision-bound decisions. It consumes synthetic rights and qualification sets in tests. It has no Spring route, live authorization, tax policy, persistent report release or ledger. Only the test harness renders synthetic HTML. Use [ADR-34](ADR-34.md) for MVP access boundaries and retain ADR-16 for the production release lifecycle.

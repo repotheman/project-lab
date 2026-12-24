@@ -72,3 +72,23 @@ Start from the active laboratory and branch. The Administration menu groups Lab 
 ## Patient directory and correction
 
 Select Patients in the authorized workspace. Search by name prefix, mobile or patient number. Open the identity header to confirm a match. Use Add contact for mobile, email and address entries. On a duplicate warning review the candidates before entering a distinct-record reason. Preserve unsaved values when an edit conflicts and compare the current profile before reloading. Clinical history becomes available only with the corresponding integrations and branch permissions.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+In Administration show Can perform and Can assign separately. Scope role choices to the target employee and branch. Preview changes and restored rights, explain effective denials, and display the independent reviewer requirement. Sole owners can request eligible self-changes but cannot apply them. Follow contract §5. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+Separate emergency suspension, ordinary deactivation and reviewed reactivation. Show restored organization and branch effects before approval. Distinguish pending independent review from a denial. Never infer self-request eligibility from a risk tier alone. Do not present shadow comparisons as current access.
+
+## Masters workspace
+
+Routine tasks must be discoverable without ongoing vendor assistance. In Test Master, search or filter the list before adding a new code. Configure reopens the latest revision using the current catalog name and department. Drafts shows prior snapshots and explicit copying. Duplicate offers an independent code and department, shows the source revision and requires a fresh review if that revision changes. Explain which data is excluded and keep unapproved configurations inactive.
+
+Use [ADR-33](ADR-33.md) for the eleven master areas. Group them by workflow so the user can reach a related master without losing the current draft. Keep laboratory, branch or organization scope, revision, effective dates and lifecycle status visible. Show inherited values, permitted overrides, employee restrictions, and the exact source of the effective value. Indicate which fields are locked and why. A title alone must never determine actions.
+
+Label synthetic cases and unpublished drafts persistently, including previews and printouts. Distinguish a missing customer value from an unsupported option, an unvalidated engine, absent permission and a pending approval. Offer a permitted setup action where available. Show changed dependencies and historical impact before a new revision. Preserve keyboard navigation, accessible errors, conflict recovery and unsaved-change safeguards.
+
+Reuse existing editors. The approved navigation design does not expose the private pricing preview, unapproved review controls or restricted master data. Never use client-calculated eligibility as authorization.
+
+The workstation Masters entry uses the [Masters presentation brief](MASTERS_UI_HANDOFF.md) with a session-specific allowlist for departments and tests. Selecting an area opens the existing catalog editor. The original Catalog shortcut remains available. Do not import synthetic fixture exports, private simulators or pricing into workstation navigation.
+
+In Administration, show organization grants separately from current branch role sources. Distinguish proposed additions and removals from saved grants. Hide the previous inspection while refreshing and on any scope mismatch or access error. Copying a role starts an independently named role with no bindings. The backend checks authority again at save.

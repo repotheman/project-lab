@@ -63,7 +63,7 @@ O M doctors name contact:j active:b
 B visits visit_no patient_id>patients doctor_id>doctors? demographics:j U(visit_no)
 O M departments code name active:b U(code)
 O M tests code department_id>departments active:b U(code)
-O test_versions test_id>tests revision:i name department_id>departments turnaround:interval approved_by>memberships approved_at:t U(test_id,revision)
+O test_versions test_id>tests revision:i name department_id>departments turnaround:interval approved_by>memberships approved_at:t approval_ref:uuid U(test_id,revision)
 O parameters test_version_id>test_versions code label kind{NUMERIC,QUALITATIVE,DESCRIPTIVE,CALCULATED} unit? options:j? formula:j? U(test_version_id,code)
 O reference_ranges parameter_id>parameters criteria:j limits:j critical:j? display
 O specimen_requirements test_version_id>test_versions material instructions
@@ -202,3 +202,97 @@ The [database responsibility review](BACKEND_ARCHITECTURE.md) covers V1–V8. Fl
 Doctors, patient counters, patients, contacts and immutable patient revisions use forced RLS with verified ticket context. Patient IDs and doctor links are organization-consistent. Number issuance uses a transactional counter per organization and period. PATIENT numbering supports continuous, yearly and monthly series in the organization timezone. With no configuration use continuous PAT and UTC. No reset on prefix change. The organization advisory lock serializes demographic writes and duplicate checks. Monitor contention at pilot load.
 
 Keep revision snapshots and duplicate reasons private. Audit events contain references and action names. Contact replacements, optimistic version changes, snapshots, replay outcome and audit commit together. No automated retention or purge pending Q11.
+
+## V10 — Phase 5A catalog foundation
+
+Adds `catalog.read` and `catalog.manage` permission codes (unassigned by default), `organization_role_grants`, `organization_idempotency_records`, `departments` and `tests` with forced ticket-bound RLS and restricted runtime grants.
+
+- `organization_role_grants` stores explicit organization-level role bindings (`organization_id`, `membership_id`, `role_id`, `granted_by`, `granted_at`), fires `bump_authority()`, grants `SELECT` only to `lab_resolver` and `lab_runtime`, and adds `available_organization_grants(actor, selected)` and `verify_organization_scope(ticket, expected, needed)` owned by `lab_resolver`.
+- `organization_idempotency_records` is keyed by `(organization_id, actor_id, operation, request_key)` with `origin_branch_id`, reuses `keep_replay_result()`, and leaves branch-scoped `idempotency_records` unchanged.
+- `departments` (`O`, `M`) enforces `code ~ '^[A-Z0-9_-]{1,24}$'`, unique `(organization_id, code)`, nonblank `name` (`<= 120`), `active`, `version`, and `UPDATE(name, active, version, updated_at)` column-level runtime grant (immutable `code`, no `DELETE`).
+- `tests` (`O`, `M`) enforces `code ~ '^[A-Z0-9_-]{1,24}$'`, unique `(organization_id, code)`, nonblank draft/display `name` (`<= 160`), composite FK `(organization_id, department_id)` to `departments`, `active boolean NOT NULL DEFAULT false CHECK (NOT active)`, and `UPDATE(name, department_id, version, updated_at)` column-level runtime grant (immutable `code` and inactive-only state in Phase 5A, no `DELETE`). Phase 5B replaces `CHECK (NOT active)` with an approved-version guard after Q05 and Q15b.
+- CON-06 resolved at design level. Preserve approval_ref alongside signer and time. Validate evidence ownership, lifecycle and qualified approval under Q05 before publication. No test_versions table is created in stage C.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Use the additive relations, tenant keys, constrained operator attribution and migration sequence in contract §2. Keep V1–V10 immutable. Backfill role revisions without creating mandates. Preserve prior event identities. Test compatibility before any guarded actor constraint transition. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Phase 5A.1-C storage checkpoint
+
+| Migration | Behavior and access boundary |
+| --- | --- |
+| [V11](../backend/src/main/resources/db/migration/V11__authority_baseline.sql) | authority_registry separates V10 baseline, dormant codes and the reserved refund.approve. No permission is activated. Unclassified operations fail closed in candidate evaluation. authority_role_baseline and authority_binding_baseline capture roles and both binding scopes once at upgrade. Forced RLS limits inspection to the migration role. They are not live revision bindings. |
+| [V12](../backend/src/main/resources/db/migration/V12__typed_audit_actors.sql) | Historical events retain stored identifiers with LEGACY semantics. New rows require exactly one employee, operator or system identity. A branch target requires branch_id. An organization event can retain its origin branch or omit it. Employee runtime writes retain the V2/V5 scope checks. Private operator rows reference the same organization, request, operator, evidence and beneficiary in operator_journal at commit. |
+| [V13](../backend/src/main/resources/db/migration/V13__candidate_authority_rules.sql) | employee_permission_rules and delegation_mandates are staged only. Tenant-consistent keys, validity, typed ceilings, version checks and monotonic organization invalidation apply. Runtime has no table access. change_id is provenance only until the change journal and its composite FK exist. Do not populate these tables for actual administration. |
+| [V14](../backend/src/main/resources/db/migration/V14__authority_shadow_projection.sql) | shadow_access_rules reads the current verified ticket's own live roles and applicable employee rules at one database timestamp using a restricted resolver. No target identity parameter. Only the operator-independent role and rule comparison is exposed, never mandate contents. |
+| [V15](../backend/src/main/resources/db/migration/V15__pin_legacy_role_revisions.sql) | Captures current roles, including empty roles, as immutable LEGACY revision 1 under table locks. role_revision_entries retain each code at BINDING scope. legacy_role_pins preserve explicit branch or organization assignments. Forced RLS permits migration-role inspection only after capture. |
+| [V16](../backend/src/main/resources/db/migration/V16__candidate_access_reviews.sql) | Private governance_config and governance_reviewers plus immutable access_changes, access_review_evidence, access_approvals and access_outcomes. Composite keys bind proofs to the same organization, proposal and verified person. Only a new bounded branch ALLOW is represented. |
+| [V17](../backend/src/main/resources/db/migration/V17__review_eligibility.sql) | candidate_branch_grant defaults to false. A classified BASELINE operation needs explicit eligibility. A new reviewer appointment advances the organization authority version. |
+| [V18](../backend/src/main/resources/db/migration/V18__verified_owner_previews.sql) | Private owner_grant_previews store exact branch, user, membership, person, operation, evidence, version and time bounds. The immutable preview ID is reused as the proposal ID. No runtime access or default enrollment. |
+| [V19](../backend/src/main/resources/db/migration/V19__employee_policy_restrictions.sql) | Scoped membership restrictions with typed ceilings, choice subsets or added checks, validity, reason and change references. Separate append-only revocations. Both insert paths advance the organization version. No runtime writer. |
+| [V20](../backend/src/main/resources/db/migration/V20__candidate_risk_classification.sql) | Candidate checks only. Fifteen baseline tiers and four owner request candidates. No live assignment or mandate. |
+| [V21](../backend/src/main/resources/db/migration/V21__isolated_catalog_drafts.sql) | Clinical draft snapshot keyed by organization, test and revision with author, reason, department and typed configuration serialized as JSONB. Private price list identity pins organization and optional branch. Dated price revisions reference clinical draft IDs via tenant-safe entry keys. Numeric amounts have no imposed rounding. Entries may only be added in the revision creation transaction. No live pricing privileges. |
+| [V22](../backend/src/main/resources/db/migration/V22__ticket_totp_evidence.sql) | Nullable identity-owned TOTP evidence timestamp and exact ticket context revision. No evidence is backfilled. |
+| [V23](../backend/src/main/resources/db/migration/V23__governance_person_enrollment.sql) | Private person enrollment for an existing organization account. One active binding per account. Enrollment and revocation link to exact operator journal records and advance the organization's authorization version. |
+| [V24](../backend/src/main/resources/db/migration/V24__verified_governance_intake.sql) | Adds tenant-and-person-consistent enrollment references to private owner previews and reviewer evidence. Prior fixture records retain null references. No application-role grants. |
+| [V25](../backend/src/main/resources/db/migration/V25__staged_mandated_grant_receipts.sql) | Private append-only receipt joins an exact candidate branch grant to its mandate, issuer and beneficiary enrollments through organization-consistent keys. Unique preview and request keys protect replay. No application-role grants. |
+
+Reconcile edits after V15 and pin final approved revisions under lock before cutover. The existing branch and organization grant tables are still authoritative. V11 does not imply approval of risk classifications or owner allowlist entries.
+
+## Masters persistence requirements
+
+[ADR-33](ADR-33.md) specifies design goals only. Preserve V1–V25 and the existing private draft relationships. Future design should distinguish stable organization-owned identities, immutable content revisions, scoped branch overrides pinned to exact parents, approval evidence and effective intervals. Bind every dependent revision with tenant-consistent keys. Prevent concurrent overlapping active intervals for the same selection key. Store typed expressions and dependency revisions separately from descriptive notes.
+
+Maintain separate engine validation and laboratory approval references. Carry exact clinical, pricing, package, policy and presentation version references and posted snapshots into dependent records. Do not promote V21 draft references into operational foreign keys. No generic JSON setting, role label or nullable approval field may bypass a hard constraint.
+
+### V26 private protected reviews
+
+`protected_grant_requests` references an immutable access change, exact mandate and both verified enrollments within one organization. It retains mandate version, issuer epoch and verification time under forced RLS with migrator select/insert only. `access_review_evidence.reviewer_epoch` allows prior protected votes to be rechecked without rewriting historical rows. No registry change, runtime privilege or production grant.
+
+### V27 shared role candidate history
+
+`staged_role_changes` stores the requester, verified enrollment, role, source authority version, before/after code arrays and reason. `staged_role_effects` records one affected membership, nullable branch for organization scope, code, direction, verified enrollment and both mandate identities and versions per delta. Tenant-composite keys and forced RLS restrict this append-only evidence to private staging. The change ID correlates to ROLE_CHANGE_STAGED. Insertion invalidates the organization version transactionally. Live role assignments and grants are untouched.
+
+### V28 continuity and unbound role revisions
+
+Private forced-RLS tables store explicitly verified organization appointments in governance_custodians and append withdrawal evidence in custodian_withdrawals. Neither table assigns permissions. Inserts bump organization authority. Time-based eligibility is recomputed independently of version changes. Suspended appointments cannot be revived by editing history. Unbound_role_drafts stores the verified actor enrollment, authority version, immutable name and code list, tenant request key and consecutive revision. It has no grant or assignment relation. Drafts do not bump live authority.
+
+### V32 — commercial draft masters
+
+Additive private staging for Price, Discount and Package Draft Masters. Zero grants to `lab_runtime`, `lab_identity` or `lab_resolver`. Forced PostgreSQL RLS with `lab_migrator`-only policies. V1–V31 remain unchanged and no commercial or financial defaults are seeded.
+
+- `commercial_staging_receipts` records idempotent replay keys (`organization_id`, `actor_id`, `operation`, `request_key`), SHA-256 canonical payload digests (auto-generated IDs excluded when omitted) and target `entity_id`.
+- `price_draft_categories` adds tenant-owned `CUSTOMER` / `CORPORATE` category identities (immutable `code`, mutable `name`/`active` with optimistic `version`). `price_draft_list_meta` attaches schedule `code`, `name`, `description`, `branch_id`, `category_kind`, `category_id`, `currency` and `active` 1:1 to V21 `price_draft_lists`; `validate_price_list_meta()` enforces scope agreement.
+- `discount_draft_definitions` stores immutable `code` and `kind` (`PERCENTAGE` / `FIXED_AMOUNT`). `discount_draft_revisions` stores immutable monotonic revisions keyed by `(organization_id, definition_id, branch_id, revision)` (`UNIQUE NULLS NOT DISTINCT`), `override_mode` (`LOCKED`, `TIGHTEN_ONLY`, `BOUNDED_REPLACEMENT`), unit checks (`PERCENT` with `0..100` for `PERCENTAGE`; non-`PERCENT` for `FIXED_AMOUNT`) and effective windows. `discount_draft_eligible_branches` seals eligible branches on unlocked org revisions. `validate_discount_draft_revision()` enforces parent scope, eligible branch, matching unit, window containment and `TIGHTEN_ONLY` narrowing.
+- `discount_draft_restrictions` and append-only `discount_draft_restriction_revocations` stage employee-level `CEILING`, `SUBSET` and `ADD_CHECKS` restrictions mapped to `EmployeePolicy.Restriction` without altering frozen V11/V19/V20 `authority_registry`.
+- `composition_draft_identities` attaches immutable `code`, `kind`, mutable `description`/`active` and optimistic `version` to V30 `composition_draft_revisions`. `guard_composition_unique_test()` forbids inserting two clinical revisions of the same `test_id` within one composition revision.
+
+### V31 — categorized price proposals
+
+The self-service Test Master update reuses the existing tests and clinical_draft_revisions tables. Short name, report label and paired specimen quantity and unit are optional fields in immutable definition JSON. No migration or history rewrite. Duplication locks the inactive source and checks the latest revision, validates the active target department and creates the new test, optional revision one, audit events and replay receipt in one transaction. No clinical approval, price, package assignment or result follows the copy.
+
+Private price revisions can carry an exact category kind (CUSTOMER or CORPORATE), category UUID and optional parent revision. Earlier proposals remain uncategorized. Category IDs are synthetic references within the organization, with no customer assignment or external category lookup. The price_draft_eligible_branches and price_draft_packages tables have tenant-consistent keys, forced RLS, migrator-only policies and a creation-transaction seal. Profiles cannot be priced. A categorized branch proposal must use an eligible branch and match its organization parent on category, currency, item revision and contained time window. Comparison requires an explicit revision pair. No fallback, winning tariff, tax treatment, allocation or publication is inferred.
+
+### V30 — private profile and package drafts
+
+The staging repository appends named revisions to composition_draft_revisions under the organization lock with an expected revision, stable kind, author and reason. Ordered composition_draft_members reference the exact clinical revision through tenant-consistent foreign keys. A creation-transaction guard seals the member set at commit. Both tables force RLS and allow migrator inspection and insertion only. The audit event COMPOSITION_DRAFT_STAGED commits with the revision. No runtime grant, pricing linkage, assignment or publication follows. V1–V29 are unchanged.
+
+### V29 — isolated ADR-34 access
+
+V29 seeds only a permission classification list. The mvp_permissions table defaults to disabled. Missing or unclassified codes are unavailable. No existing grants, staged evidence, people or authority rows are copied. mvp_people binds verified organization memberships to a natural person. mvp_assignment_scopes records explicit operator-approved assignment actions by administrator, code and exact branch or organization. The latest decision wins for that exact key. Empty branch scope is never a wildcard.
+
+mvp_employee_changes and mvp_change_codes retain each reviewed action, role snapshot or individual source, affected code and matching assignment references. The latest event for an exact source determines its contribution. RESTRICT and RELAX use a separate stream from positive grants. Revoking one source never revokes an unrelated source. All tenant rows use forced RLS, composite foreign keys, append-only migrator access and no runtime grants. The existing organization version trigger invalidates contexts on change. There is no live resolver switch.
+
+## V33 Commercial Draft Masters Runtime (24 December 2026)
+
+Additive migration `V33__commercial_draft_masters_runtime.sql` preserves V1–V32 immutable and keeps V28 frozen:
+
+- Seeds 7 unassigned permissions (`price.read`, `price.manage`, `discount.read`, `discount.manage`, `discount.restrict`, `package.read`, `package.manage`) and classifies them in `mvp_permissions` (`enabled = false`; `ORDINARY` for read-only + `package.manage`, `PROTECTED` for `price.manage`, `discount.manage`, `discount.restrict`). Zero auto-grants; `authority_registry` untouched.
+- Adds nullable `max_override_value numeric` on `discount_draft_revisions` with finite/nonnegative/mode/range CHECK constraints and updates `validate_discount_draft_revision()` to reject `BOUNDED_REPLACEMENT` branch overrides exceeding `parent.max_override_value`.
+- Updates `lab_resolver`-owned `available_scopes()` to flag `price.manage`, `discount.manage`, and `discount.restrict` as `privileged` (forcing MFA enrollment at login/context switch), and adds `has_enrolled_mfa()`, `has_fresh_totp(integer)`, `verify_fresh_totp_scope(uuid, uuid, text, integer, boolean)`, and `commercial_active_branches()`.
+- Grants `lab_runtime` `SELECT, INSERT` (plus column-level `UPDATE` only on mutable metadata `price_draft_categories`, `price_draft_list_meta`, `composition_draft_identities`; zero `DELETE` anywhere) under forced ticket-bound RLS policies on V21/V30/V31/V32 commercial draft tables. `commercial_staging_receipts` remains strictly `lab_migrator`-only.
+- Adds SELECT-only `commercial_read_clinical_drafts` policy on `clinical_draft_revisions` for `package.read` / `price.read` reference access and restrictive `rt_author_no_self` INSERT policies on `discount_draft_restrictions` and `discount_draft_restriction_revocations` requiring fresh TOTP (≤ 300s), `created_by = lab.actor`, and subject `user_id <> lab.actor`.
+
+## V34 Discount Audit Projection (24 December 2026)
+
+Additive migration `V34__discount_audit_projection.sql` keeps `audit_events` strictly write-only for `lab_runtime` (zero direct `SELECT` table grant) and adds `discount_draft_audit(target_definition uuid, max_rows integer)` (`SECURITY DEFINER`, `SET search_path = pg_catalog`, `REVOKE ALL FROM PUBLIC, lab_identity, lab_resolver`, `GRANT EXECUTE TO lab_runtime`). It enforces `valid_runtime_scope()`, `lab.org`, `discount.read` or `discount.restrict` (org or matching branch + org-scoped events), and `entity_type IN ('discount_draft', 'discount_restriction')`.

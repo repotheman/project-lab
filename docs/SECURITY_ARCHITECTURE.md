@@ -27,7 +27,7 @@ Spring Security with PostgreSQL sessions. Use host-only Secure HttpOnly SameSite
 
 ## Authorization
 
-[API permission names](API_SPECIFICATION.md) define operations. Deny by default. Union active roles only within selected branch membership, then require resource ownership, workflow state, competency and any independent approval. Organization management permissions require explicit organization authority across the organization (approved management grant in every active branch, recheck on branch creation). No implicit owner or platform clinical rights. Reject self-elevation, assignment outside delegable scope, editing a role affecting inaccessible branches and removal of last administrator. Lock role changes and audit before/after permission codes. Branch assignments combine templates only. No personal overrides. Explicit organization administration and clinical qualification remain separate. See PRD §3.2. Validate a grant matrix with the lab. Restrict notes separately from directory data, and audit history separately from chart access.
+[API permission names](API_SPECIFICATION.md) define operations. Deny by default. Union active roles only within selected branch membership, then require resource ownership, workflow state, competency and any independent approval. Organization management permissions require explicit organization authority across the organization (approved management grant in every active branch, recheck on branch creation). No implicit owner or platform clinical rights. Reject self-elevation, assignment outside delegable scope, editing a role affecting inaccessible branches and removal of last administrator. Lock role changes and audit before/after permission codes. V10 has role assignments only. The approved ADR-32 target adds employee grants and restrictions with deny precedence. Explicit organization administration and clinical qualification remain separate. See PRD §3.2. Validate a grant matrix with the lab. Restrict notes separately from directory data, and audit history separately from chart access.
 
 ## Data handling
 
@@ -64,3 +64,80 @@ Identity owns browser security and the offline operator entry points. Shared ten
 ## Patient directory controls
 
 Patient identity spans the selected organization. Verify the current branch grant and context revision before every operation, including retries. Protect patient notes with both patient.read and patient.notes. Require both read and update to edit. Use patient.create for registration and doctor.manage for creating referrals. See ADR-30 for the private operator grant. No new public operator endpoint. Search criteria travel in a POST body. Revision snapshots contain sensitive data and are subject to the same database access and backup controls as patients.
+
+## Phase 5A catalog controls and delegation deadlock
+
+Explicit organization-scoped `catalog.manage` is provisioned solely through the offline `CATALOG` operator command (`CatalogGrant`) under ADR-31, recording `operatorRef`, `evidenceRef`, and documented `labApprovalRef`. The `Catalog manager` role is strictly non-privileged and contains only `workspace.read`, `catalog.read` and `catalog.manage`. It excludes `catalog.publish`, pricing, clinical, financial and administrative permissions. Existing branch-scoped `catalog.manage` grants cannot mutate org-wide definitions. Column-level PostgreSQL grants prevent runtime changes to immutable `code` columns and forbid test activation until Phase 5B clinical publication gates (Q05/Q15b) are approved.
+
+**Delegation deadlock (open architectural design item):** Under ADR-26, owners cannot assign new operational permissions they do not personally exercise. Future modules require an approved explicit delegation authority model separating assignment/delegation rights from operational execution rights. No general-purpose delegation redesign is implemented in Phase 5A.
+
+## Phase 5A.1 target — approved design, pending implementation
+
+Independent mandates replace exercise-coupled assignment. Require fresh MFA for access mutations, enforce independent review for protected changes and reject indirect self-elevation. Revoke stale authority in the same commit. Distinguish employee, operator and system principals from subjects. Never downgrade governance when a reviewer disappears. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Stage C controls
+
+Follow [ADR-32 clarifications](ADR-32.md). Only explicitly listed R1/R2 operations qualify for independently approved ordinary owner requests. R3/R4 require protected governance. A separate emergency suspension power confers no exercise rights. Restoring access requires a complete effective-rights review, including organization grants. Unknown classifications remain unavailable to the candidate engine.
+
+### Private governance rehearsal
+
+V16–V18 are restricted to disposable migration-role verification. The application has no access to the evidence tables. AccessReviewRepository has no Spring registration. It locks the organization and immutable proposal before reading votes, reviewer appointments and database time. A terminal result, candidate grant, authority increment and SYSTEM audit event commit together. The audit correlation references the accepted evidence, or the request for expiry and staleness. No credential material belongs in these references.
+
+The fixture supplies trusted natural-person mappings, independent verification and requester eligibility. These inputs are not established by a live verifier yet. Do not use the command as an API or accept browser-supplied verification facts. Production activation requires verified intake, authorization for the exact diff, replay control, current policy and mandate validation, and full ADR-32 cutover checks.
+
+V18 accepts no client-created policy or approval facts. The staging command consumes one immutable verified preview for a specific sole owner. Recheck the server actor, branch membership, registry, version tuple, epoch, preview and MFA lifetime before returning even an existing submission receipt. Matching submissions produce one proposal and audit record. Changed keys or previews fail closed. An independent vote is still required. A verified preview producer and live server context integration remain pending.
+
+### V19–V21 authority boundary
+
+Employee restrictions narrow supported fields only. Use the event-time policy snapshot and current verified employee context. V19 stores private restriction and revocation history. V20 classifies the 15 baseline codes only for candidate evaluation. Neither migration grants operational authority. V21 requires explicit organization catalog.read and catalog.manage together for draft history, creation and replay. TenantTransactions checks both in one transaction. PostgreSQL independently requires a current ticket, both explicit grants, matching organization and authenticated author. Clinical drafts have no approval or activation path. Pricing tables are inaccessible to runtime roles. Never connect PriceDraftRepository to application credentials or infer pricing access from catalog rights.
+
+### V22 TOTP evidence
+
+The identity service records positive TOTP verification on a scoped ticket only after credential and one-time-code checks succeed. The database supplies the timestamp and the write binds it to the same ticket context revision. Context selection and lock clear the fields. An evidence consumer must check both fields against the unlocked current ticket so that evidence also fails closed after a revision change by an older writer. Recovery and logout continue to use the existing credential epoch and ticket lifecycle. The application runtime role cannot inspect or update the evidence, and no HTTP response exposes it. The existing authentication timestamp and live authorization rules retain their current semantics. See the [approved verifier boundary](AUTHORIZATION_CONTRACTS.md#trusted-verifier-boundary) for pending intake requirements.
+
+### V24 private governance intake and review
+
+The isolated repository locks the ticket before the organization, then verifies current scope, credential and authority versions, positive TOTP within the existing freshness window, and the enrollment used to establish the natural person. TOTP must postdate or coincide with enrollment. The authenticated path stages only a single bounded branch ALLOW for the verified sole owner. Review requires a separately appointed reviewer for the exact branch and code and an independent natural person. Duplicate active appointments make the review unavailable until reconciled.
+
+The enrollment references distinguish authenticated staging from the preverified fixture rehearsal. A review produces proof and records the effect in one transaction, with employee attribution for the decision and system attribution for the candidate outcome. An eligible reviewer can close stale or expired requests without recording a vote. Existing live grant evaluation continues to use V10 semantics. Protected quorum, general mandate-backed changes and production integration remain outside this path.
+
+## Masters authorization review
+
+The approved [Masters workspace](ADR-33.md) reuses ADR-32. Treat listing, inspection, editing, effective-date changes, review, activation and retirement as distinct authorization decisions. Verify scoped authority, current qualification where applicable, evidence and all affected dependencies on the backend. Deny unmapped actions. Do not seed new grants, expose private pricing or infer clinical publication authority from catalog.manage. Keep authorization invalidation and immutable audit atomic with any future configuration change.
+
+## Shared role staging under ADR-32
+
+The private V27 path locks the verified ticket and organization and requires a current authorization version, fresh MFA and effective role.manage across active branches. A grant or removal requires two independent mandate checks for each changed code on every exact binding, including inactive memberships. EDIT_ROLE alone is insufficient. The second action is GRANT or REVOKE respectively. Unbound roles, missing identity, indirect self-change, partial scope, expired or insufficient authority and unsupported or protected changes fail closed.
+
+A successful candidate transaction appends a versioned comparison and exact mandate evidence, increments organization authority and writes an organization audit event. It cannot change live role permissions. Effective administrator and custodian continuity must be evaluated on locked future projections before any live change. See [ADR-32](ADR-32.md).
+
+## V28 governance safety
+
+Before verified staging, lock the organization and inspect current and scheduled capacity using database time. Evaluate all active branches, verified identities, active memberships and accounts, MFA enrollment, five administrative rights, effective rules and separate organization custodian appointments. Fail closed on absent sites, future gaps and invalidated identities. Report upcoming expiration instants separately from the first gap. Enforce the same postcondition before committing proposed ordinary capacity changes. Emergency withdrawal records operator evidence and can leave governance in restricted recovery. No recovery action may authorize clinical, commercial or other operational work.
+
+Unbound role drafts require fresh ticket proof and all-branch management access. They are immutable and never feed the permission resolver. Activation, live changes, recovery interfaces and general governance commands remain gated. See [ADR-32](ADR-32.md).
+
+## ADR-34 MVP implementation boundary
+
+[ADR-34](ADR-34.md) supersedes enterprise delivery sequencing for the MVP. The classification in V29 is independent of frozen enterprise staging. Operations are denied when missing, disabled, reserved or protected in the ordinary editor. Ordinary code additions require scoped enforcement and isolation tests. The developer can add such codes under ADR-34 without new owner decisions. The assignment allowlist must be extended explicitly per administrator and site.
+
+MvpAccess is private to the isolated operator database. Its employee operation requires a current host-bound ticket, active account and membership, current context and security epoch, fresh ticket-bound MFA, all-branch administrator rights and verified distinct people. It locks the organization, checks every requested code, rejects self-change and stale sessions, validates the whole role snapshot and writes audit evidence atomically. An organization restriction also applies in the selected branch. Removing restrictions requires both RELAX and GRANT. Role permissions cannot silently expand when a template changes.
+
+The workstation employee grant view uses current V10 sources only. Both employee.manage and role.manage are required across all active branches. The server resolves the tenant and branch from the verified session. A single RLS-scoped statement returns membership status, organization grants and selected branch role names and codes. Dormant bindings do not authorize work. The client discards mismatched results and hides data on refresh errors. Copying a role uses the existing create command with an independent name and explicit permissions. It copies no employee bindings or assignment authority.
+
+Routine self-service uses scoped workstation operations. Test duplication requires explicit organization catalog.read and catalog.manage before replay or source inspection. An inactive source and active destination department must exist in the same lab. The source test row serializes concurrent saves and copies. Validate the expected revision, recompile copied formulas under the new identity and commit all changes with audit and replay. No operational capability is conferred by duplicating a test.
+
+Separate private ADR-34 inspection covers only supported pilot permissions. In private staging, employee changes and scope configuration invalidate the organization context and remove affected login tickets for the lab host, including unselected tickets. An exact employee change replay leaves new logins intact. Audit failure rolls back eviction. This does not delete Spring Session data or affect live V10 enforcement.
+
+The private comparison projects organization grants from V10 membership and role joins and reads branch grants through available_scopes. Staging lacks EXECUTE on available_organization_grants and must retain that restriction. Compare these sources with staged inspection for enabled ordinary codes under the same organization lock. A match, staged grant, staged restriction or unexplained difference is diagnostic only. Never authorize from this output. Direct SQL guards, jobs, file access, other codes and legacy write paths require separate verification.
+
+Verified identity and lab approval evidence are checked independently outside the application by the authorized operator. An evidence UUID alone is not authentication. Before release replace the isolated operator adapter for employee operations with restricted scoped execution, enforce eligibility and last-admin guarantees on every legacy path, invalidate affected sessions and verify parity and rollback. Do not give the runtime service migrator credentials.
+
+## V33 Commercial Draft Masters Controls
+
+- **Default-deny permissions & zero auto-grants:** The 7 commercial draft permissions (`price.read`, `price.manage`, `discount.read`, `discount.manage`, `discount.restrict`, `package.read`, `package.manage`) are seeded unassigned. `price.manage`, `discount.manage`, and `discount.restrict` are classified `PROTECTED` and require MFA enrollment via `available_scopes()` and `has_enrolled_mfa()`.
+- **Fresh TOTP MFA for employee restrictions:** Adding or revoking discount restrictions requires real `totp_verified_at` evidence bound to the current ticket revision (`<= 300s`) verified inside both `TenantTransactions.executeFreshTotp` and PostgreSQL RLS (`has_fresh_totp(300)`), not merely password `authenticated_at`.
+- **Self-targeting prohibition:** Both `DiscountDraftMasterService` and PostgreSQL `rt_author_no_self` restrictive INSERT policies reject adding or revoking restrictions where `subject_membership.user_id = lab.actor`. Same-person multi-account linkage remains tracked under ADR-34 (`mvp_people`, D-7).
+- **Separate pricing & composition visibility:** `package.read` / `package.manage` cannot query `price_draft_packages`; `proposedPrices` are returned only when the caller independently holds `price.read`. `package.read` / `price.read` receive SELECT-only reference visibility into `clinical_draft_revisions` without write access.
+- **Assignment gap (D-7):** Live `V8` `delegable_codes()` / `change_administration()` remain exercise-coupled and branch-only; no auto-expansion, module-specific CLI provisioning, or second governance subsystem was added. See [PHASE_5_COMMERCIAL_MASTERS_REVIEW.md](PHASE_5_COMMERCIAL_MASTERS_REVIEW.md#2-open-decision-d-7--permission-assignment-gap-requirement-7).
+- **Audit scope hygiene:** `AuditRepository.insertWithChanges` requires explicit validated `target_scope` (`ORGANIZATION` or `BRANCH`) instead of action-name heuristics; `audit_events` remains strictly write-only for `lab_runtime` (zero direct `SELECT` privilege), and V34 `discount_draft_audit(uuid, integer)` exposes only tenant- and permission-scoped discount draft/restriction events.

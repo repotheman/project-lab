@@ -18,4 +18,12 @@ public class AuditService {
         db.insert(scope.organization(),scope.branch(),scope.actor(),action,entityType,entityId,
             correlation==null ? UUID.randomUUID() : UUID.fromString(correlation));
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void append(Scope scope, String targetScope, String action, String entityType, UUID entityId,
+                       String changesJson) {
+        String correlation = MDC.get("correlationId");
+        db.insertWithChanges(scope.organization(),scope.branch(),scope.actor(),targetScope,action,entityType,entityId,
+            correlation==null ? UUID.randomUUID() : UUID.fromString(correlation),changesJson);
+    }
 }
