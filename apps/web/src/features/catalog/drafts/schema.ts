@@ -4,6 +4,7 @@ import type {
   ClinicalDraftRecord,
   CreateClinicalDraftPayload,
   DraftTestTarget,
+  DraftParameter,
 } from './types';
 
 export const MAX_DRAFT_PAYLOAD_BYTES = 131_072; // 128 KiB enforced by ClinicalDraftService
@@ -26,6 +27,7 @@ export const draftRangeFormSchema = z.object({
   minAge: z.string().optional(),
   maxAge: z.string().optional(),
   criticalReviewNote: z.string(),
+  qualitativeValue: z.string().optional(),
 });
 
 export const draftOptionFormSchema = z.object({
@@ -40,12 +42,20 @@ export const draftParameterFormSchema = z.object({
   unitCode: z.string(),
   unitLabel: z.string(),
   formula: z.string().optional(),
+  sourceRevision: z.string().uuid().optional(),
+  referenceSourceRevision: z.string().uuid().optional(),
+  shortName: z.string().max(64).optional(),
+  reportLabel: z.string().max(160).optional(),
+  decimalPlaces: z.string().regex(/^(?:[0-9]|1[0-8])?$/, 'Use a whole number from 0 to 18.').optional(),
   options: z.array(draftOptionFormSchema),
   ranges: z.array(draftRangeFormSchema),
 });
 
 export const draftSpecimenFormSchema = z.object({
   material: z.string(),
+  sourceRevision: z.string().uuid().optional(),
+  containerSourceRevision: z.string().uuid().optional(),
+  handling: z.string().optional(),
   container: z.string().optional(),
   quantity: z.string().optional(),
   quantityUnit: z.string().optional(),
@@ -64,13 +74,14 @@ export const clinicalDraftFormSchema = z
     startEvent: z.string().optional(),
     endEvent: z.string().optional(),
     minutes: z.string().optional(),
+    timingUnit: z.enum(['minutes', 'hours']).optional(),
     turnaroundReviewNote: z.string(),
   })
   .superRefine((form, ctx) => {
     const start = form.startEvent?.trim(), end = form.endEvent?.trim();
     if ((start || end || form.minutes?.trim()) &&
         (!start || !end || start.toUpperCase() === end.toUpperCase() || !/^[1-9][0-9]{0,8}$/.test(form.minutes?.trim() ?? ''))) {
-      ctx.addIssue({ code: 'custom', path: ['minutes'], message: 'Enter distinct start and end events and positive whole minutes (up to nine digits).' });
+      ctx.addIssue({ code: 'custom', path: ['minutes'], message: 'Enter distinct start and end events and a positive whole duration (up to nine digits).' });
     }
     const seenCodes = new Set<string>();
 
@@ -334,6 +345,39 @@ export function blankDraftForm(target: Pick<DraftTestTarget, 'name' | 'departmen
   };
 }
 
+export function parameterForm(p: DraftParameter): DraftParameterFormValue {
+  return {
+    code: p.code,
+    label: p.label,
+    kind: p.kind,
+    unitEnabled: p.unit !== null,
+    unitCode: p.unit?.code ?? '',
+    unitLabel: p.unit?.label ?? '',
+    formula: p.formula ?? '',
+    sourceRevision: p.sourceRevision ?? undefined,
+    referenceSourceRevision: p.referenceSourceRevision ?? undefined,
+    shortName: p.shortName ?? '',
+    reportLabel: p.reportLabel ?? '',
+    decimalPlaces: p.decimalPlaces?.toString() ?? '',
+    options: p.options.map(value => ({ value })),
+    ranges: p.ranges.map(r => ({
+      criteria: r.criteria,
+      display: r.display,
+      lower: r.lower ?? '',
+      includeLower: r.includeLower === null ? '' : r.includeLower ? 'true' : 'false',
+      upper: r.upper ?? '',
+      includeUpper: r.includeUpper === null ? '' : r.includeUpper ? 'true' : 'false',
+      purpose: r.purpose ?? '',
+      sex: r.applicability?.sex ?? '',
+      ageUnit: r.applicability?.ageUnit ?? '',
+      minAge: r.applicability?.minAge ?? '',
+      maxAge: r.applicability?.maxAge ?? '',
+      criticalReviewNote: r.criticalReviewNote ?? '',
+    qualitativeValue: r.qualitativeValue ?? '',
+    })),
+  };
+}
+
 export function fromDraftRecord(record: ClinicalDraftRecord): ClinicalDraftFormValues {
   return {
     reason: '',
@@ -341,32 +385,12 @@ export function fromDraftRecord(record: ClinicalDraftRecord): ClinicalDraftFormV
     department: record.definition.department,
     shortName: record.definition.shortName ?? '',
     reportLabel: record.definition.reportLabel ?? '',
-    parameters: record.definition.parameters.map(p => ({
-      code: p.code,
-      label: p.label,
-      kind: p.kind,
-      unitEnabled: p.unit !== null,
-      unitCode: p.unit?.code ?? '',
-      unitLabel: p.unit?.label ?? '',
-      formula: p.formula ?? '',
-      options: p.options.map(value => ({ value })),
-      ranges: p.ranges.map(r => ({
-        criteria: r.criteria,
-        display: r.display,
-        lower: r.lower ?? '',
-        includeLower: r.includeLower === null ? '' : r.includeLower ? 'true' : 'false',
-        upper: r.upper ?? '',
-        includeUpper: r.includeUpper === null ? '' : r.includeUpper ? 'true' : 'false',
-        purpose: r.purpose ?? '',
-        sex: r.applicability?.sex ?? '',
-        ageUnit: r.applicability?.ageUnit ?? '',
-        minAge: r.applicability?.minAge ?? '',
-        maxAge: r.applicability?.maxAge ?? '',
-        criticalReviewNote: r.criticalReviewNote ?? '',
-      })),
-    })),
+    parameters: record.definition.parameters.map(parameterForm),
     specimens: record.definition.specimens.map(s => ({
       material: s.material,
+      sourceRevision: s.sourceRevision ?? undefined,
+      containerSourceRevision: s.containerSourceRevision ?? undefined,
+      handling: s.handling ?? '',
       container: s.container ?? '',
       quantity: s.quantity ?? '',
       quantityUnit: s.quantityUnit ?? '',
@@ -374,7 +398,8 @@ export function fromDraftRecord(record: ClinicalDraftRecord): ClinicalDraftFormV
     })),
     startEvent: record.definition.timing?.startEvent ?? '',
     endEvent: record.definition.timing?.endEvent ?? '',
-    minutes: record.definition.timing?.minutes ?? '',
+    minutes: record.definition.timing?.hours ?? record.definition.timing?.minutes ?? '',
+    timingUnit: record.definition.timing?.hours ? 'hours' : 'minutes',
     turnaroundReviewNote: record.definition.turnaroundReviewNote ?? '',
   };
 }
@@ -382,6 +407,46 @@ export function fromDraftRecord(record: ClinicalDraftRecord): ClinicalDraftFormV
 function optionalText(value: string): string | null {
   const trimmed = value.trim();
   return trimmed === '' ? null : trimmed;
+}
+
+export function parameterPayload(p: DraftParameterFormValue): DraftParameter {
+  return {
+    code: p.code.trim().toUpperCase(),
+    label: p.label.trim(),
+    kind: p.kind,
+    unit: p.unitEnabled
+      ? { code: p.unitCode.trim(), label: p.unitLabel.trim() }
+      : null,
+    ...(p.formula?.trim() ? { formula: p.formula.trim() } : {}),
+    ...(p.sourceRevision ? { sourceRevision: p.sourceRevision } : {}),
+    ...(p.referenceSourceRevision ? { referenceSourceRevision: p.referenceSourceRevision } : {}),
+    ...(p.shortName?.trim() ? { shortName: p.shortName.trim() } : {}),
+    ...(p.reportLabel?.trim() ? { reportLabel: p.reportLabel.trim() } : {}),
+    ...(p.kind === 'NUMERIC' && p.decimalPlaces ? { decimalPlaces: Number(p.decimalPlaces) } : {}),
+    options: p.kind === 'QUALITATIVE' ? p.options.map(o => o.value.trim()) : [],
+    ranges: p.ranges.map(r => {
+      const lower = p.kind === 'NUMERIC' ? optionalText(r.lower) : null;
+      const upper = p.kind === 'NUMERIC' ? optionalText(r.upper) : null;
+      return {
+        criteria: r.criteria.trim(),
+        display: r.display.trim(),
+        lower,
+        includeLower: lower !== null ? r.includeLower === 'true' : null,
+        upper,
+        includeUpper: upper !== null ? r.includeUpper === 'true' : null,
+        ...(r.purpose ? { purpose: r.purpose } : {}),
+        ...([r.sex, r.ageUnit, r.minAge, r.maxAge].some(v => v?.trim()) ? {
+          applicability: {
+            sex: optionalText(r.sex ?? ''), ageUnit: optionalText(r.ageUnit ?? ''),
+            minAge: optionalText(r.minAge ?? ''), maxAge: optionalText(r.maxAge ?? ''),
+          },
+        } : {}),
+        criticalReviewNote: optionalText(r.criticalReviewNote),
+        ...(p.kind === 'QUALITATIVE' && r.qualitativeValue?.trim()
+          ? { qualitativeValue: r.qualitativeValue.trim() } : {}),
+      };
+    }),
+  };
 }
 
 export function toCreateDraftPayload(
@@ -396,44 +461,19 @@ export function toCreateDraftPayload(
       department: form.department,
       ...(form.shortName?.trim() ? { shortName: form.shortName.trim() } : {}),
       ...(form.reportLabel?.trim() ? { reportLabel: form.reportLabel.trim() } : {}),
-      parameters: form.parameters.map(p => ({
-        code: p.code.trim().toUpperCase(),
-        label: p.label.trim(),
-        kind: p.kind,
-        unit: p.unitEnabled
-          ? { code: p.unitCode.trim(), label: p.unitLabel.trim() }
-          : null,
-        ...(p.formula?.trim() ? { formula: p.formula.trim() } : {}),
-        options: p.kind === 'QUALITATIVE' ? p.options.map(o => o.value.trim()) : [],
-        ranges: p.ranges.map(r => {
-          const lower = p.kind === 'NUMERIC' ? optionalText(r.lower) : null;
-          const upper = p.kind === 'NUMERIC' ? optionalText(r.upper) : null;
-          return {
-            criteria: r.criteria.trim(),
-            display: r.display.trim(),
-            lower,
-            includeLower: lower !== null ? r.includeLower === 'true' : null,
-            upper,
-            includeUpper: upper !== null ? r.includeUpper === 'true' : null,
-            ...(r.purpose ? { purpose: r.purpose } : {}),
-            ...([r.sex, r.ageUnit, r.minAge, r.maxAge].some(v => v?.trim()) ? {
-              applicability: {
-                sex: optionalText(r.sex ?? ''), ageUnit: optionalText(r.ageUnit ?? ''),
-                minAge: optionalText(r.minAge ?? ''), maxAge: optionalText(r.maxAge ?? ''),
-              },
-            } : {}),
-            criticalReviewNote: optionalText(r.criticalReviewNote),
-          };
-        }),
-      })),
+      parameters: form.parameters.map(parameterPayload),
       specimens: form.specimens.map(s => ({
         material: s.material.trim(),
+        ...(s.sourceRevision ? { sourceRevision: s.sourceRevision } : {}),
+        ...(s.containerSourceRevision ? { containerSourceRevision: s.containerSourceRevision } : {}),
+        ...(s.handling?.trim() ? { handling: s.handling.trim() } : {}),
         ...(s.container?.trim() ? { container: s.container.trim() } : {}),
         ...(s.quantity?.trim() ? { quantity: s.quantity.trim(), quantityUnit: s.quantityUnit?.trim() } : {}),
         instructions: optionalText(s.instructions),
       })),
       ...(form.minutes?.trim() ? { timing: {
-        startEvent: form.startEvent?.trim() ?? '', endEvent: form.endEvent?.trim() ?? '', minutes: form.minutes.trim(),
+        startEvent: form.startEvent?.trim() ?? '', endEvent: form.endEvent?.trim() ?? '',
+        [form.timingUnit ?? 'minutes']: form.minutes.trim(),
       } } : {}),
       turnaroundReviewNote: optionalText(form.turnaroundReviewNote),
     },
@@ -441,6 +481,59 @@ export function toCreateDraftPayload(
 }
 
 const decimalOrStringSchema = z.union([z.string(), z.number()]).nullable().transform(v => (v === null ? null : String(v)));
+
+export const draftParameterResponseSchema = z.object({
+  code: z.string(),
+  label: z.string(),
+  kind: z.enum(['NUMERIC', 'QUALITATIVE', 'DESCRIPTIVE']),
+  unit: z.object({ code: z.string(), label: z.string() }).nullable(),
+  formula: z.string().nullish(),
+  sourceRevision: z.string().nullish(),
+  referenceSourceRevision: z.string().nullish(),
+  shortName: z.string().nullish(),
+  reportLabel: z.string().nullish(),
+  decimalPlaces: z.number().int().nullish(),
+  options: z.array(z.string()),
+  ranges: z.array(
+    z.object({
+      criteria: z.string(),
+      display: z.string(),
+      lower: decimalOrStringSchema,
+      includeLower: z.boolean().nullable(),
+      upper: decimalOrStringSchema,
+      includeUpper: z.boolean().nullable(),
+      purpose: z.enum(['REFERENCE', 'CRITICAL']).nullish(),
+      applicability: z.object({
+        sex: z.string().nullable(), ageUnit: z.string().nullable(),
+        minAge: z.string().nullable(), maxAge: z.string().nullable(),
+      }).nullish(),
+      criticalReviewNote: z.string().nullable(),
+      qualitativeValue: z.string().nullish(),
+    }),
+  ),
+});
+
+export const draftSpecimenResponseSchema = z.object({
+  material: z.string(),
+  container: z.string().nullish(),
+  quantity: z.string().nullish(),
+  quantityUnit: z.string().nullish(),
+  instructions: z.string().nullable(),
+  handling: z.string().nullish(),
+  sourceRevision: z.string().uuid().nullish(),
+  containerSourceRevision: z.string().uuid().nullish(),
+});
+
+const pinInfoSchema = z.object({
+  key: z.string(),
+  sourceId: z.string().uuid(),
+  code: z.string(),
+  pinnedRevisionId: z.string().uuid(),
+  pinnedRevision: z.number().int(),
+  latestRevisionId: z.string().uuid(),
+  latestRevision: z.number().int(),
+  hasNewerRevision: z.boolean(),
+});
 
 export const clinicalDraftResponseSchema = z.object({
   id: z.string(),
@@ -453,44 +546,21 @@ export const clinicalDraftResponseSchema = z.object({
     shortName: z.string().nullish(),
     reportLabel: z.string().nullish(),
     parameters: z.array(
-      z.object({
-        code: z.string(),
-        label: z.string(),
-        kind: z.enum(['NUMERIC', 'QUALITATIVE', 'DESCRIPTIVE']),
-        unit: z.object({ code: z.string(), label: z.string() }).nullable(),
-        formula: z.string().nullish(),
-        options: z.array(z.string()),
-        ranges: z.array(
-          z.object({
-            criteria: z.string(),
-            display: z.string(),
-            lower: decimalOrStringSchema,
-            includeLower: z.boolean().nullable(),
-            upper: decimalOrStringSchema,
-            includeUpper: z.boolean().nullable(),
-            purpose: z.enum(['REFERENCE', 'CRITICAL']).nullish(),
-            applicability: z.object({
-              sex: z.string().nullable(), ageUnit: z.string().nullable(),
-              minAge: z.string().nullable(), maxAge: z.string().nullable(),
-            }).nullish(),
-            criticalReviewNote: z.string().nullable(),
-          }),
-        ),
-      }),
+      draftParameterResponseSchema,
     ),
-    specimens: z.array(
-      z.object({
-        material: z.string(),
-        container: z.string().nullish(),
-        quantity: z.string().nullish(),
-        quantityUnit: z.string().nullish(),
-        instructions: z.string().nullable(),
-      }),
-    ),
-    timing: z.object({ startEvent: z.string(), endEvent: z.string(), minutes: z.string() }).nullish(),
+    specimens: z.array(draftSpecimenResponseSchema),
+    timing: z.object({
+      startEvent: z.string(), endEvent: z.string(), minutes: z.string().nullish(), hours: z.string().nullish(),
+    }).nullish(),
     turnaroundReviewNote: z.string().nullable(),
   }),
   createdAt: z.string(),
+  pinSummary: z.object({
+    parameters: z.array(pinInfoSchema),
+    references: z.array(pinInfoSchema),
+    specimens: z.array(pinInfoSchema),
+    containers: z.array(pinInfoSchema),
+  }).nullish(),
 });
 
 export const draftPageResponseSchema = z.object({

@@ -9,6 +9,7 @@ import type * as ReactType from 'react';
 import type * as ReactDomServerType from 'react-dom/server';
 import type * as TsType from 'typescript';
 import type * as LogicModule from './logic';
+import type * as DecimalModule from '../catalog/drafts/decimal';
 import type * as FixturesModule from './synthetic-fixtures';
 import type { DiscountMasterWorkspaceProps } from './discount-master-workspace';
 
@@ -17,6 +18,7 @@ const WEB_REQUIRE = createRequire(path.resolve(FEATURE_DIR, '../../../package.js
 
 describe('DiscountMasterWorkspace isolated suite', () => {
   let logic: typeof LogicModule;
+  let decimal: typeof DecimalModule;
   let fixtures: typeof FixturesModule;
   let component: { DiscountMasterWorkspace: (props: DiscountMasterWorkspaceProps) => ReactType.ReactElement | null };
   let React: typeof ReactType;
@@ -50,6 +52,7 @@ describe('DiscountMasterWorkspace isolated suite', () => {
     };
 
     logic = compileModule('logic.ts') as typeof LogicModule;
+    decimal = compileModule('../catalog/drafts/decimal.ts') as typeof DecimalModule;
     fixtures = compileModule('synthetic-fixtures.ts') as typeof FixturesModule;
     component = compileModule('discount-master-workspace.tsx', { './logic': logic }) as typeof component;
   });
@@ -153,5 +156,136 @@ describe('DiscountMasterWorkspace isolated suite', () => {
       selectedDefinitionId: fixtures.SYNTHETIC_DEF_PCT_ID,
     }));
     assert.doesNotMatch(readOnly, /New discount definition/);
+  });
+
+  it('removes hardcoded dates, validates intervals/bounds/decimals, and honors future-dated windows', () => {
+    for (const rel of ['live-discount-master.tsx', 'discount-master-workspace.tsx', '../organization/discount-restrictions.tsx']) {
+      const src = fs.readFileSync(path.join(FEATURE_DIR, rel), 'utf8');
+      assert.doesNotMatch(src, /202[67]-/);
+    }
+
+    assert.equal(logic.currentUtcIso(new Date('2026-12-24T09:08:07.999Z')), '2026-12-24T09:08:07Z');
+    assert.equal(logic.isValidUtcInstant('2027-02-30T00:00:00Z'), false);
+    assert.equal(logic.isValidUtcInstant('2027-04-31T00:00:00Z'), false);
+    assert.equal(logic.isValidUtcInstant('2028-02-29T12:00:00.5Z'), true);
+
+    const boundedBase = {
+      code: 'SYN_BND',
+      kind: 'FIXED_AMOUNT' as const,
+      name: 'Synthetic bounded',
+      maxValue: '50.00',
+      maxOverrideValue: '120.00',
+      unit: 'SYN',
+      overrideMode: 'BOUNDED_REPLACEMENT' as const,
+      requiresReason: true,
+      requiresApprovalRef: false,
+      allowManualEntry: true,
+      effectiveFrom: '2029-01-01T00:00:00Z',
+      effectiveUntil: '2030-01-01T00:00:00Z',
+      reason: 'Future bounded policy',
+    };
+    assert.equal(logic.createDiscountSchema.safeParse(boundedBase).success, true);
+    // Invalid calendar date rejected
+    assert.equal(logic.createDiscountSchema.safeParse({ ...boundedBase, effectiveFrom: '2027-02-30T00:00:00Z' }).success, false);
+    // Fractional-second reversed interval (.5Z -> Z) rejected
+    assert.equal(logic.createDiscountSchema.safeParse({
+      ...boundedBase,
+      effectiveFrom: '2029-01-01T00:00:00.5Z',
+      effectiveUntil: '2029-01-01T00:00:00Z',
+    }).success, false);
+    // BOUNDED_REPLACEMENT override ceiling lower than default rejected
+    assert.equal(logic.createDiscountSchema.safeParse({ ...boundedBase, maxOverrideValue: '49.99' }).success, false);
+    // Percentage override ceiling > 100 rejected
+    assert.equal(logic.createDiscountSchema.safeParse({
+      ...boundedBase,
+      kind: 'PERCENTAGE',
+      unit: 'PERCENT',
+      maxValue: '20.00',
+      maxOverrideValue: '100.01',
+    }).success, false);
+    // discountRevisionSchema enforces same interval and override ceiling rules
+    assert.equal(logic.discountRevisionSchema.safeParse({
+      kind: 'FIXED_AMOUNT',
+      name: 'Bad rev',
+      active: true,
+      maxValue: '50.00',
+      maxOverrideValue: '40.00',
+      unit: 'SYN',
+      overrideMode: 'BOUNDED_REPLACEMENT',
+      requiresReason: true,
+      requiresApprovalRef: false,
+      allowManualEntry: true,
+      effectiveFrom: '2029-01-01T00:00:00Z',
+      effectiveUntil: '2029-02-01T00:00:00Z',
+      reason: 'Too low cap',
+      isBranchOverride: false,
+      eligibleBranches: [],
+    }).success, false);
+
+    // High-precision decimal comparison (beyond JS Number.MAX_SAFE_INTEGER / IEEE-754 precision)
+    assert.equal(logic.compareNonNegativeDecimals('0.0000001', '0.0000002'), -1);
+    assert.equal(logic.compareNonNegativeDecimals('10000000000000000.0050', '10000000000000000.0051'), -1);
+    assert.equal(logic.compareNonNegativeDecimals('15.0000', '15'), 0);
+
+    // Future-dated employee restriction is inactive before validFrom and active at/after validFrom
+    const orgRev = {
+      ...fixtures.SYNTHETIC_DISCOUNT_REVISIONS[0],
+      effectiveFrom: '2029-01-01T00:00:00Z',
+      effectiveUntil: '2030-01-01T00:00:00Z',
+    };
+    const futureRestriction = {
+      ...fixtures.SYNTHETIC_RESTRICTIONS[0],
+      ceiling: '0.0000001',
+      unit: 'PERCENT',
+      validFrom: '2029-06-01T00:00:00Z',
+      validUntil: null,
+    };
+    const before = logic.resolveDiscountPreview({
+      orgRevision: orgRev,
+      branchOverride: null,
+      branchId: fixtures.SYNTHETIC_BRANCH_A.id,
+      restrictions: [futureRestriction],
+      membershipId: fixtures.SYNTHETIC_EMP_1.membershipId,
+      eventTime: '2029-05-31T23:59:59Z',
+      evaluationTime: '2029-05-31T23:59:59.999999Z',
+    });
+    assert.equal(before.ok, true);
+    assert.equal(before.maxValue, orgRev.maxValue);
+    assert.deepEqual(before.appliedRestrictionIds, []);
+
+    const atStart = logic.resolveDiscountPreview({
+      orgRevision: orgRev,
+      branchOverride: null,
+      branchId: fixtures.SYNTHETIC_BRANCH_A.id,
+      restrictions: [futureRestriction],
+      membershipId: fixtures.SYNTHETIC_EMP_1.membershipId,
+      eventTime: '2029-06-01T00:00:00Z',
+      evaluationTime: '2029-06-01T00:00:00Z',
+    });
+    assert.equal(atStart.ok, true);
+    assert.equal(atStart.maxValue, '0.0000001');
+    assert.deepEqual(atStart.appliedRestrictionIds, [futureRestriction.id]);
+
+    // Fractional-second eventTime strictly before effectiveFrom is excluded
+    const fractionalBefore = logic.resolveDiscountPreview({
+      orgRevision: { ...orgRev, effectiveFrom: '2029-01-01T00:00:00.5Z' },
+      branchOverride: null,
+      branchId: fixtures.SYNTHETIC_BRANCH_A.id,
+      restrictions: [],
+      membershipId: null,
+      eventTime: '2029-01-01T00:00:00Z',
+      evaluationTime: '2029-01-01T00:00:00Z',
+    });
+    assert.equal(fractionalBefore.ok, false);
+
+    // JSON decimal preservation keeps exact plain strings without exponent notation
+    const parsed = decimal.parseJsonPreservingDecimalFields(
+      '{"orgMaxValue":"0.0000001","maxValue":15.00,"maxOverrideValue":120.0000,"ceiling":"0.0000005"}',
+      new Set(['orgMaxValue', 'maxValue', 'maxOverrideValue', 'ceiling']),
+    ) as Record<string, string>;
+    assert.equal(parsed.orgMaxValue, '0.0000001');
+    assert.equal(parsed.maxValue, '15.00');
+    assert.equal(parsed.maxOverrideValue, '120.0000');
+    assert.equal(parsed.ceiling, '0.0000005');
   });
 });

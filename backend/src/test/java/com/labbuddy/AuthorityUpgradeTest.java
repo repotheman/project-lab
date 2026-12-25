@@ -231,7 +231,9 @@ class AuthorityUpgradeTest {
                     "staged_role_changes","staged_role_effects","governance_custodians",
                     "custodian_withdrawals","unbound_role_drafts","mvp_permissions","mvp_people",
                     "mvp_assignment_scopes","mvp_employee_changes","mvp_change_codes",
-                    "commercial_staging_receipts")) {
+                    "commercial_staging_receipts",
+                    "access_people","access_assignment_scopes",
+                    "employee_permission_grants","employee_permission_restrictions")) {
                 for (String privilege : java.util.List.of("SELECT","INSERT","UPDATE","DELETE"))
                     assertEquals(false,db.queryForObject("select has_table_privilege('lab_runtime',?,?)",Boolean.class,table,privilege));
             }

@@ -22,8 +22,11 @@ test('owner can configure the lab, review employees and create a role', async ({
   await page.getByLabel('Time zone').fill('Asia/Kolkata');
   await page.getByLabel('Phone',{exact:true}).fill('5550100');
   await page.getByLabel('Address',{exact:true}).fill('Test location');
+  const logoUpload = page.waitForResponse(response =>
+    response.request().method() === 'POST' && new URL(response.url()).pathname === '/api/v1/files');
   await page.getByLabel(/Laboratory logo/).setInputFiles({name:'logo.png',mimeType:'image/png',
     buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')});
+  expect((await logoUpload).status()).toBe(201);
   await expect(page.getByAltText('Laboratory logo preview')).toBeVisible();
   await page.getByText('Save profile').click();
   await expect(page.getByText('Changes saved.')).toBeVisible();

@@ -31,6 +31,27 @@ public final class DraftBands {
     public enum Issue { OVERLAP, GAP }
     public record Finding(Issue issue, UUID left, UUID right) {}
 
+    /** Check drafts only within identical explicitly supplied criteria. Gaps remain review material. */
+    public static void verifyStructuredReferences(UUID organization, UUID revision, CatalogDraft.Parameter parameter) {
+        if (parameter.unit()==null) return;
+        var groups=new LinkedHashMap<CatalogDraft.Applicability,List<CatalogDraft.Range>>();
+        for (var range : parameter.ranges()) {
+            if ("REFERENCE".equals(range.purpose()) && range.applicability()!=null
+                && (range.lower()!=null || range.upper()!=null)) {
+                groups.computeIfAbsent(range.applicability(),ignored->new ArrayList<>()).add(range);
+            }
+        }
+        int groupIndex=0;
+        for (var intervals : groups.values()) {
+            if (intervals.size()<2) continue;
+            var group=new Group(organization,revision,revision,new UUID(0,++groupIndex),parameter.unit().code());
+            var bands=new ArrayList<Band>();
+            for (int i=0;i<intervals.size();i++) bands.add(new Band(group,new UUID(0,i),intervals.get(i)));
+            if (inspect(group,bands).stream().anyMatch(finding->finding.issue()==Issue.OVERLAP))
+                throw new IllegalArgumentException("Overlapping reference intervals in the same criteria");
+        }
+    }
+
     /** Return witnesses for coverage conflicts. An empty finding list cannot certify a clinical range. */
     public static List<Finding> inspect(Group group, List<Band> bands) {
         Objects.requireNonNull(group);

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   detectPackageOverlaps,
   diffPackageComponents,
@@ -75,6 +75,7 @@ export function PackageMasterWorkspace({
   const [proposedCurrency, setProposedCurrency] = useState('');
   const [selectedTestRev, setSelectedTestRev] = useState('');
   const [members, setMembers] = useState<AvailableTestRevisionOption[]>([]);
+  const [pendingEditGroupId, setPendingEditGroupId] = useState<string | null>(null);
 
   const filteredPackages = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -130,6 +131,7 @@ export function PackageMasterWorkspace({
     setProposedCurrency('');
     setMembers([]);
     setSelectedTestRev('');
+    setPendingEditGroupId(null);
     setFeedback(null);
     setTab('editor');
   };
@@ -148,6 +150,17 @@ export function PackageMasterWorkspace({
     setFeedback(null);
     setTab('editor');
   };
+
+  useEffect(() => {
+    if (!pendingEditGroupId) return;
+    const latest = history
+      .filter(h => h.groupId === pendingEditGroupId)
+      .sort((a, b) => b.revision - a.revision)[0];
+    if (latest) {
+      setPendingEditGroupId(null);
+      openEdit(latest);
+    }
+  }, [pendingEditGroupId, history]);
 
   const addMember = () => {
     setFeedback(null);
@@ -348,7 +361,12 @@ export function PackageMasterWorkspace({
                                 const latest = history
                                   .filter(h => h.groupId === pkg.groupId)
                                   .sort((a, b) => b.revision - a.revision)[0];
-                                if (latest) openEdit(latest);
+                                if (latest) {
+                                  setPendingEditGroupId(null);
+                                  openEdit(latest);
+                                } else {
+                                  setPendingEditGroupId(pkg.groupId);
+                                }
                               }}
                             >
                               Edit

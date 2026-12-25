@@ -1,5 +1,7 @@
 # LabBuddy — MVP Product Requirements Document
 
+Phase 6 delivers a contact-free draft estimate and a rollback-only synthetic booking preview. Standalone patient registration remains supported through the existing patient workflow. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 ## Self-service acceptance
 
 After onboarding, a trained, authorized employee should be able to complete a routine task in the application without calling the vendor. This includes maintaining tests, parameters, validated ranges, formulas, specimen requirements, tariffs, discounts, packages, employee access, branch settings and reporting preferences. Labs own their values. LabBuddy enforces permissions, tenant boundaries, financial invariants and clinical safety. Routine administration must not require provisioning commands.
@@ -289,3 +291,7 @@ Use the [traceability matrix](REQUIREMENTS_TRACEABILITY.md) for versioned group 
 ## Phase 5A.1 target — approved design, pending implementation
 
 Laboratories own custom roles and employee exceptions within the system permission vocabulary. Separate assignment authority, exercise, operating policy and professional eligibility. Support explicitly verified sole-administrator and standard governance. No implicit owner access or title-based capabilities. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## Phase 5 Masters & Settings self-service milestone (V36–V41)
+
+Authorized laboratory staff can maintain Departments, Parameters, Reference Ranges, Tests (with pinned reusable revisions, diff comparison, and explicit adoption), Containers, Specimens, Commercial Packages, Clinical Profiles (with independent reusable parameters and report sections), Rates, Discounts, Turnaround Settings (org default → branch override → test-specific hierarchy), Generic Billing Settings (metadata drafts and non-operational simulations), and centralized bounded employee access (D-7 Option C) through the workstation. Clinical approval/publication, Q05/Q15b/Q08/Q09 validation, operational billing, and global authorization cutover remain separately gated. Comprehensive visual redesign is deferred until core laboratory workflows are complete.

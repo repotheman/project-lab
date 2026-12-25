@@ -72,12 +72,20 @@ describe('Clinical drafts isolated unit and SSR suite', () => {
     decimal = compileModule('decimal.ts') as typeof DecimalModule;
     schema = compileModule('schema.ts', { './decimal': decimal }) as typeof SchemaModule;
     const apiMod = compileModule('api.ts', { './decimal': decimal, './schema': schema });
+    const parameterApi = compileModule('parameter-api.ts', { './api': apiMod, './decimal': decimal, './schema': schema });
+    const specimenApi = compileModule('specimen-api.ts', { './parameter-api': parameterApi, './schema': schema });
+    const containerApi = compileModule('container-api.ts', { './parameter-api': parameterApi });
     snapshot = compileModule('draft-snapshot-view.tsx') as typeof SnapshotModule;
     const paramEditor = compileModule('parameter-editor.tsx', { './schema': schema });
+    const formulaPreview = compileModule('formula-preview.tsx');
     editor = compileModule('clinical-draft-editor.tsx', {
       './api': apiMod,
       './draft-snapshot-view': snapshot,
       './parameter-editor': paramEditor,
+      './parameter-api': parameterApi,
+      './specimen-api': specimenApi,
+      './container-api': containerApi,
+      './formula-preview': formulaPreview,
       './schema': schema,
     }) as EditorExports;
   });

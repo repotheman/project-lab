@@ -1,5 +1,7 @@
 # Cloud and Local operations
 
+The Phase 6 Reception API defaults to disabled. Use labbuddy.reception.synthetic-enabled only with a disposable synthetic environment and its isolated catalog fixture. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 See [development commands](../README.md), [Compose](../compose.yaml) and [environment template](../.env.example) for the Phase 1 stack. The remaining sections describe the proposed production topology. Production access, public deployment and destructive changes require explicit authorization.
 
 Phase 1 uses loopback HTTP, Java 21, Maven 3.9.12, Node 24, pnpm 12.3.4 and PostgreSQL 18. Only Nginx publishes a host port. Container startup runs the migration job before the restricted API. Development uses independent environment credentials, never production secrets. Production file-based secrets, TLS, worker and report storage configuration below are future requirements. For WSL check free space on both the project drive and the drive backing the Linux virtual disk before downloading tools or images.

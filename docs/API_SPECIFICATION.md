@@ -1,5 +1,13 @@
 # REST contract proposal
 
+Reusable parameter drafts use `GET /api/v1/catalog/parameters` with `q`, `kind` and zero-based `page`, and `GET /api/v1/catalog/parameters/{id}/revisions` or `/usage` with `page`. Each returns up to 25 records. `POST /api/v1/catalog/parameters` creates a code with expected revision zero. `POST /api/v1/catalog/parameters/{id}/revisions` appends to the expected current revision. Both require a reason, CSRF, context revision and idempotency key. Test draft parameters can supply `sourceRevision`. The server resolves the tenant's saved definition and takes formula configuration from the test revision.
+
+`GET /api/v1/catalog/tests/{testId}/drafts/{draftId}/formula-preview` returns dependencies, units and evaluation order from the saved draft. `POST` to that route accepts `{"values":{"PARAMETER_CODE":"1.2500"}}` with CSRF and returns transient exact decimal strings. Both require the two explicit organization catalog grants and the active context revision.
+
+`GET /api/v1/catalog/specimens` lists current reusable specimen drafts by code or material with `q` and zero-based `page`. `GET /api/v1/catalog/specimens/{id}/revisions` lists history. `POST` on the collection creates a draft with expected revision zero. `POST` on `/{id}/revisions` revises the same code with an expected revision, reason and idempotency key. The `definition` stores material, container, quantity and unit, collection instructions and handling notes. Test draft specimens can submit only a `sourceRevision` to copy the selected metadata. All operations require both explicit organization catalog grants.
+
+Optional Test Master `timing` accepts distinct `startEvent` and `endEvent` strings and exactly one of `minutes` or `hours`. The duration is a positive integer string of up to nine digits. Draft snapshots retain the submitted unit.
+
 Phase 1 introduced GET /api/v1/health as a read-only infrastructure probe on the development origin. No credentials, body, parameters or replay key. Return 200 with {"status":"UP"} when the migrated marker is readable, otherwise 503 with {"status":"DOWN"}. This probe uses a fixed health payload outside the business Problem Details contract. GET /internal/live and optional GET /internal/openapi are for direct internal access only. Phase 2 sessions and Phase 3 organization administration are also available. Other routes remain denied.
 
 Base /api/v1/ (append paths below without duplicating slash). Spring DTOs, JSON UTF-8, generated OpenAPI client planned. No entity binding. Each row inherits the following contract, including error and concurrency rules. [Schema](DATABASE_SCHEMA.md) supplies enum literals. [Questions](OPEN_QUESTIONS.md) gate unresolved actions.
@@ -99,6 +107,8 @@ POST /billing/discount-drafts/{definitionId}/preview|O/B discount.read or discou
 GET /billing/discount-drafts/restrictions|O/B discount.read or discount.restrict|definitionId?,membershipId?|Restriction[]|List employee discount restrictions and revocation state
 POST /billing/discount-drafts/{definitionId}/restrictions|O(explicit) or B discount.restrict+freshTOTP|AddRestriction|201 Saved|Add employee tightening restriction; blocks self-targeting
 POST /billing/discount-drafts/restrictions/{restrictionId}/revoke|O(explicit) or B discount.restrict+freshTOTP|RevokeRestriction|200 Saved|Append revocation record; blocks self-relaxation
+
+Commercial draft monetary and decimal response fields (`previousAmount`, `proposedAmount`, `organizationAmount`, `branchAmount`, `ProposedPrice.amount`, `orgMaxValue`, `maxValue`, `maxOverrideValue`, and `ceiling`) serialize as plain decimal JSON strings via `BigDecimal.toPlainString()` to preserve exact scale and avoid scientific notation or IEEE-754 float parsing.
 POST /estimates|B estimate.create|EstimateInput|201 Estimate|Save branch draft without patient registration
 GET /estimates|B estimate.read|estimateNo?,state?,from?,to?|EstimateSummary[]|Look up scoped history by exact number, effective state or creation date
 GET /estimates/{id}|B estimate.read|—|Estimate|Read original terms and permitted conversion reference
@@ -290,6 +300,60 @@ Handle 400 for invalid fields, 403 for missing authority, 404 for concealed or u
 
 [ADR-33](ADR-33.md) adds no live endpoint. Preserve the existing private clinical draft contract, including both explicit organization grants. Keep pricing private. Future domain-specific commands must derive tenant, actor and authority from the authenticated session. Separate draft validation from qualified approval and operational activation. Validate expected revision, effective period, dependency references and replay keys. Never accept a client assertion of qualification, approval or activation. Synthetic previews must never issue an estimate, start a workflow or write to the ledger.
 
-## MVP access status
+## MVP access status and D-7 Option C endpoints (V36)
 
-[ADR-34](ADR-34.md) supersedes the proposed mandatory enterprise administration endpoints for MVP sequencing. V29 adds no HTTP routes. Existing APIs continue to use live checks. The private synthetic order rehearsal is not an implementation of the planned booking, payment, result or report endpoints.
+V37 keeps the enrollment payload unchanged. Only an offline operator proof can carry an independently verified person UUID into enrollment. Bounded access inspection and changes can return `403 VERIFIED_PERSON_REQUIRED` when a person is unresolved. Legacy access administration returns a denial when bounded history requires operator recovery.
+
+[ADR-34](ADR-34.md) supersedes the proposed mandatory enterprise administration endpoints for MVP sequencing. V29 remains private staging. Under approved D-7 Option C (V36), organizations explicitly opted in via `access_org_config.bounded_assignment = true` expose `/api/v1/access/**` (all mutations require `X-Context-Revision`, CSRF, `Idempotency-Key`, fresh TOTP `<= 300s`, nonblank `reason`, and replay-scope revalidation via `check_access_replay_scope()`):
+
+| Method and path | Scope & permission | Purpose |
+| --- | --- | --- |
+| `GET /access/permissions` | `role.manage`, `employee.manage`, or `workspace.read` | Returns `{boundedAssignment, permissions}` with catalog metadata and caller's own org/branch assignment actions. |
+| `GET /access/assignment-scopes` | `role.manage`, `employee.manage`, or `workspace.read` | Lists explicit bounded assignment scopes (`administratorId` query optional; non-admin inspects self only). |
+| `GET /access/roles` | `role.manage` or `employee.manage` | Lists template and custom roles using extended `access_role_view` (legacy `GET /roles` preserves V8 4-field JSON). |
+| `GET /access/roles/{roleId}/impact` | `role.manage` (all active branches) | Enumerates every branch & org binding including inactive, suspended, and dormant memberships. |
+| `POST /access/roles` | `role.manage` + fresh TOTP + `GRANT` scopes | `201` Creates custom role (`protectedMode` required for protected codes; reserved/unknown rejected). |
+| `PUT /access/roles/{roleId}` | `role.manage` + fresh TOTP + exact binding scopes | `200` Updates custom role atomically across all bindings (`expectedVersion` CAS; templates immutable). |
+| `POST /access/roles/copy` | `role.manage` + fresh TOTP + `GRANT` scopes | `201` Copies a template or custom role into an independent custom role with zero bindings. |
+| `PATCH /access/roles/{roleId}/active` | `role.manage` + fresh TOTP + exact binding scopes | `200` Deactivates or reactivates a custom role with last-admin and MFA guards. |
+| `GET /access/employees/{employeeId}/effective` | `employee.manage`, `role.manage`, or self | Returns deterministic effective permissions (`branchId` optional), sources, explanations, grants, and restrictions. |
+| `POST /access/employees/{employeeId}/branches` | `employee.manage` + fresh TOTP | `200` Grants or removes branch membership (removal requires `REVOKE` authority over remaining branch codes). |
+| `PUT /access/employees/{employeeId}/branch-roles` | `employee.manage` + fresh TOTP + diff scopes | `200` Replaces branch role bindings (`expectedVersion` CAS, `protectedMode`, target MFA check). |
+| `PUT /access/employees/{employeeId}/org-roles` | `employee.manage` + fresh TOTP + diff scopes | `200` Replaces organization role bindings (`expectedVersion` CAS, `protectedMode`, target MFA check). |
+| `POST /access/employees/{employeeId}/grants` | `employee.manage` + fresh TOTP + `GRANT` scope | `201` Adds individual org or branch `ALLOW` grant. |
+| `POST /access/grants/{grantId}/revoke` | `employee.manage` + fresh TOTP + `REVOKE` scope | `200` Revokes individual grant (`expectedVersion` CAS) and evicts target tickets immediately. |
+| `POST /access/employees/{employeeId}/restrictions` | `employee.manage` + fresh TOTP + `RESTRICT` scope | `201` Adds explicit org or branch `DENY` restriction (org `DENY` allowed for `BRANCH`-only codes). |
+| `POST /access/restrictions/{restrictionId}/remove` | `employee.manage` + fresh TOTP + `RELAX` + `GRANT` | `200` Removes `DENY` restriction only when both `RELAX` and restored `GRANT` scopes are held. |
+| `GET /access/history` | `role.manage` or `employee.manage` | Lists scoped access audit events via `access_change_history()` (`limit` 1–100; optional `membershipId`, `roleId`). |
+
+Frontend commercial API Zod schemas (`price-draft-preview/api.ts`, `discount-draft-preview/api.ts`, `package-draft-preview/api.ts`) strictly enforce plain decimal **strings** (`exactDecimalString`) and reject JSON numbers to prevent IEEE-754 precision loss.
+
+## V41–V42 Masters, Profile Presentation, Turnaround Settings & Generic Billing Settings
+
+All V41–V42 endpoints stay under `/api/v1/`, enforce `X-Context-Revision`, CSRF + `Idempotency-Key` on writes, tenant-consistent RLS, optimistic `expectedRevision` (`409` on conflict), and append-only revision history. Operational billing, clinical activation, and Q05/Q15b/Q08/Q09 rules remain disabled. Under **V42 (SR-06)**, `POST .../branch` on both Turnaround and Billing Settings validates under a domain advisory lock that `parentRevision` is the **current** organization revision and that branch overrides are currently permitted (`404 *_PARENT_NOT_FOUND` on missing/cross-tenant parent, `422 *_PARENT_INVALID` on branch-scoped parent, `422 *_BRANCH_INACTIVE`, `422 *_OVERRIDE_NOT_ALLOWED` when disabled, `409 *_PARENT_STALE` when superseded). Existing disable/re-enable read resolution is unchanged: disabling falls back to `ORGANIZATION_DEFAULT` while retaining immutable branch history; re-enabling resurfaces that prior branch revision until replaced against the current org revision or cleared via `POST .../branch/restore` (which stays allowed even when overrides are disabled). Responses use RFC 9457 `application/problem+json`.
+
+| Method and path | Permission & scope | Purpose |
+| --- | --- | --- |
+| `GET/POST /catalog/references`, `POST /catalog/references/{id}/revisions`, `GET /catalog/references/{id}/history\|impact\|compare` | `catalog.read` + `catalog.manage` (explicit org) | Standalone Reference Range Master drafts, revision history, parameter/test/profile impact preview, and two-revision diff. |
+| `GET/POST /catalog/containers`, `POST /catalog/containers/{id}/revisions`, `GET /catalog/containers/{id}/history\|usage\|compare` | `catalog.read` + `catalog.manage` (explicit org) | Standalone Container Master drafts, revision history, specimen/test usage, and two-revision diff. |
+| `GET /catalog/parameters/{id}/compare`, `GET /catalog/specimens/{id}/usage\|compare`, `GET /catalog/tests/{testId}/drafts/compare` | `catalog.read` + `catalog.manage` (explicit org) | Two-revision diffs and usage; test draft responses enrich `pinSummary` (parameter, reference, specimen, container pinned/latest revisions). |
+| `GET /catalog/package-drafts/available-parameters`, `GET /catalog/package-drafts/{groupId}/profile-diff` | `package.read` / `package.manage` (org for writes) | Clinical `PROFILE` independent reusable parameter selection and `presentation` sections (rejected on `PACKAGE` with `422`); no recursive nesting. |
+| `GET /catalog/turnaround-settings`, `POST .../organization`, `POST .../branch`, `POST .../branch/restore`, `GET .../compare` | `turnaround.read` / `turnaround.manage` (org or matching branch) | Org default target, org-enabled branch override, restore inheritance, test-specific targets, diff, and scoped audit projection. |
+| `GET /billing/settings`, `POST .../organization`, `POST .../branch`, `POST .../branch/restore`, `GET .../compare`, `POST .../simulate` | `billing.settings.read` / `billing.settings.manage` (**fresh TOTP ≤ 300s** on writes) | Generic payment/currency/tax-category metadata drafts, branch override eligibility, restore inheritance, diff, audit projection, and non-operational simulation echoing plain decimal strings verbatim with open Q08/Q09 gates listed. |
+
+The private synthetic order rehearsal is not an implementation of the planned booking, payment, result or report endpoints.
+## Phase 6 isolated Reception API
+
+These routes require explicit isolated configuration, bounded authorization, authentication and the current `X-Context-Revision`. Write requests require CSRF. Each estimate mutation also requires an `Idempotency-Key`.
+
+Reception patient confirmation uses `GET /api/v1/patients/{id}?receptionSelection=true`. This projection requires `patient.read` and omits contact details, referral and restricted notes.
+
+| Method and route | Authorization and behavior |
+| --- | --- |
+| `GET /api/v1/reception/catalog` | Branch `catalog.read` plus `estimate.create` or `order.create`. Search allowlisted synthetic tests by `q` and optional `department`. Package and profile projections also require existing package read access. Synthetic exact-decimal proposals require price read access. Results use zero-based `page`. |
+| `GET /api/v1/reception/estimates` | `estimate.read`; filters by optional `id`, `state` and zero-based `page`. |
+| `GET /api/v1/reception/estimates/{id}/revisions` | `estimate.read`; lists revisions in descending order. |
+| `POST /api/v1/reception/estimates` | `estimate.create` plus branch `catalog.read`; expected revision zero and ordered synthetic configuration UUIDs. |
+| `POST /api/v1/reception/estimates/{id}/revisions` | `estimate.create`, `estimate.read` and branch `catalog.read`; appends against the expected draft revision. |
+| `POST /api/v1/reception/estimates/{id}/cancel` | `estimate.cancel` and `estimate.read`; expected revision and nonblank reason. |
+| `POST /api/v1/reception/booking-preview` | `order.create`, `patient.read` and branch `catalog.read`; checks patient, optional doctor, urgency and ordered fixture selections. Returned UUIDs describe a transaction that rolled back. |

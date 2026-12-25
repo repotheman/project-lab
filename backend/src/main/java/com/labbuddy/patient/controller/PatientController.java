@@ -24,8 +24,9 @@ record PatientController(PatientService service) {
 
     @GetMapping("/{id}")
     PatientResponse profile(@AuthenticationPrincipal SessionAccess user,
-            @RequestHeader("X-Context-Revision") UUID rev, @PathVariable UUID id) {
-        return service.profile(user,rev,id);
+            @RequestHeader("X-Context-Revision") UUID rev, @PathVariable UUID id,
+            @RequestParam(defaultValue="false") boolean receptionSelection) {
+        return service.profile(user,rev,id,receptionSelection);
     }
 
     @PostMapping

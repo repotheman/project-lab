@@ -1,12 +1,11 @@
 package com.labbuddy.billing.dto.response;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** HTTP response DTOs for draft-only Discount Master endpoints. */
+/** HTTP response DTOs for draft-only Discount Master endpoints. Monetary/decimal fields serialize as plain strings. */
 public final class DiscountDraftResponse {
     private DiscountDraftResponse() {}
 
@@ -14,14 +13,14 @@ public final class DiscountDraftResponse {
 
     public record Summary(UUID definitionId, String code, String kind, String latestName,
                           boolean active, long latestOrgRevision, UUID latestOrgRevisionId,
-                          BigDecimal orgMaxValue, BigDecimal maxOverrideValue,
+                          String orgMaxValue, String maxOverrideValue,
                           String unit, String overrideMode,
                           Instant effectiveFrom, Instant effectiveUntil,
                           Set<UUID> eligibleBranches, Instant createdAt) {}
 
     public record Revision(UUID id, UUID definitionId, String code, String kind,
                            UUID branchId, long revision, String name, boolean active,
-                           UUID parentRevision, BigDecimal maxValue, BigDecimal maxOverrideValue,
+                           UUID parentRevision, String maxValue, String maxOverrideValue,
                            String unit, String overrideMode, boolean requiresReason,
                            boolean requiresApprovalRef, boolean allowManualEntry,
                            Instant effectiveFrom, Instant effectiveUntil,
@@ -31,7 +30,7 @@ public final class DiscountDraftResponse {
     public record Restriction(UUID id, UUID membershipId, String employeeName,
                               UUID branchId, UUID definitionId, String definitionCode,
                               String operationCode, String fieldName, String kind,
-                              BigDecimal ceiling, String unit, Set<String> items,
+                              String ceiling, String unit, Set<String> items,
                               Instant validFrom, Instant validUntil, UUID approvedChangeRef,
                               String reason, boolean revoked, Instant revokedAt,
                               UUID createdBy, Instant createdAt) {}
@@ -43,7 +42,7 @@ public final class DiscountDraftResponse {
                                    Instant eventTime, Instant evaluatedAt,
                                    UUID parentRevisionId, UUID branchOverrideRevisionId,
                                    String inheritanceStatus, String overrideMode,
-                                   BigDecimal maxValue, BigDecimal maxOverrideValue, String unit,
+                                   String maxValue, String maxOverrideValue, String unit,
                                    Set<String> entryModes, Set<String> requiredChecks,
                                    List<AppliedSource> appliedRestrictions,
                                    Instant nextRestrictionChange) {}

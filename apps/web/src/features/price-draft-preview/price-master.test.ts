@@ -9,6 +9,7 @@ import type * as ReactType from 'react';
 import type * as ReactDomServerType from 'react-dom/server';
 import type * as TsType from 'typescript';
 import type * as LogicModule from './price-master-logic';
+import type * as DecimalModule from '../catalog/drafts/decimal';
 import type { PriceMasterWorkspaceProps } from './price-master-workspace';
 
 const FEATURE_DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -16,6 +17,7 @@ const WEB_REQUIRE = createRequire(path.resolve(FEATURE_DIR, '../../../package.js
 
 describe('PriceMasterWorkspace isolated suite', () => {
   let logic: typeof LogicModule;
+  let decimal: typeof DecimalModule;
   let component: { PriceMasterWorkspace: (props: PriceMasterWorkspaceProps) => ReactType.ReactElement | null };
   let React: typeof ReactType;
   let renderToStaticMarkup: (typeof ReactDomServerType)['renderToStaticMarkup'];
@@ -48,6 +50,7 @@ describe('PriceMasterWorkspace isolated suite', () => {
     };
 
     logic = compileModule('price-master-logic.ts') as typeof LogicModule;
+    decimal = compileModule('../catalog/drafts/decimal.ts') as typeof DecimalModule;
     component = compileModule('price-master-workspace.tsx', {
       './price-master-logic': logic,
     }) as typeof component;
@@ -182,5 +185,61 @@ describe('PriceMasterWorkspace isolated suite', () => {
       React.createElement(component.PriceMasterWorkspace, { ...baseProps, canEdit: false }),
     );
     assert.doesNotMatch(readOnlyHtml, /Bulk edit/);
+  });
+
+  it('removes hardcoded dates, validates calendar instants and fractional-second intervals, and preserves exact decimals', () => {
+    for (const file of ['price-master-workspace.tsx', 'live-price-master.tsx']) {
+      const src = fs.readFileSync(path.join(FEATURE_DIR, file), 'utf8');
+      assert.doesNotMatch(src, /202[67]-/);
+    }
+
+    const fixedNow = new Date('2026-12-24T15:30:45.678Z');
+    assert.equal(logic.currentUtcIso(fixedNow), '2026-12-24T15:30:45Z');
+    assert.equal(logic.isValidUtcInstant('2027-02-30T00:00:00Z'), false);
+    assert.equal(logic.isValidUtcInstant('2027-13-01T00:00:00Z'), false);
+    assert.equal(logic.isValidUtcInstant('2028-02-29T23:59:59.123456Z'), true);
+
+    // Invalid calendar date rejected
+    assert.equal(logic.bulkRevisionSchema.safeParse({
+      effectiveFrom: '2027-02-30T00:00:00Z',
+      effectiveUntil: '',
+      reason: 'Rollover date',
+      entries: [{ itemKind: 'TEST', itemRevision: '00000000-0000-4000-8000-000000000601', amount: '10.0000' }],
+    }).success, false);
+
+    // Reversed fractional-second interval (.5Z > Z) rejected
+    assert.equal(logic.bulkRevisionSchema.safeParse({
+      effectiveFrom: '2027-01-01T00:00:00.5Z',
+      effectiveUntil: '2027-01-01T00:00:00Z',
+      reason: 'Fractional reverse',
+      entries: [{ itemKind: 'TEST', itemRevision: '00000000-0000-4000-8000-000000000601', amount: '10.0000' }],
+    }).success, false);
+
+    // Future-dated valid schedule accepted
+    assert.equal(logic.bulkRevisionSchema.safeParse({
+      effectiveFrom: '2029-06-01T00:00:00Z',
+      effectiveUntil: '2030-01-01T00:00:00Z',
+      reason: 'Future schedule',
+      entries: [{ itemKind: 'TEST', itemRevision: '00000000-0000-4000-8000-000000000601', amount: '0.0000001' }],
+    }).success, true);
+
+    // Preserves arbitrary precision and trailing zeros across price & discount numeric JSON keys
+    const keys = new Set(['organizationAmount', 'branchAmount', 'orgMaxValue', 'maxValue', 'maxOverrideValue', 'ceiling']);
+    const parsed = decimal.parseJsonPreservingDecimalFields(
+      '{"organizationAmount":12345678901234567890.0000100,"branchAmount":15.0000,"orgMaxValue":0.0000001,"maxValue":50.00,"maxOverrideValue":120.000,"ceiling":15.00}',
+      keys,
+    ) as Record<string, string>;
+    assert.equal(parsed.organizationAmount, '12345678901234567890.0000100');
+    assert.equal(parsed.branchAmount, '15.0000');
+    assert.equal(parsed.orgMaxValue, '0.0000001');
+    assert.equal(parsed.maxValue, '50.00');
+    assert.equal(parsed.maxOverrideValue, '120.000');
+    assert.equal(parsed.ceiling, '15.00');
+
+    // Workspace source initializes from saved latestEffectiveFrom when present, else currentUtcIso()
+    const wsSrc = fs.readFileSync(path.join(FEATURE_DIR, 'price-master-workspace.tsx'), 'utf8');
+    assert.match(wsSrc, /setEffectiveFrom\(activeSchedule\?\.latestEffectiveFrom \?\? currentUtcIso\(\)\)/);
+    assert.match(wsSrc, /Initialized from saved revision/);
+    assert.match(wsSrc, /Defaults to current UTC time/);
   });
 });

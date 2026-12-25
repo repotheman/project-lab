@@ -242,6 +242,7 @@ export function LivePriceMaster({
 
   const handleCreateCategory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (catBusy) return;
     setCatBusy(true);
     setNotice(null);
     try {
@@ -253,9 +254,9 @@ export function LivePriceMaster({
       setCatCode('');
       setCatName('');
       setShowNewCat(false);
+      await refreshAll();
       setSchedCatId(created.id);
       setNotice({ kind: 'success', text: `Category ${created.code} created.` });
-      await refreshAll();
     } catch (err) {
       setNotice({ kind: 'error', text: formatPriceError(err) });
     } finally {
@@ -265,6 +266,7 @@ export function LivePriceMaster({
 
   const handleCreateSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (schedBusy) return;
     const category = (categoriesQuery.data ?? []).find(c => c.id === schedCatId);
     if (!category) {
       setNotice({ kind: 'error', text: 'Select a category first.' });
@@ -284,9 +286,9 @@ export function LivePriceMaster({
       setSchedCode('');
       setSchedName('');
       setShowNewSched(false);
+      await refreshAll();
       setSelectedScheduleId(created.listId);
       setNotice({ kind: 'success', text: `Rate schedule ${created.code} created.` });
-      await refreshAll();
     } catch (err) {
       setNotice({ kind: 'error', text: formatPriceError(err) });
     } finally {
@@ -330,6 +332,7 @@ export function LivePriceMaster({
     if (pendingBulkKey.current?.fp !== fp) {
       pendingBulkKey.current = { fp, key: crypto.randomUUID() };
     }
+    setNotice(null);
     try {
       const saved = await savePriceBulkRevision(revision, pendingBulkKey.current.key, input.listId, body);
       pendingBulkKey.current = null;
@@ -434,7 +437,7 @@ export function LivePriceMaster({
           </label>
           <label className="space-y-1 text-xs font-semibold">
             Schedule code
-            <input className={INPUT_CLASS} required maxLength={24} value={schedCode} onChange={e => setSchedCode(e.target.value)} placeholder="STD-2027" />
+            <input className={INPUT_CLASS} required maxLength={24} value={schedCode} onChange={e => setSchedCode(e.target.value)} placeholder="RATE_LIST" />
           </label>
           <label className="space-y-1 text-xs font-semibold">
             Schedule name
@@ -505,10 +508,14 @@ export function LivePriceMaster({
         </div>
       )}
 
-      {schedulesQuery.isPending ? (
+      {schedulesQuery.isPending || itemsQuery.isPending ? (
         <p role="status" className="text-sm text-muted-foreground">Loading Price Master drafts…</p>
       ) : (
-        <PriceMasterWorkspace
+        <>
+          {compareOrgRevId != null && compareQuery.isPending && (
+            <p role="status" className="text-xs text-muted-foreground">Refreshing price comparison…</p>
+          )}
+          <PriceMasterWorkspace
           organizationName={organizationName}
           selectedBranchId={branchId}
           selectedBranchName={branchName}
@@ -537,10 +544,12 @@ export function LivePriceMaster({
           onSelectSchedule={listId => {
             setSelectedScheduleId(listId);
             setParentOverrideRevId('');
+            setNotice(null);
           }}
           onSaveBulkRevision={canEditActive ? handleSaveBulk : undefined}
           heading="Rate Master (draft)"
         />
+        </>
       )}
     </div>
   );

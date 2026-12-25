@@ -43,10 +43,25 @@ public class PatientService {
         });
     }
 
-    public PatientResponse profile(SessionAccess user,UUID rev,UUID id) {
-        return tx.execute(user,rev,"patient.read",false,s->
-            db.find(s.organization(),id,db.allowed(user.ticket(),rev,"patient.notes"))
-              .orElseThrow(()->new ResponseStatusException(NOT_FOUND)));
+    public PatientResponse profile(SessionAccess user,UUID rev,UUID id,boolean receptionSelection) {
+        return tx.execute(user,rev,"patient.read",false,s->{
+            var patient=db.find(s.organization(),id,!receptionSelection && db.allowed(user.ticket(),rev,"patient.notes"))
+                .orElseThrow(()->new ResponseStatusException(NOT_FOUND));
+            if (!receptionSelection) return patient;
+            return new PatientResponse(patient.id(),patient.patientNo(),patient.version(),patient.fullName(),
+                patient.birthDate(),patient.age(),null,List.of(),null,null);
+        });
+    }
+
+    @org.springframework.transaction.annotation.Transactional(
+        propagation=org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void verifyBookingReferences(SessionAccess user, UUID revision, TenantTransactions.Scope scope,
+                                        UUID patient, UUID doctor) {
+        if (!tx.hasPermission(user,revision,"patient.read",false))
+            throw new ResponseStatusException(FORBIDDEN);
+        if (db.find(scope.organization(),patient,false).isEmpty() ||
+            (doctor!=null && db.doctors(scope.organization(),doctor,null,0,1).items().isEmpty()))
+            throw new ResponseStatusException(NOT_FOUND);
     }
 
     private String allocate(UUID org,PatientRepository.Config config) {

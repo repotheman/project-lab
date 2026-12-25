@@ -34,7 +34,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-**Current milestone.** Finish the [Phase 5 acceptance work](#phase-5-completion-review) before starting Phase 6. The existing downstream rehearsal is historical evidence only. Keep qualified engine validation, each laboratory's configuration approval and production activation independent.
+**Current milestone.** **Phase 5 generic software engineering is COMPLETE (V38–V42 senior-accepted 25 December 2026 for continued synthetic development).** **Phase 6 — Reception and Orders is `IN_PROGRESS`.** Qualified validation (`Q05`, `Q15b`, `Q08`, `Q09`), `AuthorityUpgradeTest` under Docker Testcontainers, production authorization cutover, production activation, and deferred frontend visual redesign remain independently open/gated. The existing downstream rehearsal is historical evidence only.
 
 ## 1. Development Objective
 
@@ -390,7 +390,7 @@ History scope — establish patient identity and independent history sections he
 
 ## Phase 5 — Test Catalog
 
-Status — **Phase 5A complete and verified. Phase 5 remains IN_PROGRESS.** The clinical draft editor and private pricing preview are verified. Authorization and operational policy integration remain in progress.
+Status — **Generic software engineering COMPLETE (V42 accepted 25 December 2026 for continued synthetic development).** Senior architectural review accepted V38–V42 (including SR-06, SR-07, SR-08 and the integrated 22-step + Scenarios A–E workflow) within the verified native PostgreSQL 18.6, Chromium, and Microsoft Edge environment. `AuthorityUpgradeTest` under Docker Testcontainers, qualified validation (`Q05`, `Q15b`, `Q08`, `Q09`), production authorization cutover, production activation, and deferred frontend visual redesign remain open/gated. See [PHASE_5_MASTERS_CLOSURE.md](PHASE_5_MASTERS_CLOSURE.md).
 
 Development continues without customer values. Review [ADR-33](ADR-33.md) for the approved Masters architecture and [open questions](OPEN_QUESTIONS.md) for separate engine, laboratory and release evidence. Keep ADR-32 and deployment restrictions in force.
 
@@ -410,16 +410,17 @@ Dependencies: Phase 3
 - [x] Record sex-specific range criteria in drafts.
 - [x] Configure proposed critical thresholds.
 - [ ] Validate and apply clinical range selection and critical handling under Q05.
-- [ ] Complete specimen requirements beyond material, container and handling metadata.
-- [ ] Complete turnaround calendars and clock semantics beyond proposed events and minutes.
-- [ ] Complete package administration and version selection beyond V30 private composition history.
-- [ ] Complete branch-specific pricing beyond private versioned proposals and window comparison.
-- [ ] Implement test activation and deactivation.
+- [ ] Complete specimen requirements beyond material, container and handling metadata. *(Generic Container Master + specimen pins completed in V41; Q15b operational compatibility/rejection remains open.)*
+- [ ] Complete turnaround calendars and clock semantics beyond proposed events and minutes. *(Generic org/branch Turnaround Settings completed in V41–V42; working-day calendars/clock semantics remain open under Q15b.)*
+- [x] Provide draft package and profile administration with exact component revisions, history and structural checks in the workstation.
+- [x] Provide draft organization and branch rate schedules with exact revision comparisons, inheritance, effective dates and override validation.
+- [ ] Complete approved generic profile uses and isolated package and rate selection simulations. Operational version selection and pricing remain gated. *(Generic Clinical Profile independent params/sections & non-operational Billing Settings simulation completed in V41; operational version selection & Q08/Q09 pricing remain gated.)*
+- [ ] Implement publication and test activation and deactivation when the clinical authority and release path is approved.
 - [x] Implement test catalog management screens. (Phase 5A departments and inactive test workspace; Playwright verified in Chromium and Edge. Clinical/pricing tabs remain Phase 5B/5C.)
 
 ### Phase 5B and 5C development and activation gates
 
-The product owner permits policy-independent work before ADR-32 cutover. Keep all drafts isolated. Clinical draft reads and edits require both explicit organization grants. Branch grants cannot substitute. No formal review request, return, withdrawal, approval or publication route is available. Pricing has no live API, operational reader, navigation entry or catalog permission fallback.
+The product owner permits generic engineering before production authorization cutover. Keep drafts isolated from operational workflows. Clinical draft reads and edits require both explicit organization grants. Branch grants cannot substitute. Formal review and publication remain gated. Rates have scoped draft APIs and workstation navigation, with operational price selection and catalog permission fallback disabled.
 
 | Decision point | 5B clinical definitions and specimens | 5C rates, billing and packages |
 | --- | --- | --- |
@@ -434,8 +435,8 @@ The product owner permits policy-independent work before ADR-32 cutover. Keep al
 1. [ ] Complete the Test Master and billing configuration needed for the delivery order. Reuse the existing authorization boundary until verified ADR-34 cutover.
    - [x] Compare saved Test Master snapshots with the preceding revision when loaded. Include formula, applicability, container and timing changes. Component tests exercise comparison. Browser tests cover the draft workflow with a mocked API.
 2. [ ] Expand isolated synthetic tests for two laboratories, colliding codes, branch variants, gaps, conflicts, invalid dependencies and unchanged historical snapshots. Keep fixtures out of onboarding defaults.
-3. [ ] Under approved ADR-33, verify browser transitions before integrating the [Masters shell](MASTERS_UI_HANDOFF.md) and domain contracts. Reuse the verified draft editor and pricing preview. Do not expose pricing through runtime navigation.
-   - [x] Isolated shell delivered. Chromium smoke check covered area search, selection and hiding choices on stale authority. Live shell integration remains open.
+3. [ ] Complete the authorized [Masters shell](MASTERS_UI_HANDOFF.md) slices under ADR-33. Reuse the draft editor and pricing preview. Keep billable price selection disabled.
+   - [x] Masters integrates the department, inactive Test Master, Rate, Package and Discount draft workflows in the workstation. Remaining domain slices have separate engineering and activation gates.
 4. [ ] Complete generic typed validators and simulation paths for supported options. Link each option to independent expected cases. See [the simulation contract](CATALOG_SIMULATION.md).
    - [x] Compile restricted, revision-bound arithmetic and evaluate synthetic values with exact decimal operations. Reject unsupported inputs, syntax, complexity, cycles, units and invalid arithmetic.
    - [x] Detect overlap witnesses and internal gaps within one explicit numeric applicability group. Keep age, sex and clinical interpretation out of this check.
@@ -476,7 +477,7 @@ The product owner permits policy-independent work before ADR-32 cutover. Keep al
   - [x] Verify V27 private shared-role staging with EDIT_ROLE plus GRANT or REVOKE for each changed code and affected scope. No live publication.
   - [x] Verify private V28 administrator and custodian coverage, future gaps, emergency withdrawal and isolated unbound role revisions.
   - Remaining enterprise work is deferred. Keep authorization parity, restricted database checks and explicit release approval for any MVP replacement.
-- D/E — ADR-34 approved. Live V10 inspection and role previews are integrated. Individual assignment, restriction and restoration controls remain private until shared enforcement is verified and the switch approved.
+- D/E — ADR-34 approved. Live V10 inspection is available for untouched labs. D-7 adds bounded individual assignment, restriction and restoration for explicitly configured labs. V37 verification and senior acceptance are tracked in the [D-7 review](PHASE_5_D7_SENIOR_REVIEW.md). Production cutover requires separate approval.
 - [ ] F — IN_PROGRESS. Shared operational policy resolution and timeline validation are implemented. Domain-specific validation, persistence, publication, concurrent changes, audit and live consumers remain open.
   - [x] Implement employee restriction intersection and typed private storage with append-only revocation and authority invalidation. Domain field allowlists, approved writers and operational integration remain open.
   - [x] Test synthetic inheritance in all eight families, exact parent binding, event boundaries, branch isolation, locked fields, tightening and bounded replacement.
@@ -544,6 +545,60 @@ The private ADR-34 adapter exercises assignment without exercise rights on expli
 
 ### Phase 5 completion review
 
+**Formal Phase 5 Engineering Closure — 25 December 2026.** Senior architectural review of V42 is complete. **Phase 5 generic software engineering is `COMPLETE` for continued synthetic development**, covering **V38–V42**, **SR-06**, **SR-07**, **SR-08**, and the **integrated 22-step + Scenarios A–E acceptance workflow** within the verified native PostgreSQL 18.6, Chromium, and Microsoft Edge environment. Earlier V25–V41 checkpoints below remain historical, previously reported runs. **Still open / separately gated:** `AuthorityUpgradeTest` under Docker Testcontainers (WSL `/var/run/docker.sock` `permission denied`), `Q05`/`Q15b` qualified clinical validation, `Q08`/`Q09` qualified financial validation, production authorization cutover, production activation, and deferred frontend visual redesign. **Phase 6 — Reception and Orders is `IN_PROGRESS`.** See [PHASE_5_MASTERS_CLOSURE.md](PHASE_5_MASTERS_CLOSURE.md).
+
+**D-7 senior review, V37.** Phase 5 remains **IN_PROGRESS** pending senior acceptance. The [consolidated senior review](PHASE_5_D7_SENIOR_REVIEW.md) tracks the corrections, verification results and open engineering separately from qualified validation, authorization cutover and activation. Only synthetic data and isolated lab setup are in scope.
+
+#### D-7 Option C — Centralized, Bounded Permission Assignment (V36) · 24 December 2026
+
+**Phase 5 remains in progress. Phase 6 has NOT started.** Product owner approved **D-7 Option C** for implementation and isolated verification. Global production authorization cutover remains separately gated (`access_org_config.bounded_assignment` defaults to `false`). V1–V35 remain strictly immutable; V28 enterprise governance remains frozen; V29 `mvp_*` tables remain unexposed to `lab_runtime`.
+
+| Status category | Current state (24 December 2026) |
+| --- | --- |
+| **1. Implemented functionality** | Additive `V36__centralized_bounded_access.sql` (`access_permission_catalog`, opt-in `access_org_config`, private forced-RLS `access_people`/`access_assignment_scopes`/`employee_permission_grants`/`employee_permission_restrictions`, unified resolver with `DENY` precedence, `change_access`, `check_access_replay_scope`, `access_role_view`, `list_assignment_scopes`, `inspect_employee_access`, `access_role_impact`, `access_change_history`, legacy `change_administration`/`delegable_codes` enforcement), unified `AccessSetup` (`ACCESS_SCOPE` mode in `Provisioning`), `/api/v1/access/**` (17 endpoints), frontend **Manage Access** (`manage-access.tsx`, 5 tabs) + **Roles & Permissions** (`roles-permissions.tsx`, 4 tabs) + inline `AccessReauthPrompt`, string-only frontend commercial decimal schemas (`exactDecimalString`), and staff guide [ACCESS_MANAGEMENT.md](ACCESS_MANAGEMENT.md). Fixed `Assign roles` gate (`role.manage` → `employee.manage`), `administration.tsx` `placeholderData` remount bug on `auth/reauth`, `access_role_view` cross-branch `assignmentCount` RLS bug, ambiguous `reason` variable in `change_access`, and idempotent replay-scope revalidation (`check_access_replay_scope`). |
+| **2. Verified self-service workflows** | Disposable real-stack verification on native PostgreSQL 18.6 + V36 + `labbuddy.jar` + `next start` + Nginx: D-7 Scenarios A–E (`centralized-access-live.spec.ts` **1/1**, 17.0s — sole-owner enrollment, custom role creation, branch/role binding, strict `403` on unauthorized commercial route, same-person read-only guard, commercial assignment without owner exercise, `D7ORG` create & reload/reopen, immediate `401` session revocation, Branch A `DENY` vs. Branch B `ALLOW` explanation & restore, uncovered shared-role atomic rejection + authorized shared-role update with `assignmentCount === 3`, audit history), plus `catalog-drafts-live.spec.ts` (**1/1**, 6.6s), `commercial-masters-live.spec.ts` (**1/1**, 11.4s), `administration.spec.ts` (**1/1**, 6.0s), mocked `catalog-drafts.spec.ts` (**11/11**, 11.6s), frontend unit/SSR (**46/46** across 8 suites), `typecheck`, `next build --webpack`, backend Maven verify (**129/129**, 0 failures/errors/skips, `labbuddy.jar` rebuilt), and native `V10 → V14 → V36` upgrade + repeat migrate (`0`) + privilege isolation + atomic audit-persistence rollback + `pg_dump`/`pg_restore`. |
+| **3. Remaining engineering** | Formal clinical review/publication/activation workflow (Phase 5B, keeping tests inactive), operational billing/pricing/tax/discount consumption (Phases 6–8), `organization_role_grants` indicator on legacy `EDIT_EMPLOYEE` for un-enrolled V8 labs, broader Playwright specs for `patient.spec.ts`/`session.spec.ts`/`catalog.spec.ts`/`foundation.spec.ts` on V36, and manual interactive operator-console drill for `ACCESS_SCOPE`. |
+| **4. Unexecuted verification** | `AuthorityUpgradeTest` under **PostgreSQL Testcontainers** (blocked because WSL user `repotheman` lacks permission on `/var/run/docker.sock`; OS privileges and Docker group membership were not modified). Manual Edge browser rerun on V36 and physical print verification are also unexecuted. |
+| **5. Qualified clinical & financial validation** | **OPEN:** Q05, Q15b (clinical/specimen/turnaround semantics), Q08 (currency scales, tax, rounding), Q09 (precedence, stacking, allocation, refund/credit rules), and per-laboratory approval of real clinical/commercial master values. |
+| **6. Production authorization cutover** | **GATED / NOT APPROVED:** Existing organizations retain `bounded_assignment = false`. Coordinated global cutover requires separate approval after Docker Testcontainers `AuthorityUpgradeTest`, parity audit of direct SQL/jobs/files, operator `ACCESS_SCOPE` drill, and rollback sign-off. |
+| **7. Production activation** | **NOT APPROVED:** Live pricing, formal clinical review/publication, test activation, live billing, and Phase 6+ remain disabled. |
+
+#### Post-V35 effective-date, plain-decimal and UX hardening · 24 December 2026
+
+**Phase 5 remains in progress. Phase 6 is on hold. D-7 remains under senior review** (neither option implemented; ADR-34 remains disabled). No migrations were added; V1–V35 remain strictly immutable.
+
+- **Changes completed:**
+  - **Hardcoded dates removed:** Eliminated all residual `2027-*` effective-date and preview-timestamp literals from `apps/web/src/features/price-draft-preview/price-master-workspace.tsx`, `apps/web/src/features/price-draft-preview/live-price-master.tsx` (`"STD-2027"` → `"RATE_LIST"`), `apps/web/src/features/discount-draft-preview/live-discount-master.tsx`, and `apps/web/src/features/discount-draft-preview/discount-master-workspace.tsx`. New forms default to clearly displayed current UTC ISO time with **Use now** buttons (`useId()` + `<label htmlFor>`); editing preserves saved `effectiveFrom`/`effectiveUntil`. Production source search across `apps/web/src` (excluding `*.test.ts*` and `synthetic-fixtures.ts`) returns zero `2024-`–`2039-` literals.
+  - **Date/interval validation:** Added `currentUtcIso()`, strict UTC calendar-date validation `isValidUtcInstant()` (rejects rollover dates such as `2027-02-30T00:00:00Z`), and microsecond-padded `utcOrderKey()` (fixes `.5Z` vs `Z` ordering) across Price Master, Discount Master, and Employee Discount Restrictions; added `BOUNDED_REPLACEMENT` `maxOverrideValue` client-side checks.
+  - **Exact plain-decimal serialization end-to-end:** Converted monetary/decimal response fields from `BigDecimal` to plain `String` (`.toPlainString()`) in `DiscountDraftResponse`, `PriceMasterDraftResponse`, `PackageDraftResponse`, `DiscountDraftMasterRepository`, `PriceDraftMasterRepository`, and `PackageDraftMasterRepository` (preventing scientific notation such as `1E-7` and preserving trailing zeros such as `"15.00"`). Added `orgMaxValue`, `maxValue`, `maxOverrideValue`, and `ceiling` to `DECIMAL_KEYS` in `price-draft-preview/api.ts` and tightened `exactDecimal` with `PLAIN_DECIMAL_REGEX`.
+  - **UX & duplicate-submission hardening:** Wrapped `LiveDiscountMaster` create/revise/preview forms in `<fieldset disabled={...}>`; switched `LivePriceMaster` to keep `PriceMasterWorkspace` mounted with an inline `"Refreshing price comparison…"` status during comparison refreshes (fixing a real bug caught by Playwright where saving revision #1 temporarily unmounted `PriceMasterWorkspace`, wiping the confirmation notice and leaving the stale schedule-creation notice); cleared stale notices/preview results on selection changes; added `if (busy) return;` guards, inline revocation reason in `discount-master-workspace.tsx`, and loading states for Audit and Restriction views.
+- **Verification (24 December 2026, Windows JDK 21 + native PostgreSQL 18.6 + Nginx + Chromium):**
+  - Backend Maven verify (native PG 18.6, `-Dtest=!AuthorityUpgradeTest`): **128/128 passed, 0 failures, 0 errors, 0 skipped**, `backend/target/labbuddy.jar` rebuilt — `CommercialMastersApiTest` now verifies textual plain-decimal JSON (`"100.2500"`, `"88.5000"`, `"50.0000"`, `"130.0000"`, `"15.00"`, `"120.00"`, sub-micro `"0.0000001"`/`"0.0000005"` with zero `1E-7`/`5E-7`), reversed-interval `422` rejections, and exact saved future timestamps.
+  - Frontend: `pnpm --dir apps/web typecheck` exited 0; Node unit/SSR tests (`node --test --experimental-strip-types`, since `apps/web/package.json` has no `test` script) **44/44 passed across 7 suites** (0 failed/skipped, including new date/interval/decimal/future-window tests in `price-master.test.ts` and `discount-master.test.ts`); `pnpm --dir apps/web build` (`next build --webpack`) exited 0.
+  - Live Playwright E2E (real PG 18.6 + Flyway V1→V35 + rebuilt `labbuddy.jar` + rebuilt `next start` + Nginx): **2/2 passed** (`catalog-drafts-live.spec.ts` 8.0s, `commercial-masters-live.spec.ts` 12.0s — verifying current UTC defaults, saved `effectiveFrom` preservation on reopen, client-side reversed-interval rejection, `Use now` preview refresh, and exact `'50.00 INR'`, `'120.00 INR'`, `'100.00 INR'`, `'15.00 INR'` display).
+  - Mocked Playwright regression: `catalog-drafts.spec.ts` **11/11 passed** (10.7s).
+  - Upgrade & backup/restore evidence preserved from the V35 run below (no migrations changed since V35).
+  - Remaining blocker: `AuthorityUpgradeTest` with **PostgreSQL Testcontainers** remains blocked because WSL user `repotheman` lacks permission on `/var/run/docker.sock` (`permission denied`; OS privileges and group membership were not modified).
+
+#### V33–V35 commercial draft masters integration and verification · 24 December 2026
+
+**Phase 5 remains in progress. Phase 6 is on hold.** D-1 through D-6 are integrated as **draft-only** runtime capabilities under V33–V35. **D-7 permission assignment architecture remains under senior review** (neither option implemented; ADR-34 remains disabled). Operational billing, live pricing, tax/rounding/stacking rules, clinical publication, and production cutover remain disabled pending Q08/Q09 validation and separate activation approval.
+
+- **Additive migrations:** `V33__commercial_draft_masters_runtime.sql` (7 default-denied permissions + `mvp_permissions` classifications with `enabled = false`, `max_override_value` ceiling + trigger, MFA/fresh-TOTP helpers, least-privilege ticket-bound RLS), `V34__discount_audit_projection.sql` (`SECURITY DEFINER` `discount_draft_audit(uuid, integer)` keeping `audit_events` write-only for `lab_runtime`), and `V35__discount_audit_execute.sql` (grants `lab_migrator` `EXECUTE` on the three read-only `lab_resolver` scope helpers so V34 executes cleanly without widening `lab_runtime`, and drops V33's unused `discount_audit_read` `SELECT` policy). V1–V34 remain strictly immutable.
+- **Fixes verified in this pass:**
+  - Removed hardcoded `2026-01-01T00:00:00Z` default from `apps/web/src/features/organization/discount-restrictions.tsx` (now initializes to clearly displayed current UTC ISO time with a **Use now** button, client-side ISO validation, and proper `<label htmlFor>` association).
+  - Fixed `PackageMasterWorkspace` **Edit** click race when async history is still loading (`pendingEditGroupId` opens editor as soon as history arrives).
+  - Fixed `LivePriceMaster` refetch ordering (awaits `refreshAll()` before announcing category/schedule creation and switching active schedule).
+  - Fixed `workstation.tsx` unmounting `Administration` / `Discount restrictions` during `auth/reauth` revision rotation using a strict same-`(userId, organizationId, branchId, authorizationVersion)` `placeholderData` guard that still re-verifies against the server.
+  - Hardened `CommercialMastersApiTest` to assert expected HTTP status codes and JSON shapes (`isObject`, `isArray`, `application/problem+json`, `code`) across all assertions, plus unauthorized (`403`), invalid limit (`400`), branch-isolated (`A1` vs `A2`), cross-tenant (`[]`), un-ticketed/spoofed SQL (`42501`), and zero direct table/column `SELECT` checks on `audit_events`.
+- **Verification (24 December 2026, Windows JDK 21 + native PostgreSQL 18.6 + Nginx + Chromium):**
+  - Backend Maven verify (native PG 18.6, `-Dtest=!AuthorityUpgradeTest`): **128/128 passed, 0 failures, 0 errors, 0 skipped** (`ArchitectureTest` 2/2, `CommercialMastersApiTest` 2/2, `FoundationTest` 33/33, unit suites 91/91), `backend/target/labbuddy.jar` rebuilt.
+  - Upgrade & backup/restore (native PG 18.6): `V10 → V14 → V35` populated upgrade, repeat migrate = 0 changes, default-deny & `mvp_permissions` checks, zero table/column `SELECT` on `audit_events`, `discount_audit_read` dropped, `lab_migrator` `EXECUTE` granted, un-ticketed `discount_draft_audit` rejected with `42501`, `ReviewScenarios`, `CommercialMastersScenarios`, and `pg_dump`/`pg_restore` round trip all passed (`NATIVE_V35_UPGRADE_AND_SCENARIOS_PASSED`, `PG_DUMP_RESTORE_V35_PASSED`).
+  - Frontend: `pnpm --dir apps/web typecheck` exited 0; Node unit/SSR tests **42/42 passed** (7 suites, 0 failed/skipped); `pnpm --dir apps/web build` (`next build --webpack`) exited 0 (`/`, `/_not-found`, `/login`, `/workspace`).
+  - Live Playwright E2E (real PG 18.6 + Flyway V1→V35 + `labbuddy.jar` + `next start` + Nginx): **2/2 passed** (`catalog-drafts-live.spec.ts` 7.8s, `commercial-masters-live.spec.ts` 10.3s — covering TOTP login, 5 Masters areas, Package rev #1/#2 & reopen history, Price org schedule + `BR1` branch override `OVERRIDDEN`/`INHERITED`, Discount `BOUNDED_REPLACEMENT` `125.00` rejection → `100.00` save, V35 Audit history, self-target guard, fresh TOTP MFA re-verification, non-hardcoded `Valid from` restriction add & revoke, and `browser-package-only` split hiding prices).
+  - Mocked Playwright regression: `catalog-drafts.spec.ts` **11/11 passed** (11.8s).
+  - Blocked / not executed: `AuthorityUpgradeTest` with **PostgreSQL Testcontainers** remains blocked because WSL user `repotheman` is not in the `docker` group (`groups`: `adm cdrom sudo dip plugdev users`; Windows has no Docker Desktop). (The residual `2027-*` date literals noted in this V35 baseline were subsequently removed in the post-V35 hardening pass above.)
+
 #### V32 private commercial draft masters · 24 December 2026
 
 **Phase 5 remains in progress. Phase 6 is on hold.** Live pricing, discount and package HTTP routes, `lab_runtime` grants and workstation navigation remain closed pending [consolidated owner decisions D-1 through D-6](PHASE_5_COMMERCIAL_MASTERS_REVIEW.md) and financial validation (Q08/Q09).
@@ -600,7 +655,7 @@ Next product priority is self-service price, discount and package configuration 
 
 | Decision or evidence | Responsible party | Work that can proceed now |
 | --- | --- | --- |
-| Bounded assignment, restrictions and inspection | Engineering under approved ADR-34 | Preserve live checks and prepare workflow cases. Enterprise staging is frozen. |
+| Bounded assignment, restrictions and inspection | Engineering and senior reviewer | Review the V37 evidence and remaining acceptance checks. Enterprise staging is frozen. |
 | Formal clinical review, publication and activation require distinct authorization and evidence. | Product owner and qualified clinical reviewers | Continue isolated revision, dependency, profile, specimen and turnaround validation. Keep tests inactive. |
 | Price administration needs its own approved permissions. | Product owner and finance reviewers | Continue private price histories, package conflict checks and synthetic simulations. No live pricing routes. |
 | Q05 and Q15b require clinical and laboratory workflow validation. Q08 and Q09 require tax and finance validation. | Qualified reviewers identified in [open questions](OPEN_QUESTIONS.md) | Collect independent expected cases per supported option. [Approval records](PHASE_5_APPROVALS.md) distinguish engine validation from lab onboarding. |
@@ -611,7 +666,7 @@ Missing customer data does not block engineering. Actual laboratory configuratio
 | Workstream | Verified scope and remaining acceptance work |
 | --- | --- |
 | 5A catalog | Departments and inactive catalog stubs are complete. |
-| 5A.1 access | The workstation shows V10 grant sources. V29 isolated implementation includes ticket eviction. Shared ADR-34 enforcement, runtime direct changes, complete migration parity, end-to-end session tests and release evidence remain open. |
+| 5A.1 access | V36 adds runtime bounded assignment for explicitly configured labs. V37 requires verified person evidence and blocks fallback to legacy delegation during recovery. See the senior review for executed evidence and open parity and release checks. V29 stays isolated. |
 | 5B clinical | Private revision storage and editor are verified. Isolated arithmetic and interval checks are available for synthetic simulations. Q05 and Q15b require qualified validation before relying on clinical interpretation, specimen or turnaround results. Formal review, publication and activation each require the approved enforcement and evidence path. |
 | 5C pricing | Private price drafts and isolated comparison are verified. Structural timeline and component overlap checks are available without billable price selection. Q08 and Q09 remain unresolved for validated tax, rounding, package and price resolution behavior. Generic modeling and synthetic checks can proceed. Operational pricing and permission activation require separate approval. |
 
@@ -645,33 +700,29 @@ Track generic capability completion independently of each lab’s onboarding. Th
 
 ## Phase 6 — Reception and Orders
 
+Status: **IN_PROGRESS**. Phase 5 generic engineering was accepted through V42. See the [Phase 6 decision and delivery record](PHASE_6_RECEPTION.md).
+
 Priority: P0
 Dependencies: Phases 4 and 5
 
 ### Tasks
 
 - [ ] Test all Phase 6 order operations internally using rollback fixtures. No public partial booking.
-- [ ] Prepare estimates without registration, draft storage, history and cancellation. Use catalog fixtures until Phase 7.
-- [ ] Create patient visits.
-- [ ] Create laboratory orders.
-- [ ] Create order items.
-- [ ] Implement walk-in registration workflow.
-- [ ] Implement returning-patient workflow.
-- [ ] Implement test search and selection.
-- [ ] Implement package selection.
-- [ ] Implement referring doctor assignment.
-- [ ] Implement urgent order designation.
-- [ ] Implement order lifecycle.
+- [x] Save and reopen contact-free estimate drafts, inspect immutable revisions and cancel with a reason.
+- [x] Prepare patient visits, laboratory orders and order items in one rollback-only transaction.
+- [x] Reuse patient registration and returning-patient confirmation inside Reception.
+- [x] Search and select synthetic test, package and profile revisions, and validate overlapping tests.
+- [x] Preserve optional referring doctor and urgent designation in booking preview.
+- [x] Verify that internal item history starts at BOOKED and rejects skipping IN_PROGRESS before COMPLETED.
 - [ ] Define order cancellation guards for integration in Phase 8.
-- [ ] Implement order history.
-- [ ] Create reception workspace.
-- [ ] Implement keyboard navigation.
-- [ ] Implement order status tracking.
+- [ ] Finish Phase 8 conversion preparation and permitted order inspection contracts.
+- [x] Expose the reception workspace and protected draft estimate settings.
+- [ ] Complete keyboard-only, conflict recovery and settings inheritance acceptance.
 
 ### Acceptance Criteria
 
-- Receptionists can register patients and create visits.
-- Multiple tests can be booked in one order.
+- Receptionists can register patients and prepare visits in the isolated preview.
+- Multiple tests can be prepared in one rollback-only order.
 - Orders reference appropriate test versions.
 - Orders belong to the correct organization and branch.
 - Unauthorized order modifications are prevented.
@@ -1167,8 +1218,8 @@ acceptance criteria and verification steps have passed.
 | 3 — Organization | COMPLETED |
 | 3.5 — Backend Architecture Standardization | COMPLETED |
 | 4 — Patients | COMPLETED |
-| 5 — Test Catalog | IN_PROGRESS. Test Master and billing configuration first. Advanced governance deferred. |
-| 6 — Reception | Synthetic booking rehearsal only. Durable booking and estimates pending. |
+| 5 — Test Catalog | COMPLETED (generic engineering, V42 senior-accepted 25 Dec 2026 for continued synthetic development; Docker Testcontainers `AuthorityUpgradeTest`, Q05/Q15b/Q08/Q09, production cutover, production activation, and deferred visual redesign remain open/gated). |
+| 6 — Reception | IN_PROGRESS. Contact-free estimates, protected settings and rollback-only booking preview are available in isolated engineering. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
 | 7 — Billing | NOT_STARTED |
 | 8 — Samples | NOT_STARTED |
 | 9 — Results | NOT_STARTED |

@@ -21,7 +21,9 @@ type Profile={id:string;patientNo:string;version:number;fullName:string;sex?:str
 type Summary=Pick<Profile,'id'|'patientNo'|'fullName'> & {maskedMobile?:string;ageDisplay:string;possibleDuplicate:boolean};
 type Doctor={id:string;name:string;contact?:{phone?:string;email?:string}};
 type Page<T>={items:T[];total:number};
-type Options={revision:string;permissions:string[];close:()=>void};
+export type PatientChoice=Pick<Profile,'id'|'patientNo'|'fullName'|'doctorId'>;
+type Options={revision:string;permissions:string[];close:()=>void;closeLabel?:string;onChoose?:(patient:PatientChoice)=>void;
+  onChooseDoctor?:(doctor:{id:string;name:string})=>void;initialDirectory?:'doctors'};
 
 class Failure extends Error {
   constructor(readonly status:number,readonly code?:string,readonly review?:string){super();}
@@ -62,10 +64,10 @@ function Matches({rows,open}:{rows:Summary[];open:(id:string)=>void}) {
     </button></li>)}</ul>;
 }
 
-export function Patients({revision,permissions,close}:Options) {
+export function Patients({revision,permissions,close,closeLabel='← Workspace',onChoose,onChooseDoctor,initialDirectory}:Options) {
   const can=(code:string)=>permissions.includes(code);
   const read=can('patient.read');
-  const [screen,setScreen]=useState(read?'directory':can('patient.create')?'new':'doctors');
+  const [screen,setScreen]=useState(initialDirectory ?? (read?'directory':can('patient.create')?'new':'doctors'));
   const [id,setId]=useState('');
   const [notice,setNotice]=useState('');
   const [criteria,setCriteria]=useState<Record<string,string>>({});
@@ -82,9 +84,9 @@ export function Patients({revision,permissions,close}:Options) {
   const search=useQuery({queryKey:['patients',revision,criteria,page],gcTime:0,retry:false,
     enabled:screen==='directory' && !!Object.keys(criteria).length,
     queryFn:()=>api<Page<Summary>>(revision,'patients/search',{...criteria,page,size:15})});
-  const profile=useQuery({queryKey:['patient',revision,id],gcTime:0,retry:false,
+  const profile=useQuery({queryKey:['patient',revision,id,!!onChoose],gcTime:0,retry:false,
     enabled:!!id && read && (screen==='profile'||screen==='edit'),
-    queryFn:()=>api<Profile>(revision,'patients/'+id)});
+    queryFn:()=>api<Profile>(revision,'patients/'+id+(onChoose?'?receptionSelection=true':''))});
   const doctors=useQuery({queryKey:['doctors',revision,doctorPage,doctorName],gcTime:0,retry:false,
     enabled:read && ['doctors','new','edit','profile'].includes(screen),
     queryFn:()=>api<Page<Doctor>>(revision,'doctors?size=100&page='+doctorPage+'&name='+encodeURIComponent(doctorName))});
@@ -150,7 +152,7 @@ export function Patients({revision,permissions,close}:Options) {
     {nextDoctor && <button type="button" onClick={()=>setDoctorPage(x=>x+1)}>More doctors</button>}</div>;
   return <section className="space-y-5 rounded-xl border border-border bg-card p-5 [&_input]:rounded [&_input]:border [&_input]:p-2 [&_select]:rounded [&_select]:border [&_select]:p-2 [&_label]:grid [&_label]:gap-1 [&_button]:cursor-pointer [&_button:disabled]:opacity-50">
     <nav className="flex flex-wrap items-center gap-5 border-b border-border pb-4 font-semibold text-primary">
-      <button onClick={()=>go('exit')}>← Workspace</button>
+      <button onClick={()=>go('exit')}>{closeLabel}</button>
       {read && <button onClick={()=>go('directory')}>Patient directory</button>}
       {(read||can('doctor.manage')) && <button onClick={()=>go('doctors')}>Referring doctors</button>}
       {can('patient.create') && <Button onClick={()=>go('new')}>Register patient</Button>}
@@ -181,19 +183,27 @@ export function Patients({revision,permissions,close}:Options) {
       {read && <><label>Find doctor<input value={doctorName} onChange={e=>{setDoctorName(e.target.value);setDoctorPage(0);}}/></label>
         {doctors.isFetching && <p>Loading doctors…</p>}
         {doctors.data?.total===0 && <p>No referring doctors found.</p>}
-        {doctors.data?.items.map(d=><p key={d.id}>{d.name} · {d.contact?.phone} {d.contact?.email}</p>)}{pages}</>}
+        {doctors.data?.items.map(d=><p key={d.id}>{onChooseDoctor
+          ? <button onClick={()=>{if(!pending && (!dirty || confirm('Discard unsaved changes?')))onChooseDoctor(d);}}>
+            Select {d.name}</button>
+          : <>{d.name} · {d.contact?.phone} {d.contact?.email}</>}</p>)}{pages}</>}
     </>}
     {screen==='profile' && (profile.error?<p role="alert">{failure(profile.error)}</p>:!p?<p>Loading profile…</p>:<>
       <h2 className="text-xl font-semibold">{p.fullName} · {p.patientNo}</h2>
       <p>{p.birthDate?'Born '+p.birthDate:p.age?.value+' '+p.age?.unit+' observed '+p.age?.observedOn} · {p.sex}</p>
-      {p.contacts.map((c,i)=><p key={i}>{c.kind} · {c.value}</p>)}
+      {!onChoose && p.contacts.map((c,i)=><p key={i}>{c.kind} · {c.value}</p>)}
       {p.doctorId && <p>Referring doctor · {doctors.data?.items.find(d=>d.id===p.doctorId)?.name??'Assigned'}</p>}
-      {can('patient.notes') && <p>Restricted notes · {p.restrictedNotes||'None'}</p>}
-      {can('patient.update') && <Button onClick={()=>go('edit',p)}>Edit profile</Button>}
-      <h3 className="border-t border-border pt-4 font-semibold">Branch history</h3>
-      {can('visit.read') && <details><summary>Visits</summary>Visit history is not connected yet.</details>}
-      {can('report.read') && <details><summary>Released reports</summary>Released history is not connected yet.</details>}
-      {!can('visit.read') && !can('report.read') && <p>No history access in this branch.</p>}
+      {!onChoose && can('patient.notes') && <p>Restricted notes · {p.restrictedNotes||'None'}</p>}
+      {onChoose && <Button onClick={()=>onChoose({
+        id:p.id,patientNo:p.patientNo,fullName:p.fullName,doctorId:p.doctorId,
+      })}>Confirm patient for booking</Button>}
+      {!onChoose && <>
+        {can('patient.update') && <Button onClick={()=>go('edit',p)}>Edit profile</Button>}
+        <h3 className="border-t border-border pt-4 font-semibold">Branch history</h3>
+        {can('visit.read') && <details><summary>Visits</summary>Visit history is not connected yet.</details>}
+        {can('report.read') && <details><summary>Released reports</summary>Released history is not connected yet.</details>}
+        {!can('visit.read') && !can('report.read') && <p>No history access in this branch.</p>}
+      </>}
     </>)}
     {(screen==='new'||screen==='edit') && <form className="space-y-5" onSubmit={handleSubmit(v=>save.mutate(v))}>
       <h2 className="text-xl font-semibold">{screen==='new'?'New patient':'Edit '+p?.patientNo}</h2>

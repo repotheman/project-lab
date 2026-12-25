@@ -1,9 +1,16 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CommercialApiError } from '@/features/price-draft-preview/api';
-import { describeDiscountKind, describeOverrideMode } from './logic';
+import {
+  createDiscountSchema,
+  currentUtcIso,
+  describeDiscountKind,
+  describeOverrideMode,
+  discountRevisionSchema,
+  utcTimestampSchema,
+} from './logic';
 import type { DiscountKind, OverrideMode } from './types';
 import {
   createDiscountDraft,
@@ -44,11 +51,16 @@ export function LiveDiscountMaster({
   onAccessLoss,
 }: LiveDiscountMasterProps) {
   const client = useQueryClient();
+  const newFromId = useId();
+  const revFromId = useId();
+  const previewTimeId = useId();
   const [tab, setTab] = useState<'definitions' | 'override' | 'preview' | 'audit'>('definitions');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const [pendingSeedScope, setPendingSeedScope] = useState<'ORG' | 'BRANCH' | null>(null);
 
   // Create form
   const [showCreate, setShowCreate] = useState(false);
@@ -62,7 +74,7 @@ export function LiveDiscountMaster({
   const [newReqReason, setNewReqReason] = useState(true);
   const [newReqApproval, setNewReqApproval] = useState(false);
   const [newAllowManual, setNewAllowManual] = useState(true);
-  const [newFrom, setNewFrom] = useState('2027-01-01T00:00:00Z');
+  const [newFrom, setNewFrom] = useState(() => currentUtcIso());
   const [newUntil, setNewUntil] = useState('');
   const [newEligible, setNewEligible] = useState<string[]>([]);
   const [newReason, setNewReason] = useState('');
@@ -76,13 +88,13 @@ export function LiveDiscountMaster({
   const [revReqReason, setRevReqReason] = useState(true);
   const [revReqApproval, setRevReqApproval] = useState(false);
   const [revAllowManual, setRevAllowManual] = useState(true);
-  const [revFrom, setRevFrom] = useState('2027-01-01T00:00:00Z');
+  const [revFrom, setRevFrom] = useState('');
   const [revUntil, setRevUntil] = useState('');
   const [revEligible, setRevEligible] = useState<string[]>([]);
   const [revReason, setRevReason] = useState('');
 
   // Preview state
-  const [previewTime, setPreviewTime] = useState('2027-01-15T00:00:00Z');
+  const [previewTime, setPreviewTime] = useState(() => currentUtcIso());
   const [previewMembership, setPreviewMembership] = useState('');
   const [previewOp, setPreviewOp] = useState('discount.apply');
   const [previewResult, setPreviewResult] = useState<DiscountEffectivePreviewDto | null>(null);
@@ -141,24 +153,44 @@ export function LiveDiscountMaster({
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    if (busy) return;
     setNotice(null);
-    const body = {
-      code: newCode.trim().toUpperCase(),
+    const parsed = createDiscountSchema.safeParse({
+      code: newCode,
       kind: newKind,
-      name: newName.trim(),
-      active: true,
-      maxValue: newMax.trim(),
-      maxOverrideValue: newMode === 'BOUNDED_REPLACEMENT' ? newMaxOverride.trim() : null,
-      unit: newKind === 'PERCENTAGE' ? 'PERCENT' : newUnit.trim(),
+      name: newName,
+      maxValue: newMax,
+      maxOverrideValue: newMode === 'BOUNDED_REPLACEMENT' ? newMaxOverride : null,
+      unit: newKind === 'PERCENTAGE' ? 'PERCENT' : newUnit,
       overrideMode: newMode,
       requiresReason: newReqReason,
       requiresApprovalRef: newReqApproval,
       allowManualEntry: newAllowManual,
-      effectiveFrom: newFrom.trim(),
-      effectiveUntil: newUntil.trim() || null,
+      effectiveFrom: newFrom,
+      effectiveUntil: newUntil,
+      reason: newReason,
+    });
+    if (!parsed.success) {
+      setNotice({ kind: 'error', text: parsed.error.issues.map(i => i.message).join(' ') });
+      return;
+    }
+    setBusy(true);
+    const body = {
+      code: parsed.data.code,
+      kind: parsed.data.kind,
+      name: parsed.data.name,
+      active: true,
+      maxValue: parsed.data.maxValue,
+      maxOverrideValue: newMode === 'BOUNDED_REPLACEMENT' ? newMaxOverride.trim() : null,
+      unit: parsed.data.unit,
+      overrideMode: parsed.data.overrideMode,
+      requiresReason: parsed.data.requiresReason,
+      requiresApprovalRef: parsed.data.requiresApprovalRef,
+      allowManualEntry: parsed.data.allowManualEntry,
+      effectiveFrom: parsed.data.effectiveFrom,
+      effectiveUntil: parsed.data.effectiveUntil || null,
       eligibleBranches: newMode === 'LOCKED' ? [] : newEligible,
-      reason: newReason.trim(),
+      reason: parsed.data.reason,
     };
     const fp = JSON.stringify({ op: 'create', body });
     if (pendingKey.current?.fp !== fp) pendingKey.current = { fp, key: crypto.randomUUID() };
@@ -170,10 +202,14 @@ export function LiveDiscountMaster({
       setNewName('');
       setNewMax('');
       setNewMaxOverride('');
+      setNewFrom(currentUtcIso());
+      setNewUntil('');
+      setNewEligible([]);
       setNewReason('');
+      setPreviewResult(null);
+      await refreshAll();
       setSelectedId(saved.definitionId);
       setNotice({ kind: 'success', text: `Created discount definition ${body.code} (revision #${saved.revision}).` });
-      await refreshAll();
     } catch (err) {
       if (err instanceof CommercialApiError && err.status === 409) pendingKey.current = null;
       setNotice({ kind: 'error', text: formatDiscountError(err) });
@@ -183,8 +219,12 @@ export function LiveDiscountMaster({
   };
 
   const seedRevisionForm = (scope: 'ORG' | 'BRANCH') => {
-    if (!latestOrgRev) return;
     setRevScope(scope);
+    if (!latestOrgRev) {
+      setPendingSeedScope(scope);
+      return;
+    }
+    setPendingSeedScope(null);
     const source = scope === 'BRANCH' && latestBranchRev ? latestBranchRev : latestOrgRev;
     setRevName(source.name);
     setRevMax(source.maxValue);
@@ -199,29 +239,61 @@ export function LiveDiscountMaster({
     setRevReason('');
   };
 
+  useEffect(() => {
+    if (pendingSeedScope && latestOrgRev) {
+      seedRevisionForm(pendingSeedScope);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingSeedScope, latestOrgRev, latestBranchRev]);
+
   const handleRevise = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeDef || !latestOrgRev) return;
-    setBusy(true);
+    if (!activeDef || !latestOrgRev || busy) return;
     setNotice(null);
     const isBranch = revScope === 'BRANCH';
-    const body = {
-      expectedRevision: isBranch ? (latestBranchRev?.revision ?? 0) : latestOrgRev.revision,
-      branchId: isBranch ? branchId : null,
-      parentRevision: isBranch ? latestOrgRev.id : null,
-      name: revName.trim(),
+    const parsed = discountRevisionSchema.safeParse({
+      kind: latestOrgRev.kind,
+      name: revName,
       active: true,
-      maxValue: revMax.trim(),
-      maxOverrideValue: !isBranch && revMode === 'BOUNDED_REPLACEMENT' ? revMaxOverride.trim() : null,
+      maxValue: revMax,
+      maxOverrideValue: !isBranch && revMode === 'BOUNDED_REPLACEMENT' ? revMaxOverride : null,
       unit: latestOrgRev.unit,
       overrideMode: isBranch ? 'LOCKED' : revMode,
       requiresReason: revReqReason,
       requiresApprovalRef: revReqApproval,
       allowManualEntry: revAllowManual,
-      effectiveFrom: revFrom.trim(),
-      effectiveUntil: revUntil.trim() || null,
+      effectiveFrom: revFrom,
+      effectiveUntil: revUntil,
+      reason: revReason,
+      isBranchOverride: isBranch,
       eligibleBranches: isBranch || revMode === 'LOCKED' ? [] : revEligible,
-      reason: revReason.trim(),
+    });
+    if (!parsed.success) {
+      setNotice({ kind: 'error', text: parsed.error.issues.map(i => i.message).join(' ') });
+      return;
+    }
+    if (!isBranch && revMode === 'BOUNDED_REPLACEMENT' && !revMaxOverride.trim()) {
+      setNotice({ kind: 'error', text: 'Provide a nonnegative plain decimal override ceiling for BOUNDED_REPLACEMENT.' });
+      return;
+    }
+    setBusy(true);
+    const body = {
+      expectedRevision: isBranch ? (latestBranchRev?.revision ?? 0) : latestOrgRev.revision,
+      branchId: isBranch ? branchId : null,
+      parentRevision: isBranch ? latestOrgRev.id : null,
+      name: parsed.data.name,
+      active: true,
+      maxValue: parsed.data.maxValue,
+      maxOverrideValue: !isBranch && revMode === 'BOUNDED_REPLACEMENT' ? revMaxOverride.trim() : null,
+      unit: latestOrgRev.unit,
+      overrideMode: isBranch ? 'LOCKED' : revMode,
+      requiresReason: parsed.data.requiresReason,
+      requiresApprovalRef: parsed.data.requiresApprovalRef,
+      allowManualEntry: parsed.data.allowManualEntry,
+      effectiveFrom: parsed.data.effectiveFrom,
+      effectiveUntil: parsed.data.effectiveUntil || null,
+      eligibleBranches: isBranch || revMode === 'LOCKED' ? [] : revEligible,
+      reason: parsed.data.reason,
     };
     const fp = JSON.stringify({ op: 'revise', def: activeDef.definitionId, body });
     if (pendingKey.current?.fp !== fp) pendingKey.current = { fp, key: crypto.randomUUID() };
@@ -229,13 +301,13 @@ export function LiveDiscountMaster({
       const saved = await reviseDiscountDraft(revision, pendingKey.current.key, activeDef.definitionId, body);
       pendingKey.current = null;
       setRevReason('');
+      await refreshAll();
       setNotice({
         kind: 'success',
         text: isBranch
           ? `Saved branch override revision #${saved.revision} for ${branchName}.`
           : `Saved organization revision #${saved.revision}.`,
       });
-      await refreshAll();
     } catch (err) {
       if (err instanceof CommercialApiError && err.status === 409) pendingKey.current = null;
       setNotice({ kind: 'error', text: formatDiscountError(err) });
@@ -246,8 +318,14 @@ export function LiveDiscountMaster({
 
   const handlePreview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeDef || !latestOrgRev) return;
+    if (!activeDef || !latestOrgRev || previewBusy) return;
     setNotice(null);
+    const parsedTime = utcTimestampSchema.safeParse(previewTime);
+    if (!parsedTime.success) {
+      setNotice({ kind: 'error', text: parsedTime.error.issues[0]?.message ?? 'Invalid UTC event time.' });
+      return;
+    }
+    setPreviewBusy(true);
     try {
       const res = await previewEffectiveDiscount(revision, activeDef.definitionId, {
         branchId,
@@ -255,12 +333,14 @@ export function LiveDiscountMaster({
         branchOverrideRevisionId: latestBranchRev?.id ?? null,
         membershipId: previewMembership.trim() || null,
         operationCode: previewMembership.trim() ? previewOp.trim() : null,
-        eventTime: previewTime.trim(),
+        eventTime: parsedTime.data,
       });
       setPreviewResult(res);
     } catch (err) {
       setPreviewResult(null);
       setNotice({ kind: 'error', text: formatDiscountError(err) });
+    } finally {
+      setPreviewBusy(false);
     }
   };
 
@@ -278,7 +358,17 @@ export function LiveDiscountMaster({
           </div>
           <div className="flex flex-wrap gap-2">
             {canManageOrg && (
-              <button type="button" className={BTN_PRIMARY} onClick={() => setShowCreate(v => !v)}>
+              <button
+                type="button"
+                className={BTN_PRIMARY}
+                onClick={() => {
+                  setShowCreate(v => {
+                    const next = !v;
+                    if (next) setNewFrom(currentUtcIso());
+                    return next;
+                  });
+                }}
+              >
                 {showCreate ? 'Close form' : 'New discount definition'}
               </button>
             )}
@@ -311,7 +401,9 @@ export function LiveDiscountMaster({
       )}
 
       {showCreate && canManageOrg && (
-        <form onSubmit={e => void handleCreate(e)} className="grid gap-3 rounded-md border border-border bg-background p-4 sm:grid-cols-3">
+        <form onSubmit={e => void handleCreate(e)} className="rounded-md border border-border bg-background p-4">
+          <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-3">
+            <legend className="sr-only">New discount definition</legend>
           <label className="space-y-1 text-xs font-semibold">
             Code
             <input className={INPUT_CLASS} required maxLength={24} value={newCode} onChange={e => setNewCode(e.target.value)} placeholder="PROMO_PCT" />
@@ -357,10 +449,29 @@ export function LiveDiscountMaster({
               <input className={INPUT_CLASS} required value={newMaxOverride} onChange={e => setNewMaxOverride(e.target.value)} placeholder="Must be >= default max" />
             </label>
           )}
-          <label className="space-y-1 text-xs font-semibold">
-            Effective from (UTC ISO)
-            <input className={INPUT_CLASS} required value={newFrom} onChange={e => setNewFrom(e.target.value)} />
-          </label>
+          <div className="space-y-1 text-xs font-semibold">
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={newFromId}>Effective from (UTC ISO)</label>
+              <button
+                type="button"
+                className="cursor-pointer font-normal text-primary underline"
+                onClick={() => setNewFrom(currentUtcIso())}
+              >
+                Use now
+              </button>
+            </div>
+            <input
+              id={newFromId}
+              className={INPUT_CLASS}
+              required
+              placeholder="YYYY-MM-DDTHH:MM:SSZ"
+              value={newFrom}
+              onChange={e => setNewFrom(e.target.value)}
+            />
+            <span className="block font-normal text-muted-foreground">
+              Defaults to current UTC time when opened; edit explicitly if scheduling another time.
+            </span>
+          </div>
           <label className="space-y-1 text-xs font-semibold">
             Effective until (optional UTC ISO)
             <input className={INPUT_CLASS} value={newUntil} onChange={e => setNewUntil(e.target.value)} placeholder="Open-ended" />
@@ -390,6 +501,7 @@ export function LiveDiscountMaster({
           <div className="sm:col-span-3">
             <button type="submit" disabled={busy} className={BTN_PRIMARY}>{busy ? 'Saving…' : 'Create discount'}</button>
           </div>
+          </fieldset>
         </form>
       )}
 
@@ -442,7 +554,11 @@ export function LiveDiscountMaster({
                   {filteredDefs.map(d => (
                     <tr
                       key={d.definitionId}
-                      onClick={() => setSelectedId(d.definitionId)}
+                      onClick={() => {
+                        setSelectedId(d.definitionId);
+                        setPreviewResult(null);
+                        setNotice(null);
+                      }}
                       className={`cursor-pointer border-b border-border last:border-b-0 ${activeDef?.definitionId === d.definitionId ? 'bg-sky-50' : 'hover:bg-background'}`}
                     >
                       <td className="px-3 py-2 font-mono font-semibold">{d.code}</td>
@@ -466,12 +582,12 @@ export function LiveDiscountMaster({
                   <li key={r.id}>
                     <strong>Org r{r.revision}</strong> · max {r.maxValue} {r.unit}
                     {r.maxOverrideValue != null ? ` (override ceiling ${r.maxOverrideValue} ${r.unit})` : ''}
-                    {' · '}{r.overrideMode} · {r.reason}
+                    {' · '}{r.overrideMode} · {r.effectiveFrom} → {r.effectiveUntil ?? 'Open-ended'} · {r.reason}
                   </li>
                 ))}
                 {(branchHistoryQuery.data?.items ?? []).map(r => (
                   <li key={r.id}>
-                    <strong>Branch ({branchName}) r{r.revision}</strong> · max {r.maxValue} {r.unit} · {r.reason}
+                    <strong>Branch ({branchName}) r{r.revision}</strong> · max {r.maxValue} {r.unit} · {r.effectiveFrom} → {r.effectiveUntil ?? 'Open-ended'} · {r.reason}
                   </li>
                 ))}
               </ul>
@@ -482,7 +598,9 @@ export function LiveDiscountMaster({
 
       {tab === 'override' && (
         activeDef && latestOrgRev ? (
-          <form onSubmit={e => void handleRevise(e)} className="grid gap-3 rounded border border-border bg-background p-4 sm:grid-cols-3">
+          <form onSubmit={e => void handleRevise(e)} className="rounded border border-border bg-background p-4">
+            <fieldset disabled={busy} className="grid gap-3 sm:grid-cols-3">
+              <legend className="sr-only">Revise or override discount definition</legend>
             <div className="text-xs sm:col-span-3">
               Editing <strong>{activeDef.code}</strong> · Org r{latestOrgRev.revision} ({latestOrgRev.overrideMode}, max {latestOrgRev.maxValue} {latestOrgRev.unit}
               {latestOrgRev.maxOverrideValue != null ? `, override ceiling ${latestOrgRev.maxOverrideValue} ${latestOrgRev.unit}` : ''})
@@ -520,10 +638,29 @@ export function LiveDiscountMaster({
                 )}
               </>
             )}
-            <label className="space-y-1 text-xs font-semibold">
-              Effective from (UTC ISO)
-              <input className={INPUT_CLASS} required value={revFrom} onChange={e => setRevFrom(e.target.value)} />
-            </label>
+            <div className="space-y-1 text-xs font-semibold">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={revFromId}>Effective from (UTC ISO)</label>
+                <button
+                  type="button"
+                  className="cursor-pointer font-normal text-primary underline"
+                  onClick={() => setRevFrom(currentUtcIso())}
+                >
+                  Use now
+                </button>
+              </div>
+              <input
+                id={revFromId}
+                className={INPUT_CLASS}
+                required
+                placeholder="YYYY-MM-DDTHH:MM:SSZ"
+                value={revFrom}
+                onChange={e => setRevFrom(e.target.value)}
+              />
+              <span className="block font-normal text-muted-foreground">
+                Initialized from saved revision; edit explicitly to change.
+              </span>
+            </div>
             <label className="space-y-1 text-xs font-semibold">
               Effective until (optional)
               <input className={INPUT_CLASS} value={revUntil} onChange={e => setRevUntil(e.target.value)} />
@@ -555,17 +692,39 @@ export function LiveDiscountMaster({
                 <button type="submit" disabled={busy} className={BTN_PRIMARY}>{busy ? 'Saving…' : 'Save revision'}</button>
               </div>
             )}
+            </fieldset>
           </form>
         ) : <p className="text-sm text-muted-foreground">Select or create a discount definition first.</p>
       )}
 
       {tab === 'preview' && activeDef && latestOrgRev && (
         <div className="space-y-3 rounded border border-border bg-background p-4">
-          <form onSubmit={e => void handlePreview(e)} className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1 text-xs font-semibold">
-              Event time (UTC ISO)
-              <input className={INPUT_CLASS} required value={previewTime} onChange={e => setPreviewTime(e.target.value)} />
-            </label>
+          <form onSubmit={e => void handlePreview(e)}>
+            <fieldset disabled={previewBusy} className="grid gap-3 sm:grid-cols-3">
+              <legend className="sr-only">Evaluate effective discount limit</legend>
+            <div className="space-y-1 text-xs font-semibold">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={previewTimeId}>Event time (UTC ISO)</label>
+                <button
+                  type="button"
+                  className="cursor-pointer font-normal text-primary underline"
+                  onClick={() => setPreviewTime(currentUtcIso())}
+                >
+                  Use now
+                </button>
+              </div>
+              <input
+                id={previewTimeId}
+                className={INPUT_CLASS}
+                required
+                placeholder="YYYY-MM-DDTHH:MM:SSZ"
+                value={previewTime}
+                onChange={e => setPreviewTime(e.target.value)}
+              />
+              <span className="block font-normal text-muted-foreground">
+                Defaults to current UTC time; enter another instant to preview future or historical windows.
+              </span>
+            </div>
             <label className="space-y-1 text-xs font-semibold">
               Employee membership ID (optional)
               <input className={INPUT_CLASS} value={previewMembership} onChange={e => setPreviewMembership(e.target.value)} placeholder="UUID" />
@@ -575,8 +734,11 @@ export function LiveDiscountMaster({
               <input className={INPUT_CLASS} value={previewOp} onChange={e => setPreviewOp(e.target.value)} />
             </label>
             <div className="sm:col-span-3">
-              <button type="submit" className={BTN_PRIMARY}>Evaluate effective limit</button>
+              <button type="submit" disabled={previewBusy} className={BTN_PRIMARY}>
+                {previewBusy ? 'Evaluating…' : 'Evaluate effective limit'}
+              </button>
             </div>
+            </fieldset>
           </form>
           {previewResult && (
             <dl className="grid gap-2 rounded border border-border bg-card p-3 text-sm sm:grid-cols-3">
@@ -592,6 +754,9 @@ export function LiveDiscountMaster({
       )}
 
       {tab === 'audit' && activeDef && (
+        auditQuery.isPending ? (
+          <p role="status" className="text-sm text-muted-foreground">Loading audit history…</p>
+        ) : (
         <div className="overflow-x-auto rounded border border-border">
           <table className="w-full text-left text-xs">
             <thead className="bg-background">
@@ -619,6 +784,7 @@ export function LiveDiscountMaster({
             </tbody>
           </table>
         </div>
+        )
       )}
     </section>
   );

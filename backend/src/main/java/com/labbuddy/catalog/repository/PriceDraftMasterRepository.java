@@ -292,12 +292,12 @@ public class PriceDraftMasterRepository {
         for (var d : PriceMasterRules.computeDiff("TEST", prevTests, tests)) {
             var lbl = labels.getOrDefault(d.itemRevision(), new String[]{"", "Test revision"});
             rows.add(new DiffRow("TEST", d.itemRevision(), lbl[0], lbl[1],
-                d.previousAmount(), d.proposedAmount(), d.action().name()));
+                plain(d.previousAmount()), plain(d.proposedAmount()), d.action().name()));
         }
         for (var d : PriceMasterRules.computeDiff("PACKAGE", prevPkgs, packages)) {
             var lbl = labels.getOrDefault(d.itemRevision(), new String[]{"", includePackages ? "Package revision" : "Restricted"});
             rows.add(new DiffRow("PACKAGE", d.itemRevision(), lbl[0], lbl[1],
-                d.previousAmount(), d.proposedAmount(), d.action().name()));
+                plain(d.previousAmount()), plain(d.proposedAmount()), d.action().name()));
         }
         return new BulkPreview(listId, latest, latest + 1, !overlaps.isEmpty(), overlaps, List.copyOf(rows));
     }
@@ -433,7 +433,7 @@ public class PriceDraftMasterRepository {
                 BigDecimal brAmt = branchTests.get(revId);
                 var statusLabel = PriceMasterRules.classifyEntry(orgAmt != null, branchEligible, brAmt != null, false);
                 rows.add(new InheritedEntry("TEST", (UUID) m[1], code, name, (String) m[5], revId,
-                    baseCurrency, orgRevisionId, orgAmt, brAmt == null ? null : branchRevisionId, brAmt,
+                    baseCurrency, orgRevisionId, plain(orgAmt), brAmt == null ? null : branchRevisionId, plain(brAmt),
                     orgFrom, orgUntil, brAmt == null ? null : branchFrom, brAmt == null ? null : branchUntil,
                     statusLabel.name()));
             }
@@ -462,7 +462,7 @@ public class PriceDraftMasterRepository {
                     BigDecimal brAmt = branchPackages.get(revId);
                     var statusLabel = PriceMasterRules.classifyEntry(orgAmt != null, branchEligible, brAmt != null, false);
                     rows.add(new InheritedEntry("PACKAGE", (UUID) m[1], code, name, "Package", revId,
-                        baseCurrency, orgRevisionId, orgAmt, brAmt == null ? null : branchRevisionId, brAmt,
+                        baseCurrency, orgRevisionId, plain(orgAmt), brAmt == null ? null : branchRevisionId, plain(brAmt),
                         orgFrom, orgUntil, brAmt == null ? null : branchFrom, brAmt == null ? null : branchUntil,
                         statusLabel.name()));
                 }
@@ -473,7 +473,7 @@ public class PriceDraftMasterRepository {
                     BigDecimal brAmt = branchPackages.get(revId);
                     var statusLabel = PriceMasterRules.classifyEntry(orgAmt != null, branchEligible, brAmt != null, false);
                     rows.add(new InheritedEntry("PACKAGE", revId, "RESTRICTED", "Package (requires package.read)",
-                        "Package", revId, baseCurrency, orgRevisionId, orgAmt, brAmt == null ? null : branchRevisionId, brAmt,
+                        "Package", revId, baseCurrency, orgRevisionId, plain(orgAmt), brAmt == null ? null : branchRevisionId, plain(brAmt),
                         orgFrom, orgUntil, brAmt == null ? null : branchFrom, brAmt == null ? null : branchUntil,
                         statusLabel.name()));
                 }
@@ -483,6 +483,10 @@ public class PriceDraftMasterRepository {
     }
 
     // ---- Helpers ----
+
+    private static String plain(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
+    }
 
     private Set<UUID> loadEligibleBranches(UUID org, UUID revisionId) {
         return Set.copyOf(db.queryForList("""

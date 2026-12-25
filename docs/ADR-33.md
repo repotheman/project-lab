@@ -70,6 +70,13 @@ Support typed tax classification, inclusive and exclusive modes, supported curre
 
 See the [evidence register](PHASE_5_APPROVALS.md), [outstanding requirements](OPEN_QUESTIONS.md) and [acceptance strategy](TESTING_STRATEGY.md). Approval covers architecture and generic implementation only. It does not close Q05, Q15b, Q08 or Q09, switch live authorization or grant access to operational pricing.
 
+## Approved Decisions A & B — Settings permission mappings (25 December 2026)
+
+- **Decision A (Billing Settings):** `billing.settings.read` (`ORDINARY`, org or permitted branch) and `billing.settings.manage` (`PROTECTED`, MFA-required, org or permitted branch). Configuration metadata drafts and non-operational simulations only; Q08/Q09 remain open and zero operational financial authority is granted.
+- **Decision B (Turnaround Settings):** `turnaround.read` (`ORDINARY`, org or permitted branch) and `turnaround.manage` (`ORDINARY`, org or permitted branch). Org controls whether branches may override defaults. Preserves existing test-specific turnaround metadata. No working-day calendars, holiday rules, urgency policies, or operational SLA calculations.
+
+V41 (`V41__phase5_settings_and_masters.sql`) implements the generic draft Reference Range Master, Container Master, Clinical Profile independent parameter/presentation support, Turnaround Settings, and Generic Billing Settings (plus non-operational decimal-echo simulation) under these approved boundaries. Clinical/financial validation (Q05/Q15b/Q08/Q09), lab configuration approval, and operational activation remain separately gated.
+
 ## Phase 5 implementation boundary
 
 The first implementation is a set of private catalog domain checks. See the [engineering contract](CATALOG_SIMULATION.md). These checks preserve the private draft schema and expose no API. The Masters shell has a [separate presentation assignment](MASTERS_UI_HANDOFF.md). Neither the approved design nor a successful simulation confers permission to publish or interpret a result.

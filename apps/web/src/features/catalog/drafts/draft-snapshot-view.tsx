@@ -37,6 +37,10 @@ function changesSince(previous: ClinicalDraftRecord, current: ClinicalDraftRecor
     }
     const fields = [];
     if (p.label !== old.label) fields.push('label');
+    if ((p.shortName ?? null) !== (old.shortName ?? null)) fields.push('short name');
+    if ((p.reportLabel ?? null) !== (old.reportLabel ?? null)) fields.push('report display name');
+    if ((p.decimalPlaces ?? null) !== (old.decimalPlaces ?? null)) fields.push('display precision');
+    if ((p.sourceRevision ?? null) !== (old.sourceRevision ?? null)) fields.push('reusable parameter revision');
     if (p.kind !== old.kind) fields.push('result type');
     if (JSON.stringify(p.unit) !== JSON.stringify(old.unit)) fields.push('unit');
     if (p.formula !== old.formula) fields.push('formula');
@@ -57,6 +61,7 @@ export function DraftSnapshotView({
   departments,
   onClose,
   onCopy,
+  onAdoptLatest,
   copyDisabled = false,
 }: {
   record: ClinicalDraftRecord;
@@ -64,8 +69,20 @@ export function DraftSnapshotView({
   departments: ReadonlyArray<DraftDepartmentOption>;
   onClose: () => void;
   onCopy?: () => void;
+  onAdoptLatest?: () => void;
   copyDisabled?: boolean;
 }) {
+  const pins = record.pinSummary;
+  const hasOutdatedPin = Boolean(pins && (
+    pins.parameters.some(p => p.hasNewerRevision) ||
+    pins.references.some(p => p.hasNewerRevision) ||
+    pins.specimens.some(p => p.hasNewerRevision) ||
+    pins.containers.some(p => p.hasNewerRevision)
+  ));
+  const paramPinFor = (code: string) => pins?.parameters.find(p => p.key === code);
+  const refPinFor = (code: string) => pins?.references.find(p => p.key === code);
+  const specPinFor = (idx: number) => pins?.specimens.find(p => p.key === String(idx));
+  const contPinFor = (idx: number) => pins?.containers.find(p => p.key === String(idx));
   const changes = previous && previous.testId === record.testId && previous.revision === record.revision - 1
     ? changesSince(previous, record)
     : null;
@@ -101,6 +118,16 @@ export function DraftSnapshotView({
               className="cursor-pointer rounded-md border border-primary/50 bg-background px-3 py-1.5 text-xs font-semibold text-primary hover:bg-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-50"
             >
               Copy into new draft
+            </button>
+          )}
+          {onAdoptLatest && hasOutdatedPin && (
+            <button
+              type="button"
+              disabled={copyDisabled}
+              onClick={onAdoptLatest}
+              className="cursor-pointer rounded-md border border-amber-700/60 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-[#92400E] hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              Adopt latest reusable revisions in new draft
             </button>
           )}
           <button
@@ -162,6 +189,27 @@ export function DraftSnapshotView({
                   </p>
                 )}
                 {param.formula && <p>Draft formula <code>{param.formula}</code></p>}
+                {param.sourceRevision && (
+                  <p className="text-xs text-muted-foreground">
+                    Pinned reusable parameter
+                    {(() => {
+                      const p = paramPinFor(param.code);
+                      return p ? ` · ${p.code} revision #${p.pinnedRevision}${p.hasNewerRevision ? ` (newer #${p.latestRevision} available)` : ' (current)'}` : '';
+                    })()}
+                  </p>
+                )}
+                {param.referenceSourceRevision && (
+                  <p className="text-xs text-muted-foreground">
+                    Pinned reference configuration
+                    {(() => {
+                      const r = refPinFor(param.code);
+                      return r ? ` · ${r.code} revision #${r.pinnedRevision}${r.hasNewerRevision ? ` (newer #${r.latestRevision} available)` : ' (current)'}` : '';
+                    })()}
+                  </p>
+                )}
+                {param.shortName && <p>Short name {param.shortName}</p>}
+                {param.reportLabel && <p>Report display name {param.reportLabel}</p>}
+                {param.decimalPlaces != null && <p>Decimal display precision {param.decimalPlaces}</p>}
                 {param.options.length > 0 && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Qualitative options: <span className="text-foreground">{param.options.join(', ')}</span>
@@ -182,6 +230,7 @@ export function DraftSnapshotView({
                             </div>
                           )}
                           {range.purpose && <p>Purpose {range.purpose}</p>}
+                          {range.qualitativeValue && <p>Qualitative value {range.qualitativeValue}</p>}
                           {range.applicability && <p>
                             Sex criterion {range.applicability.sex ?? 'unspecified'} · Ages {range.applicability.minAge ?? '—'} to {range.applicability.maxAge ?? '—'} {range.applicability.ageUnit}
                           </p>}
@@ -212,8 +261,27 @@ export function DraftSnapshotView({
             {record.definition.specimens.map((spec, idx) => (
               <li key={idx} className="rounded border border-border bg-background p-2">
                 <div className="font-semibold text-foreground">{spec.material}</div>
+                {spec.sourceRevision && (
+                  <p className="text-xs text-muted-foreground">
+                    Pinned reusable specimen
+                    {(() => {
+                      const sp = specPinFor(idx);
+                      return sp ? ` · ${sp.code} revision #${sp.pinnedRevision}${sp.hasNewerRevision ? ` (newer #${sp.latestRevision} available)` : ' (current)'}` : '';
+                    })()}
+                  </p>
+                )}
+                {spec.containerSourceRevision && (
+                  <p className="text-xs text-muted-foreground">
+                    Pinned reusable container
+                    {(() => {
+                      const ct = contPinFor(idx);
+                      return ct ? ` · ${ct.code} revision #${ct.pinnedRevision}${ct.hasNewerRevision ? ` (newer #${ct.latestRevision} available)` : ' (current)'}` : '';
+                    })()}
+                  </p>
+                )}
                 {spec.container && <p>Container {spec.container}</p>}
                 {spec.quantity && <p>Collect {spec.quantity} {spec.quantityUnit}</p>}
+                {spec.handling && <p>Handling {spec.handling}</p>}
                 {spec.instructions && (
                   <p className="text-xs text-muted-foreground">{spec.instructions}</p>
                 )}
@@ -227,7 +295,8 @@ export function DraftSnapshotView({
         <span className="text-xs text-muted-foreground">Turnaround review note</span>
         <p className="text-foreground">
           {record.definition.timing && <span className="block">
-            {record.definition.timing.startEvent} → {record.definition.timing.endEvent} · {record.definition.timing.minutes} minutes
+            {record.definition.timing.startEvent} → {record.definition.timing.endEvent} · {' '}
+            {record.definition.timing.hours ? `${record.definition.timing.hours} hours` : `${record.definition.timing.minutes} minutes`}
           </span>}
           {record.definition.turnaroundReviewNote ?? 'None recorded.'}
         </p>

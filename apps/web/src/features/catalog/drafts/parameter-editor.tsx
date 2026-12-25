@@ -23,6 +23,8 @@ export function ParameterEditor({
   setValue,
   errors,
   disabled,
+  reusableMaster = false,
+  fixedCode = false,
   onMoveUp,
   onMoveDown,
   onRemove,
@@ -34,12 +36,17 @@ export function ParameterEditor({
   setValue: UseFormSetValue<ClinicalDraftFormValues>;
   errors: FieldErrors<ClinicalDraftFormValues>;
   disabled: boolean;
+  reusableMaster?: boolean;
+  fixedCode?: boolean;
   onMoveUp: () => void;
   onMoveDown: () => void;
   onRemove: () => void;
 }) {
   const kind = useWatch({ control, name: `parameters.${index}.kind` });
   const unitEnabled = useWatch({ control, name: `parameters.${index}.unitEnabled` });
+  const sourceRevision = useWatch({ control, name: `parameters.${index}.sourceRevision` });
+  const parameterLabel = useWatch({ control, name: `parameters.${index}.label` });
+  const options = useWatch({ control, name: `parameters.${index}.options` });
 
   const optionsArray = useFieldArray({ control, name: `parameters.${index}.options` });
   const rangesArray = useFieldArray({ control, name: `parameters.${index}.ranges` });
@@ -71,10 +78,10 @@ export function ParameterEditor({
       className="space-y-4 rounded-md border border-border bg-background p-4"
     >
       <legend className="px-1 text-sm font-semibold text-foreground">
-        Parameter #{index + 1}
+        {reusableMaster ? 'Parameter definition' : `Parameter #${index + 1}`}
       </legend>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {!reusableMaster && <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">
           Order position {index + 1} of {total}
         </span>
@@ -104,13 +111,21 @@ export function ParameterEditor({
             Remove parameter
           </button>
         </div>
-      </div>
+      </div>}
 
+      {sourceRevision && <p>Pinned reusable parameter · {parameterLabel}. Definition fields are saved in Parameter Master.</p>}
+      {sourceRevision && kind === 'NUMERIC' && <label className="grid gap-1 text-sm">
+        Draft formula (optional)
+        <input className={INPUT_CLASS} {...register(`parameters.${index}.formula`)} />
+      </label>}
+
+      <fieldset disabled={!!sourceRevision} hidden={!!sourceRevision} className="space-y-4">
       <div className="grid gap-3 md:grid-cols-3">
         <label htmlFor={codeId} className="grid gap-1 text-sm">
           <span>Parameter code</span>
           <input
             id={codeId}
+            readOnly={fixedCode}
             className={`${INPUT_CLASS} uppercase font-mono`}
             placeholder="PARAM_1"
             aria-invalid={!!paramErrors?.code}
@@ -194,7 +209,14 @@ export function ParameterEditor({
         )}
       </div>
 
-      {kind === 'NUMERIC' && (
+      {reusableMaster && <div className="grid gap-3 md:grid-cols-3">
+        <label>Short name <input className={INPUT_CLASS} {...register(`parameters.${index}.shortName`)} /></label>
+        <label>Report display name <input className={INPUT_CLASS} {...register(`parameters.${index}.reportLabel`)} /></label>
+        {kind === 'NUMERIC' && <label>Decimal display precision
+          <input className={INPUT_CLASS} inputMode="numeric" {...register(`parameters.${index}.decimalPlaces`)} />
+        </label>}
+      </div>}
+      {!reusableMaster && kind === 'NUMERIC' && (
         <label className="grid gap-1 text-sm">
           Draft formula (optional)
           <input className={INPUT_CLASS} disabled={disabled} {...register(`parameters.${index}.formula`)} />
@@ -307,6 +329,14 @@ export function ParameterEditor({
                         <option value="CRITICAL">Critical threshold proposal</option>
                       </select>
                     </label>
+                    {kind === 'QUALITATIVE' && <label className="grid gap-1 text-sm">
+                      Qualitative reference value
+                      <select className={INPUT_CLASS} {...register(`parameters.${index}.ranges.${rIdx}.qualitativeValue`)}>
+                        <option value="">Display text only</option>
+                        {[...new Set(options.map(option => option.value.trim()).filter(Boolean))].map(value =>
+                          <option key={value}>{value}</option>)}
+                      </select>
+                    </label>}
                     {([['sex', 'Sex criterion'], ['minAge', 'Minimum age'], ['maxAge', 'Maximum age']] as const).map(([field, label]) => (
                       <label key={field} className="grid gap-1 text-sm">
                         {label}
@@ -428,6 +458,7 @@ export function ParameterEditor({
           </div>
         )}
       </div>
+      </fieldset>
     </fieldset>
   );
 }

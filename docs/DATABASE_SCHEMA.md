@@ -1,5 +1,13 @@
 # PostgreSQL design contract
 
+V43 adds branch estimate identities and append-only draft revisions and item pins. V44 adds visit, order, item and status tables and rejects committing a preview visit. V45 and V46 pin exact synthetic composition and price sources. V47 adds alias and department search snapshots. V48 retains older allowlisted revisions for saved drafts while new selections use the latest allowlisted revision. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
+V38 requires an active verified person binding for the last effective administrator of a bounded lab. V39 stores reusable parameter identities in `parameter_drafts` and append-only metadata in `parameter_draft_revisions`. Each Test Master snapshot keeps its resolved parameter content. Tenant-consistent foreign keys in `test_draft_parameter_pins` bind the snapshot to the precise reusable revision. A trigger records pins in the draft transaction, including copies made by test duplication.
+
+V40 applies the same revision model to `specimen_drafts`, `specimen_draft_revisions` and `test_draft_specimen_pins`. The test snapshot retains exact quantity strings, units, container, collection instructions and handling. The pin foreign key enforces tenant-consistent lineage.
+
+V37 adds `operator_journal.verified_access_person_id` and `access_people.verified`. The verified person, proof, evidence and membership are tenant-bound through the existing journal and membership keys. V36 account-derived rows remain as unverified provenance until independently verified. Verified rows cannot be replaced by access administration. The mode guard prevents updating or deleting a committed enabled `access_org_config` row to restore legacy delegation. See the [V37 senior review](PHASE_5_D7_SENIOR_REVIEW.md).
+
 Phase 1 applies only [V1](../backend/src/main/resources/db/migration/V1__foundation.sql), a read-only public.foundation_version view for readiness. [Development bootstrap](../infrastructure/docker/init.sql) provisions lab_migrator and lab_runtime separately. The restricted runtime has schema usage and SELECT on the marker, with no access to migration history. All domain objects below are future migrations.
 
 Proposed logical schema for [system design §§5–11](SYSTEM_DESIGN.md). Review before Flyway. SQL examples illustrate constraints only. [Open decisions](OPEN_QUESTIONS.md) gate policy-dependent fields.
@@ -296,3 +304,53 @@ Additive migration `V33__commercial_draft_masters_runtime.sql` preserves V1–V3
 ## V34 Discount Audit Projection (24 December 2026)
 
 Additive migration `V34__discount_audit_projection.sql` keeps `audit_events` strictly write-only for `lab_runtime` (zero direct `SELECT` table grant) and adds `discount_draft_audit(target_definition uuid, max_rows integer)` (`SECURITY DEFINER`, `SET search_path = pg_catalog`, `REVOKE ALL FROM PUBLIC, lab_identity, lab_resolver`, `GRANT EXECUTE TO lab_runtime`). It enforces `valid_runtime_scope()`, `lab.org`, `discount.read` or `discount.restrict` (org or matching branch + org-scoped events), and `entity_type IN ('discount_draft', 'discount_restriction')`.
+
+## V35 Discount Audit Execution Grant & Policy Cleanup (24 December 2026)
+
+Additive migration `V35__discount_audit_execute.sql` preserves V1–V34 immutable and fixes a `42501` privilege error in V34's `lab_migrator`-owned `discount_draft_audit`:
+
+- Grants `lab_migrator` `EXECUTE` (via `SET ROLE lab_resolver`) on the three read-only scope helpers `public.valid_runtime_scope()`, `public.verify_organization_scope(uuid, uuid, text)`, and `public.verify_scope(uuid, uuid, text)` without widening `lab_runtime`, `lab_identity`, or `lab_resolver`.
+- Drops V33's unused `discount_audit_read` `FOR SELECT` policy on `public.audit_events` so `audit_events` remains strictly write-only for `lab_runtime` (verified zero table and column `SELECT` privileges).
+
+## V36 Centralized, Bounded Permission Assignment — D-7 Option C (24 December 2026)
+
+Additive migration `V36__centralized_bounded_access.sql` preserves V1–V35 immutable, keeps V28 enterprise governance frozen, and leaves V29 private `mvp_*` tables unexposed to `lab_runtime`:
+
+- **Roles extension:** Adds `description`, `active` (default `true`), and `is_template` (default `false`; backfilled `true` for the 9 seeded standard templates where `created_by IS NOT NULL`). Legacy `role_view()` keeps its exact 4-field JSON shape; D-7 uses `access_role_view(org, rid)`.
+- **`access_permission_catalog`:** Read-only metadata catalog of all 36 seeded permissions (`ORDINARY` 8 assignable, `PROTECTED` 14 assignable + 5 unimplemented non-assignable, `RESERVED` 9 non-assignable). Unclassified rows fail closed as `RESERVED` (`assignable = false`). `lab_runtime` holds `SELECT` only.
+- **`access_org_config`:** Explicit per-organization D-7 opt-in (`bounded_assignment boolean NOT NULL DEFAULT false`) with `bump_authority` trigger and forced RLS. Zero existing organizations are silently cut over. `lab_runtime` holds `SELECT` only.
+- **Private forced-RLS D-7 tables (zero direct `SELECT`/`INSERT`/`UPDATE`/`DELETE` for `lab_runtime`):**
+  - `access_people`: membership-to-verified-`person_id` mapping for same-person alternate-account checks.
+  - `access_assignment_scopes`: append-only, non-wildcard, exact `(organization_id, administrator_id, branch_id, code, action)` allowlist (`GRANT`, `REVOKE`, `RESTRICT`, `RELAX`) written strictly by verified setup/recovery operators (`AccessSetup` / `ACCESS_SCOPE` mode). New branches receive zero automatic scopes.
+  - `employee_permission_grants`: individual `ALLOW` grants (org or exact branch) with partial unique active indexes, composite tenant FKs, `bump_authority` trigger, and revocation audit columns.
+  - `employee_permission_restrictions`: explicit `DENY` restrictions (org `DENY` applies everywhere; branch `DENY` applies locally) with `relax_authority_id` and `restore_authority_id` audit links.
+- **Unified resolver:** Updates `lab_resolver`-owned `available_organization_grants`, `available_scopes`, `verify_organization_scope`, and `verify_fresh_totp_scope` to union active role grants + active individual `ALLOW` grants minus active `DENY` restrictions (inactive roles grant nothing; assignment scopes never enter exercise union).
+- **Controlled `SECURITY DEFINER` API & replay guard:** `change_access(cmd, body, correlation)` (11 commands serialized on org advisory lock `310`, fresh TOTP ≤ 300s, same-person check, ordinary/protected separation, last-admin guard, immediate target `auth_tickets` eviction, atomic `audit_events` persistence), `check_access_replay_scope(cmd, body)` (revalidates bounded assignment scope + fresh TOTP + same-person guard before idempotent replay returns any cached receipt), `list_assignment_scopes`, `inspect_employee_access`, `access_role_impact`, and `access_change_history` (`audit_events` remains zero-`SELECT` for `lab_runtime`).
+- **Legacy path enforcement:** Updates `delegable_codes()` and `change_administration()` so D-7-enrolled organizations strictly enforce `access_assignment_scopes`, fresh TOTP, and same-person checks across legacy `/roles`, `/employees/{id}/roles`, `PATCH /employees/{id}`, and `ADD_BRANCH` (zero auto-scopes on new branches), while un-enrolled labs retain V8 compatibility.
+
+## V37–V40 Continuity and Reusable Clinical Drafts
+
+- **V37 (`V37__verified_access_and_cutover_guard.sql`):** Explicit verified person enrollment (`VERIFY` / `ACCESS_SCOPE` `UNCHANGED`) and forward-only bounded-mode recovery guard.
+- **V38 (`V38__verified_last_administrator.sql`):** Requires a verified person binding for bounded last-administrator continuity (accepted by senior review for isolated development).
+- **V39 (`V39__reusable_parameter_drafts.sql`):** Organization-owned `parameter_drafts`, append-only `parameter_draft_revisions`, and `test_draft_parameter_pins` under forced ticket-bound RLS (`catalog.read` + `catalog.manage` org).
+- **V40 (`V40__reusable_specimen_drafts.sql`):** Organization-owned `specimen_drafts`, append-only `specimen_draft_revisions`, and `test_draft_specimen_pins` under forced ticket-bound RLS.
+
+## V41 Settings, Reference Ranges, Containers, and Profile Presentation (25 December 2026)
+
+Additive migration `V41__phase5_settings_and_masters.sql` preserves V1–V40 immutable, keeps V28 frozen, and keeps V29 `mvp_*` disabled (`enabled = false`):
+
+- **Decisions A & B permissions:** Seeds `billing.settings.read` (`ORDINARY`), `billing.settings.manage` (`PROTECTED`, `requires_mfa = true`), `turnaround.read` (`ORDINARY`), and `turnaround.manage` (`ORDINARY`) into `permissions`, `mvp_permissions` (`enabled = false`), and `access_permission_catalog` (total catalog = 40 codes). Zero automatic grants or admin assignment-scope expansion. Updates `lab_resolver`-owned `available_scopes()` for `'billing.settings.manage'` and adds `sync_role_privileged_billing_settings()` trigger on `role_permissions`.
+- **Reference Range Master:** `reference_range_drafts`, append-only `reference_range_draft_revisions`, `parameter_draft_reference_pins`, and `test_draft_reference_pins` with `pin_reusable_references` triggers and forced ticket-bound RLS (`catalog.read` + `catalog.manage` org + restrictive `author`).
+- **Container Master:** `container_drafts`, append-only `container_draft_revisions`, `specimen_draft_container_pins`, and `test_draft_container_pins` with `pin_reusable_container`/`pin_reusable_containers` triggers and forced RLS. Existing free-text specimen `container` labels stay preserved unchanged.
+- **Clinical Profiles & presentation:** Extends `composition_draft_revisions` with nullable `presentation jsonb` (`<= 65536` object), adds `profile_draft_parameter_pins` with `guard_profile_parameter_pin()` trigger (`kind = 'PROFILE'`, same transaction) and forced RLS, and adds SELECT-only `package_read_parameter_drafts` / `package_read_parameter_draft_revisions` RLS policies for `package.read` (no write bypass; zero recursive nesting).
+- **Turnaround Settings:** Append-only `turnaround_settings_config` (`branch_id NULL` org default vs branch override / `inherited = true` restore), `turnaround_scope_guard` trigger, forced RLS, and `SECURITY DEFINER` helpers `turnaround_active_branches()`, `turnaround_test_targets()`, and `turnaround_settings_audit(uuid, integer)` (`audit_events` remains zero-`SELECT` for `lab_runtime`).
+- **Generic Billing Settings:** Append-only `billing_settings_config` (forced RLS requiring `has_fresh_totp(300)` for writes, `billing_settings_scope_guard` trigger), `SECURITY DEFINER` helpers `billing_settings_active_branches()`, `billing_settings_reference_options()` (minimal `{kind, id, code, name, active}` — zero prices/ceilings), and `billing_settings_audit(uuid, integer)`. No tax calculation, rounding, invoice, payment, or refund columns exist.
+
+## V42 Settings Current Organization Parent Enforcement — SR-06 (25 December 2026)
+
+Additive migration `V42__settings_current_org_parent.sql` preserves V1–V41 strictly immutable and replaces `validate_turnaround_settings_revision()` and `validate_billing_settings_revision()` (preserving trigger bindings and `REVOKE ALL ... FROM PUBLIC`):
+
+- Both acquire `pg_advisory_xact_lock(hashtextextended(NEW.organization_id::text || ':<domain>', 0))` at entry (matching `repository.lockDomain(org)` — transaction advisory locks are re-entrant, so service and trigger serialize cleanly without deadlock).
+- Organization rows (`branch_id IS NULL`) and inheritance-restoration rows (`inherited = true`) return immediately after locking; restore continues to succeed even when overrides are disabled.
+- Active branch overrides require an active branch (`*_BRANCH_INACTIVE`), an existing same-org parent row (`*_PARENT_NOT_FOUND` on absent/cross-tenant parent), `requested.branch_id IS NULL` (`*_PARENT_INVALID`), `current_org.branch_override_allowed = true` (`*_OVERRIDE_NOT_ALLOWED`), and `current_org.id = requested.id` (`*_PARENT_STALE`) where `current_org` is the latest `branch_id IS NULL` revision ordered by `revision DESC LIMIT 1`.
+- Historical rows remain immutable; read resolution is unchanged (disable falls back to `ORGANIZATION_DEFAULT`, re-enable resurfaces prior immutable branch revision until replaced or restored).

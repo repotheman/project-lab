@@ -9,6 +9,7 @@ import java.sql.Timestamp;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Runtime ticket-bound RLS repository for draft-only Package and Profile Master workflows. */
 @Repository
@@ -17,9 +18,11 @@ public class PackageDraftMasterRepository {
     private static final Set<String> ALLOWED_SORTS = Set.of("createdAt", "-createdAt", "name", "-name", "code", "-code");
 
     private final JdbcTemplate db;
+    private final JsonMapper json;
 
-    PackageDraftMasterRepository(JdbcTemplate db) {
+    PackageDraftMasterRepository(JdbcTemplate db, JsonMapper json) {
         this.db = db;
+        this.json = json;
     }
 
     public void lockDomain(UUID org) {
@@ -46,6 +49,46 @@ public class PackageDraftMasterRepository {
                 rs.getObject("department_id", UUID.class), rs.getString("dept_name"),
                 rs.getObject("def_rev", UUID.class), rs.getLong("clinical_rev"),
                 rs.getInt("param_count"), rs.getInt("spec_count")), org);
+    }
+
+    public List<AvailableParameter> availableParameters(UUID org) {
+        return db.query("""
+            select p.id as parameter_id, p.code, r.definition->>'label' as label,
+                   r.definition->>'kind' as kind, r.definition->'unit'->>'code' as unit_code,
+                   r.id as param_rev, r.revision
+              from parameter_drafts p
+              join lateral (
+                  select id, revision, definition from parameter_draft_revisions x
+                   where x.organization_id = p.organization_id and x.parameter_id = p.id
+                   order by x.revision desc limit 1
+              ) r on true
+             where p.organization_id = ?
+             order by p.code, p.id
+            """, (rs, n) -> new AvailableParameter(
+                rs.getObject("parameter_id", UUID.class), rs.getString("code"),
+                rs.getString("label"), rs.getString("kind"), rs.getString("unit_code"),
+                rs.getObject("param_rev", UUID.class), rs.getLong("revision")), org);
+    }
+
+    public List<UUID> resolveAndCheckProfileParameters(UUID org, List<UUID> revisionIds) {
+        if (revisionIds == null || revisionIds.isEmpty()) return List.of();
+        var paramByRev = new HashMap<UUID, UUID>();
+        db.query("""
+            select parameter_id, id from parameter_draft_revisions
+             where organization_id = ? and id = any(?::uuid[])
+            """, rs -> {
+                paramByRev.put(rs.getObject(2, UUID.class), rs.getObject(1, UUID.class));
+            }, org, revisionIds.toArray(UUID[]::new));
+        if (paramByRev.size() != new HashSet<>(revisionIds).size()) {
+            throw new CatalogConflict("COMPOSITION_SCOPE");
+        }
+        var seenParams = new HashSet<UUID>();
+        for (UUID revId : revisionIds) {
+            if (!seenParams.add(paramByRev.get(revId))) {
+                throw new CatalogConflict("COMPOSITION_DUPLICATE_PARAMETER");
+            }
+        }
+        return List.copyOf(revisionIds);
     }
 
     public boolean codeExists(UUID org, String code) {
@@ -77,13 +120,15 @@ public class PackageDraftMasterRepository {
 
     public UUID insertIdentityAndFirstRevision(UUID org, UUID actor, String kind, String code,
                                                String name, String description, String reason,
-                                               List<DraftComposition.Component> components) {
+                                               List<DraftComposition.Component> components,
+                                               List<UUID> parameterRevisions,
+                                               Presentation presentation) {
         UUID groupId = UUID.randomUUID();
         db.update("""
             insert into composition_draft_identities(organization_id, group_id, kind, code, description, created_by)
             values(?,?,?,?,?,?)
             """, org, groupId, kind, code, description, actor);
-        return insertRevision(org, actor, groupId, 1, kind, name, reason, components);
+        return insertRevision(org, actor, groupId, 1, kind, name, reason, components, parameterRevisions, presentation);
     }
 
     public record IdentityMeta(UUID groupId, String kind, String code, String description, boolean active, long version) {}
@@ -106,17 +151,28 @@ public class PackageDraftMasterRepository {
     }
 
     public UUID insertRevision(UUID org, UUID actor, UUID groupId, long revision, String kind,
-                               String name, String reason, List<DraftComposition.Component> components) {
+                               String name, String reason, List<DraftComposition.Component> components,
+                               List<UUID> parameterRevisions, Presentation presentation) {
+        String presJson = presentation == null ? null : json.writeValueAsString(presentation);
         UUID revId = db.queryForObject("""
-            insert into composition_draft_revisions(organization_id, group_id, revision, kind, name, reason, created_by)
-            values(?,?,?,?,?,?,?) returning id
-            """, UUID.class, org, groupId, revision, kind, name, reason, actor);
+            insert into composition_draft_revisions(organization_id, group_id, revision, kind, name, reason, created_by, presentation)
+            values(?,?,?,?,?,?,?,?::jsonb) returning id
+            """, UUID.class, org, groupId, revision, kind, name, reason, actor, presJson);
         int ordinal = 0;
         for (var comp : components) {
             db.update("""
                 insert into composition_draft_members(organization_id, group_revision, ordinal, definition_revision)
                 values(?,?,?,?)
                 """, org, revId, ordinal++, comp.revision());
+        }
+        if ("PROFILE".equals(kind) && parameterRevisions != null && !parameterRevisions.isEmpty()) {
+            int pOrd = 0;
+            for (UUID pRev : parameterRevisions) {
+                db.update("""
+                    insert into profile_draft_parameter_pins(organization_id, group_revision, ordinal, parameter_revision)
+                    values(?,?,?,?)
+                    """, org, revId, pOrd++, pRev);
+            }
         }
         return revId;
     }
@@ -168,8 +224,10 @@ public class PackageDraftMasterRepository {
         var items = db.query("""
             select i.group_id, i.kind, i.code, head.name, i.description, i.active, i.version,
                    coalesce(head.revision,0) as latest_revision, head.id as latest_rev_id,
-                   (select count(*)::int from composition_draft_members m
-                     where m.organization_id=i.organization_id and m.group_revision=head.id) as member_count,
+                   ((select count(*)::int from composition_draft_members m
+                      where m.organization_id=i.organization_id and m.group_revision=head.id)
+                    + (select count(*)::int from profile_draft_parameter_pins pm
+                        where pm.organization_id=i.organization_id and pm.group_revision=head.id)) as member_count,
                    i.updated_at
               from composition_draft_identities i
               left join lateral (
@@ -208,7 +266,7 @@ public class PackageDraftMasterRepository {
     public RevisionDetail preview(UUID org, UUID revisionId, List<UUID> standaloneTestRevs, boolean includePrices) {
         var rows = db.queryForList("""
             select r.id, r.group_id, r.kind, r.name, r.revision, r.reason, r.created_by, r.created_at,
-                   coalesce(i.code,'') as code, i.description, coalesce(i.active, true) as active
+                   r.presentation, coalesce(i.code,'') as code, i.description, coalesce(i.active, true) as active
               from composition_draft_revisions r
               left join composition_draft_identities i on (i.organization_id, i.group_id) = (r.organization_id, r.group_id)
              where r.organization_id=? and r.id=?
@@ -222,20 +280,64 @@ public class PackageDraftMasterRepository {
             select m.ordinal, d.test_id, t.code as test_code, t.name as test_name,
                    d.department_id, dep.name as dept_name, m.definition_revision, d.revision as clinical_rev,
                    jsonb_array_length(d.definition->'parameters') as param_count,
-                   jsonb_array_length(d.definition->'specimens') as spec_count
+                   jsonb_array_length(d.definition->'specimens') as spec_count,
+                   latest.id as latest_def_rev, latest.revision as latest_clinical_rev
               from composition_draft_members m
               join clinical_draft_revisions d on (d.organization_id, d.id) = (m.organization_id, m.definition_revision)
+              join lateral (
+                  select id, revision from clinical_draft_revisions x
+                   where x.organization_id = d.organization_id and x.test_id = d.test_id
+                   order by x.revision desc limit 1
+              ) latest on true
               join tests t on (t.organization_id, t.id) = (d.organization_id, d.test_id)
               join departments dep on (dep.organization_id, dep.id) = (d.organization_id, d.department_id)
              where m.organization_id=? and m.group_revision=?
              order by m.ordinal
-            """, (rs, n) -> new Component(
-                rs.getInt("ordinal"), rs.getObject("test_id", UUID.class),
-                rs.getString("test_code"), rs.getString("test_name"),
-                rs.getObject("department_id", UUID.class), rs.getString("dept_name"),
-                rs.getObject("definition_revision", UUID.class), rs.getLong("clinical_rev"),
-                rs.getInt("param_count"), rs.getInt("spec_count")),
-            org, revisionId);
+            """, (rs, n) -> {
+                long clinicalRev = rs.getLong("clinical_rev");
+                long latestRev = rs.getLong("latest_clinical_rev");
+                return new Component(
+                    rs.getInt("ordinal"), rs.getObject("test_id", UUID.class),
+                    rs.getString("test_code"), rs.getString("test_name"),
+                    rs.getObject("department_id", UUID.class), rs.getString("dept_name"),
+                    rs.getObject("definition_revision", UUID.class), clinicalRev,
+                    rs.getInt("param_count"), rs.getInt("spec_count"),
+                    rs.getObject("latest_def_rev", UUID.class), latestRev, clinicalRev < latestRev);
+            }, org, revisionId);
+
+        List<ProfileParameter> independentParams = List.of();
+        Presentation presentation = null;
+        if ("PROFILE".equals(kind)) {
+            independentParams = db.query("""
+                select pm.ordinal, pr.parameter_id, pd.code, pr.definition->>'label' as label,
+                       pr.definition->>'kind' as kind, pr.definition->'unit'->>'code' as unit_code,
+                       pm.parameter_revision, pr.revision,
+                       latest.id as latest_rev_id, latest.revision as latest_rev
+                  from profile_draft_parameter_pins pm
+                  join parameter_draft_revisions pr on (pr.organization_id, pr.id) = (pm.organization_id, pm.parameter_revision)
+                  join parameter_drafts pd on (pd.organization_id, pd.id) = (pr.organization_id, pr.parameter_id)
+                  join lateral (
+                      select id, revision from parameter_draft_revisions x
+                       where x.organization_id = pr.organization_id and x.parameter_id = pr.parameter_id
+                       order by x.revision desc limit 1
+                  ) latest on true
+                 where pm.organization_id=? and pm.group_revision=?
+                 order by pm.ordinal
+                """, (rs, n) -> {
+                    long pinned = rs.getLong("revision");
+                    long latest = rs.getLong("latest_rev");
+                    return new ProfileParameter(
+                        rs.getInt("ordinal"), rs.getObject("parameter_id", UUID.class),
+                        rs.getString("code"), rs.getString("label"),
+                        rs.getString("kind"), rs.getString("unit_code"),
+                        rs.getObject("parameter_revision", UUID.class), pinned,
+                        rs.getObject("latest_rev_id", UUID.class), latest, pinned < latest);
+                }, org, revisionId);
+            Object rawPres = head.get("presentation");
+            if (rawPres != null) {
+                presentation = json.readValue(rawPres.toString(), Presentation.class);
+            }
+        }
 
         // Enforce independent price.read separation: never query or return price rows unless caller holds price.read.
         List<ProposedPrice> proposedPrices = List.of();
@@ -258,7 +360,7 @@ public class PackageDraftMasterRepository {
                         rs.getString("list_code"), rs.getString("list_name"),
                         rs.getObject("branch_id", UUID.class), rs.getString("category_kind"),
                         rs.getObject("category_id", UUID.class), rs.getString("currency"),
-                        rs.getBigDecimal("amount"), rs.getTimestamp("effective_from").toInstant(),
+                        plain(rs.getBigDecimal("amount")), rs.getTimestamp("effective_from").toInstant(),
                         until == null ? null : until.toInstant(), true);
                 }, org, revisionId);
         }
@@ -332,7 +434,71 @@ public class PackageDraftMasterRepository {
             (String) head.get("description"), (Boolean) head.get("active"),
             ((Number) head.get("revision")).longValue(), (String) head.get("reason"),
             (UUID) head.get("created_by"), ((Timestamp) head.get("created_at")).toInstant(),
-            List.copyOf(components), includePrices, List.copyOf(proposedPrices), List.copyOf(overlaps));
+            List.copyOf(components), includePrices, List.copyOf(proposedPrices), List.copyOf(overlaps),
+            "PROFILE".equals(kind) ? List.copyOf(independentParams) : null,
+            "PROFILE".equals(kind) ? presentation : null);
+    }
+
+    public ProfileDiff profileDiff(UUID org, UUID groupId, long fromRevision, long toRevision) {
+        var tests = diff(org, groupId, fromRevision, toRevision);
+        var fromRevId = db.queryForList("""
+            select id, presentation::text as pres from composition_draft_revisions
+             where organization_id=? and group_id=? and revision=?
+            """, org, groupId, fromRevision);
+        var toRevId = db.queryForList("""
+            select id, presentation::text as pres from composition_draft_revisions
+             where organization_id=? and group_id=? and revision=?
+            """, org, groupId, toRevision);
+        if (fromRevId.isEmpty() || toRevId.isEmpty()) throw new CatalogConflict("PACKAGE_REVISION_NOT_FOUND");
+        UUID prevId = (UUID) fromRevId.getFirst().get("id");
+        UUID nextId = (UUID) toRevId.getFirst().get("id");
+        boolean presChanged = !Objects.equals(fromRevId.getFirst().get("pres"), toRevId.getFirst().get("pres"));
+
+        record ParamRow(UUID parameterId, String code, String label, UUID revId, int ordinal) {}
+        var prevParams = new LinkedHashMap<UUID, ParamRow>();
+        db.query("""
+            select pr.parameter_id, pd.code, pr.definition->>'label' as label, pm.parameter_revision, pm.ordinal
+              from profile_draft_parameter_pins pm
+              join parameter_draft_revisions pr on (pr.organization_id, pr.id) = (pm.organization_id, pm.parameter_revision)
+              join parameter_drafts pd on (pd.organization_id, pd.id) = (pr.organization_id, pr.parameter_id)
+             where pm.organization_id=? and pm.group_revision=? order by pm.ordinal
+            """, rs -> {
+                var r = new ParamRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                    rs.getObject(4, UUID.class), rs.getInt(5));
+                prevParams.put(r.parameterId(), r);
+            }, org, prevId);
+        var nextParams = new LinkedHashMap<UUID, ParamRow>();
+        db.query("""
+            select pr.parameter_id, pd.code, pr.definition->>'label' as label, pm.parameter_revision, pm.ordinal
+              from profile_draft_parameter_pins pm
+              join parameter_draft_revisions pr on (pr.organization_id, pr.id) = (pm.organization_id, pm.parameter_revision)
+              join parameter_drafts pd on (pd.organization_id, pd.id) = (pr.organization_id, pr.parameter_id)
+             where pm.organization_id=? and pm.group_revision=? order by pm.ordinal
+            """, rs -> {
+                var r = new ParamRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3),
+                    rs.getObject(4, UUID.class), rs.getInt(5));
+                nextParams.put(r.parameterId(), r);
+            }, org, nextId);
+        var keys = new LinkedHashSet<UUID>();
+        keys.addAll(nextParams.keySet());
+        keys.addAll(prevParams.keySet());
+        var paramDiffs = new ArrayList<ParameterDiff>();
+        for (UUID pid : keys) {
+            var before = prevParams.get(pid);
+            var after = nextParams.get(pid);
+            if (before == null) {
+                paramDiffs.add(new ParameterDiff(pid, after.code(), after.label(), null, after.revId(), null, after.ordinal(), "ADDED"));
+            } else if (after == null) {
+                paramDiffs.add(new ParameterDiff(pid, before.code(), before.label(), before.revId(), null, before.ordinal(), null, "REMOVED"));
+            } else if (!before.revId().equals(after.revId())) {
+                paramDiffs.add(new ParameterDiff(pid, after.code(), after.label(), before.revId(), after.revId(), before.ordinal(), after.ordinal(), "REVISION_CHANGED"));
+            } else if (before.ordinal() != after.ordinal()) {
+                paramDiffs.add(new ParameterDiff(pid, after.code(), after.label(), before.revId(), after.revId(), before.ordinal(), after.ordinal(), "REORDERED"));
+            } else {
+                paramDiffs.add(new ParameterDiff(pid, after.code(), after.label(), before.revId(), after.revId(), before.ordinal(), after.ordinal(), "UNCHANGED"));
+            }
+        }
+        return new ProfileDiff(tests, paramDiffs, presChanged);
     }
 
     public List<ComponentDiff> diff(UUID org, UUID groupId, long fromRevision, long toRevision) {
@@ -369,6 +535,10 @@ public class PackageDraftMasterRepository {
             """, (rs, n) -> new PackageMasterRules.MemberSnapshot(
                 rs.getObject(1, UUID.class), rs.getObject(2, UUID.class), rs.getInt(3)),
             org, revIds.getFirst());
+    }
+
+    private static String plain(java.math.BigDecimal value) {
+        return value == null ? null : value.toPlainString();
     }
 
     private static String escapeLike(String raw) {

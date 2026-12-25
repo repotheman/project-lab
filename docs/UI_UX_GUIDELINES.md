@@ -1,5 +1,7 @@
 # Laboratory workstation design
 
+Reception reuses patient search and registration. Staff confirm the patient before booking preview, review ordered synthetic tests and reopen drafts by visible identifier. See the [Reception staff guide](RECEPTION_STAFF_GUIDE.md).
+
 Desktop-first proposal for Chrome and Edge. Optimize repetitive reception tasks and deliberate clinical review. [API](API_SPECIFICATION.md) defines permissions and validation. [Billing](BILLING_ENGINE.md) and [reporting](REPORT_ENGINE.md) own calculations and eligibility. No real patient fixtures.
 
 ## Shell and interaction rules
@@ -92,3 +94,19 @@ Reuse existing editors. The approved navigation design does not expose the priva
 The workstation Masters entry uses the [Masters presentation brief](MASTERS_UI_HANDOFF.md) with a session-specific allowlist for departments and tests. Selecting an area opens the existing catalog editor. The original Catalog shortcut remains available. Do not import synthetic fixture exports, private simulators or pricing into workstation navigation.
 
 In Administration, show organization grants separately from current branch role sources. Distinguish proposed additions and removals from saved grants. Hide the previous inspection while refreshing and on any scope mismatch or access error. Copying a role starts an independently named role with no bindings. The backend checks authority again at save.
+
+### D-7 Option C — Centralized Access Management UI
+
+When `access_org_config.bounded_assignment` is enabled for the active organization, **Administration** surfaces:
+
+- **Employees → Manage Access** (`manage-access.tsx`): 5-tab panel (**Effective permissions**, **Assigned roles**, **Branch access**, **Additional permissions**, **Permission restrictions**) kept outside the legacy employee dirty-tracking `<fieldset>`, with inline fresh-TOTP MFA re-verification (`access-reauth.tsx`), explicit **Protected assignment mode** toggle, read-only banner for self/linked alternate accounts, change previews, required reasons, and inline revoke/remove confirmation.
+- **Roles & Permissions** (`roles-permissions.tsx`): 4-tab panel (**Roles**, **Role assignments / impact**, **Assignment authority**, **Access change history**) grouping permissions by module with human-readable labels, scope badges, reserved permissions disabled, diff previews, inline deactivate/reactivate, and duplicate-submission guards. Legacy V8 `Roles` stays available for un-enrolled labs, and the `Assign roles` button now gates on `employee.manage` rather than `role.manage`.
+
+See [ACCESS_MANAGEMENT.md](ACCESS_MANAGEMENT.md) for the staff guide.
+
+### V41 Masters & Settings workstation integration
+
+- **Tabbed reuse without duplicate shells:** **Parameter Master** (`Parameters | Reference Ranges`), **Specimen Master** (`Specimens | Containers`), **Package and Profile Master** (`Commercial Packages | Clinical Profiles`), and **Billing Settings** (`Discount Master | Billing Settings`) reuse the existing 11 logical Masters areas and default tabs.
+- **Settings hub:** Top-level **Settings** navigation groups **Laboratory settings**, **Branch settings**, **Turnaround settings**, and **Billing settings**, gated independently by server-authorized capabilities.
+- **MFA-safe state persistence:** `<BillingSettings>` keys on `${scope.membershipId}:${scope.branchId}` so inline fresh-TOTP verification (`AccessReauthPrompt`) preserves unsaved metadata edits and confirmation notices across `contextRevision` rotation while still clearing state on branch or user switch.
+- **Visual redesign status:** Comprehensive frontend visual redesign remains explicitly deferred until the core laboratory workflows are complete.

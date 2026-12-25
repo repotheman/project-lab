@@ -24,6 +24,12 @@ record PackageDraftController(PackageDraftMasterService service) {
         return service.availableTests(user, rev);
     }
 
+    @GetMapping("/available-parameters")
+    List<AvailableParameter> availableParameters(@AuthenticationPrincipal SessionAccess user,
+                                                 @RequestHeader("X-Context-Revision") UUID rev) {
+        return service.availableParameters(user, rev);
+    }
+
     @GetMapping
     CatalogPageResponse<Summary> list(@AuthenticationPrincipal SessionAccess user,
                                       @RequestHeader("X-Context-Revision") UUID rev,
@@ -88,6 +94,15 @@ record PackageDraftController(PackageDraftMasterService service) {
                              @RequestParam long from,
                              @RequestParam long to) {
         return service.diff(user, rev, groupId, from, to);
+    }
+
+    @GetMapping("/{groupId}/profile-diff")
+    ProfileDiff profileDiff(@AuthenticationPrincipal SessionAccess user,
+                            @RequestHeader("X-Context-Revision") UUID rev,
+                            @PathVariable UUID groupId,
+                            @RequestParam long from,
+                            @RequestParam long to) {
+        return service.profileDiff(user, rev, groupId, from, to);
     }
 
     @ExceptionHandler(CatalogConflict.class)

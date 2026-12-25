@@ -1,5 +1,7 @@
 # Decisions requiring evidence
 
+Q22 remains open for operational validity, wording, numbering, contact retention and issuance behavior. Phase 6 stores draft settings and supports synthetic previews under the approved scope.
+
 Q16 and Q20 resolved by product owner approval on 2026-12-18. Product owner also approved Q01, Q02, Q03 and Q21 for Phase 2. See ADR-22 through ADR-25. D blocks the named development decision, P blocks production or pilot use as indicated, F deferred. Neither a draft nor a proposed default closes a question. Attach dated approval, owner, affected [ADR](ARCHITECTURE_DECISIONS.md), document changes and test evidence when resolved. Priorities below are planning recommendations.
 
 V requires qualified evidence for the engine behavior. L requires laboratory approval of the applicable local revision. Neither requires real customer values for generic development. D applies only to the named unresolved decision, never to unrelated infrastructure. See [the evidence register](PHASE_5_APPROVALS.md).

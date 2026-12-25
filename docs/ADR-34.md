@@ -1,6 +1,31 @@
 # ADR-34 — MVP access and laboratory delivery
 
-**Approved for MVP implementation and isolated verification.** Production cutover, qualified clinical and financial validation and local activation remain separate. The enterprise freeze at V28 is binding.
+**Approved for MVP implementation and isolated verification.** **D-7 Option C (Centralized, Bounded Permission Assignment) approved 24 December 2026** for implementation and isolated verification. Production cutover, qualified clinical and financial validation and local activation remain separate. The enterprise freeze at V28 is binding.
+
+## Decisions A & B addendum — Billing Settings & Turnaround permissions (25 December 2026)
+
+Product-owner approved both outstanding permission mappings under ADR-34 / D-7 Option C (zero automatic grants, zero auto-expansion of existing administrator assignment authority, default-deny):
+
+| Decision | Permission code | Classification | Scope | Non-implied authority |
+| --- | --- | --- | --- | --- |
+| A | `billing.settings.read` | `ORDINARY` | Organization or permitted branch | Read-only generic draft Billing Settings & non-operational inheritance simulation |
+| A | `billing.settings.manage` | `PROTECTED` (`requires_mfa = true`) | Organization or permitted branch | Draft Billing Settings only; fresh TOTP MFA & explicit protected assignment scope required; never grants invoice issuance, payment collection, refunds, corrections, tax activation, or discount approval |
+| B | `turnaround.read` | `ORDINARY` | Organization or permitted branch | Read-only org/branch turnaround draft hierarchy & test target metadata inspection |
+| B | `turnaround.manage` | `ORDINARY` | Organization or permitted branch | Org defaults & org-enabled branch overrides only; never grants test definition edits, result changes, verification/authorization, qualification overrides, or test activation |
+
+Possessing `price.manage`, `discount.manage`, `catalog.manage`, or an administrative job title never grants Billing Settings or Turnaround authority. Assignment scopes for all four codes use existing independently verified `ACCESS_SCOPE` setup only. Implemented in `V41__phase5_settings_and_masters.sql` (`access_permission_catalog` = 40 codes; `mvp_permissions` stays `enabled = false`).
+
+## D-7 Option C decision addendum (24 December 2026)
+
+Product-owner approval of **D-7 Option C** establishes a centralized, bounded permission assignment workflow (`V36__centralized_bounded_access.sql`) built directly on the existing modular monolith, PostgreSQL sessions, tenant-scoped transactions, RLS, `audit_events`, and Administration workstation:
+
+1. **Opt-in per organization without silent cutover:** Organizations without `access_org_config.bounded_assignment = true` preserve V8/V10 behavior intact (with any explicit `employee_permission_restrictions` `DENY` always enforced — zero fallback to a broader legacy resolver). Once `bounded_assignment = true` is established for an organization via verified setup/recovery, **every** access-changing route (`change_administration()` and `change_access()`) enforces explicit `access_assignment_scopes` with fresh TOTP MFA and never falls back to exercise-coupled delegation.
+2. **Separation of assignment authority from exercise:** `access_assignment_scopes` grants explicit non-wildcard `(organization, administrator_membership, exact branch_or_null, code, action)` authority for `GRANT`, `REVOKE`, `RESTRICT`, and `RELAX` (removing a restriction requires both `RELAX` and `GRANT`). Assignment scopes never enter operational permission resolution, and possessing an operational permission never confers assignment authority.
+3. **Commercial Masters support (superseding V33's deferred assignment note only; keeping V29 pilot tables isolated):** All 7 V33 permissions are registered in `access_permission_catalog` preserving ADR-34 classifications (`price.read`, `discount.read`, `package.read`, `package.manage` as `ORDINARY`; `price.manage`, `discount.manage`, `discount.restrict` as `PROTECTED`), default-denied, assignable only with explicit bounded assignment authority. Protected permissions require a dedicated protected assignment workflow, fresh TOTP MFA, distinct verified person, and target MFA enrollment.
+4. **Unified resolver & immediate revocation:** `available_scopes()` and `available_organization_grants()` resolve active role grants UNION individual `employee_permission_grants` MINUS active `employee_permission_restrictions` (organization `DENY` wins everywhere; branch `DENY` wins locally; inactive roles confer zero access). Mutations bump `organizations.authorization_version` and delete active `auth_tickets` for affected target memberships in the same transaction.
+5. **Preserved boundaries:** V1–V35 migrations, V28 frozen enterprise governance, V29 private `mvp_*` pilot tables, `catalog.read`/`catalog.manage` separation, Q08/Q09 financial gates, and production authorization cutover gates remain strictly preserved.
+
+*(Historical sections below remain preserved; any statement restricting the commercial pilot to `workspace.read`/`patient.read`/`patient.create` only is superseded solely by the D-7 Option C addendum above for explicitly configured bounded-assignment labs.)*
 
 ## Scope
 

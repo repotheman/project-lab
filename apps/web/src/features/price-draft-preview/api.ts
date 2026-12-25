@@ -1,7 +1,17 @@
 import { z } from 'zod';
 import { parseJsonPreservingDecimalFields } from '@/features/catalog/drafts/decimal';
 
-const DECIMAL_KEYS = new Set(['amount', 'previousAmount', 'proposedAmount', 'organizationAmount', 'branchAmount']);
+const DECIMAL_KEYS = new Set([
+  'amount',
+  'previousAmount',
+  'proposedAmount',
+  'organizationAmount',
+  'branchAmount',
+  'orgMaxValue',
+  'maxValue',
+  'maxOverrideValue',
+  'ceiling',
+]);
 
 export class CommercialApiError extends Error {
   constructor(
@@ -77,7 +87,11 @@ export async function mutateJson(
   return text ? parseJsonPreservingDecimalFields(text, DECIMAL_KEYS) : null;
 }
 
-const exactDecimal = z.union([z.string(), z.number()]).transform(String);
+export const PLAIN_DECIMAL_REGEX = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
+export const exactDecimalString = z
+  .string()
+  .refine(v => PLAIN_DECIMAL_REGEX.test(v), 'Expected a plain nonnegative decimal string without exponent notation.');
+const exactDecimal = exactDecimalString;
 
 export const branchOptionSchema = z.object({ id: z.uuid(), code: z.string().nullable(), name: z.string() });
 export const categorySchema = z.object({

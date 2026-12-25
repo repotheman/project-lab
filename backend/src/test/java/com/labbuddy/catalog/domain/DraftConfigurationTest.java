@@ -58,6 +58,22 @@ class DraftConfigurationTest {
 
     private final DraftBands.Group group = new DraftBands.Group(org,revision,subject,category,"fixture");
 
+    @Test void structuredReferenceConflictsRequireIdenticalCriteria() {
+        var criteria=new CatalogDraft.Applicability(null,"YEARS","1","9");
+        var other=new CatalogDraft.Applicability(null,"MONTHS","1","9");
+        var first=new CatalogDraft.Range("Synthetic","First",BigDecimal.ONE,true,
+            BigDecimal.TEN,true,null,"REFERENCE",criteria);
+        var overlap=new CatalogDraft.Range("Synthetic","Second",BigDecimal.TEN,true,
+            null,null,null,"REFERENCE",criteria);
+        var separate=new CatalogDraft.Range("Synthetic","Other",BigDecimal.TEN,true,
+            null,null,null,"REFERENCE",other);
+        var unit=new CatalogDraft.Unit("fixture","Synthetic unit");
+        var conflicting=new CatalogDraft.Parameter("SYN","Synthetic",CatalogDraft.Kind.NUMERIC,unit,List.of(),List.of(first,overlap));
+        var differentGroups=new CatalogDraft.Parameter("SYN","Synthetic",CatalogDraft.Kind.NUMERIC,unit,List.of(),List.of(first,separate));
+        assertThrows(IllegalArgumentException.class,()->DraftBands.verifyStructuredReferences(org,revision,conflicting));
+        assertDoesNotThrow(()->DraftBands.verifyStructuredReferences(org,revision,differentGroups));
+    }
+
     private DraftBands.Band band(String low, Boolean includeLow, String high, Boolean includeHigh) {
         return new DraftBands.Band(group,UUID.randomUUID(),new CatalogDraft.Range("synthetic","example",
             low==null?null:new BigDecimal(low),includeLow,high==null?null:new BigDecimal(high),includeHigh,null));

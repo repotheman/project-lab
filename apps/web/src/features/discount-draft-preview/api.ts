@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { CommercialApiError, getJson, mutateJson } from '@/features/price-draft-preview/api';
+import { CommercialApiError, exactDecimalString, getJson, mutateJson } from '@/features/price-draft-preview/api';
 
-const exactDecimal = z.union([z.string(), z.number()]).transform(String);
+const exactDecimal = exactDecimalString;
 
 export const discountBranchSchema = z.object({ id: z.uuid(), code: z.string().nullable(), name: z.string() });
 export const discountSummarySchema = z.object({

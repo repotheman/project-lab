@@ -13,11 +13,15 @@ public final class CatalogDraft {
     public record Unit(String code, String label) {
         public Unit { code=required(code); label=required(label); }
     }
-    public record Timing(String startEvent,String endEvent,String minutes) {
+    public record Timing(String startEvent,String endEvent,String minutes,String hours) {
+        public Timing(String startEvent,String endEvent,String minutes) {
+            this(startEvent,endEvent,minutes,null);
+        }
         public Timing {
             startEvent=required(startEvent);
             endEvent=required(endEvent);
-            if (startEvent.equalsIgnoreCase(endEvent) || minutes==null || !minutes.matches("[1-9][0-9]{0,8}"))
+            if (startEvent.equalsIgnoreCase(endEvent) || (minutes==null)==(hours==null)
+                || !(minutes!=null ? minutes : hours).matches("[1-9][0-9]{0,8}"))
                 throw new IllegalArgumentException("Invalid draft timing");
         }
     }
@@ -36,14 +40,19 @@ public final class CatalogDraft {
     /** Draft metadata only. Never interpreted as a patient match. */
     public record Range(String criteria, String display, BigDecimal lower, Boolean includeLower,
                         BigDecimal upper, Boolean includeUpper, String criticalReviewNote,
-                        String purpose, Applicability applicability) {
+                        String purpose, Applicability applicability, String qualitativeValue) {
         public Range(String criteria,String display,BigDecimal lower,Boolean includeLower,
                      BigDecimal upper,Boolean includeUpper,String note) {
-            this(criteria,display,lower,includeLower,upper,includeUpper,note,null,null);
+            this(criteria,display,lower,includeLower,upper,includeUpper,note,null,null,null);
+        }
+        public Range(String criteria,String display,BigDecimal lower,Boolean includeLower,
+                     BigDecimal upper,Boolean includeUpper,String note,String purpose,Applicability applicability) {
+            this(criteria,display,lower,includeLower,upper,includeUpper,note,purpose,applicability,null);
         }
         public Range {
             if (purpose!=null && !Set.of("REFERENCE","CRITICAL").contains(purpose))
                 throw new IllegalArgumentException("Unknown band purpose");
+            if (qualitativeValue!=null) qualitativeValue=required(qualitativeValue);
             criteria=required(criteria);
             display=required(display);
             if ((lower==null)!=(includeLower==null) || (upper==null)!=(includeUpper==null))
@@ -54,15 +63,28 @@ public final class CatalogDraft {
         }
     }
     public record Parameter(String code, String label, Kind kind, Unit unit,
-                            List<String> options, List<Range> ranges, String formula) {
+                            List<String> options, List<Range> ranges, String formula, UUID sourceRevision,
+                            String shortName, String reportLabel, Integer decimalPlaces, UUID referenceSourceRevision) {
         public Parameter(String code,String label,Kind kind,Unit unit,List<String> options,List<Range> ranges) {
             this(code,label,kind,unit,options,ranges,null);
+        }
+        public Parameter(String code,String label,Kind kind,Unit unit,List<String> options,List<Range> ranges,String formula) {
+            this(code,label,kind,unit,options,ranges,formula,null,null,null,null,null);
+        }
+        public Parameter(String code,String label,Kind kind,Unit unit,List<String> options,List<Range> ranges,
+                         String formula,UUID sourceRevision,String shortName,String reportLabel,Integer decimalPlaces) {
+            this(code,label,kind,unit,options,ranges,formula,sourceRevision,shortName,reportLabel,decimalPlaces,null);
         }
         public Parameter {
             if (formula!=null && (kind!=Kind.NUMERIC || unit==null || formula.isBlank()))
                 throw new IllegalArgumentException("Formula requires numeric output with explicit unit");
             code=identifier(code);
             label=required(label);
+            if ((shortName!=null && (shortName.isBlank() || shortName.length()>64))
+                || (reportLabel!=null && (reportLabel.isBlank() || reportLabel.length()>160)))
+                throw new IllegalArgumentException("Invalid parameter labels");
+            if (decimalPlaces!=null && (kind!=Kind.NUMERIC || decimalPlaces<0 || decimalPlaces>18))
+                throw new IllegalArgumentException("Invalid numeric display precision");
             Objects.requireNonNull(kind);
             options=options.stream().map(CatalogDraft::required).toList();
             ranges=List.copyOf(ranges);
@@ -70,12 +92,25 @@ public final class CatalogDraft {
                 throw new IllegalArgumentException("Invalid options");
             if (kind!=Kind.NUMERIC && ranges.stream().anyMatch(r->r.lower!=null || r.upper!=null))
                 throw new IllegalArgumentException("Numeric bounds require a numeric parameter");
+            for (Range range : ranges) {
+                if (range.qualitativeValue!=null && (kind!=Kind.QUALITATIVE || !options.contains(range.qualitativeValue)))
+                    throw new IllegalArgumentException("Reference value must be an allowed qualitative option");
+            }
         }
     }
-    public record Specimen(String material, String instructions, String container, String quantity, String quantityUnit) {
+    public record Specimen(String material, String instructions, String container, String quantity, String quantityUnit,
+                           String handling, UUID sourceRevision, UUID containerSourceRevision) {
+        public Specimen(String material,String instructions,String container,String quantity,String quantityUnit,
+                        String handling,UUID sourceRevision) {
+            this(material,instructions,container,quantity,quantityUnit,handling,sourceRevision,null);
+        }
+        public Specimen(String material,String instructions,String container,String quantity,String quantityUnit) {
+            this(material,instructions,container,quantity,quantityUnit,null,null,null);
+        }
         public Specimen(String material,String instructions) { this(material,instructions,null,null,null); }
         public Specimen {
             material=required(material);
+            if (handling!=null) handling=required(handling);
             if (container!=null) container=required(container);
             if ((quantity==null)!=(quantityUnit==null)) throw new IllegalArgumentException("Incomplete quantity");
             if (quantity!=null) {

@@ -1,12 +1,17 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
+  compareNonNegativeDecimals,
   createDiscountSchema,
+  currentUtcIso,
   describeDiscountKind,
   describeOverrideMode,
   discountRevisionSchema,
+  PLAIN_DECIMAL_REGEX,
   resolveDiscountPreview,
+  utcOrderKey,
+  utcTimestampSchema,
   validateBranchOverrideAgainstParent,
 } from './logic';
 import type {
@@ -107,6 +112,10 @@ export function DiscountMasterWorkspace({
   onRevokeRestriction,
   heading = 'Discount Master (draft preview)',
 }: DiscountMasterWorkspaceProps) {
+  const newFromId = useId();
+  const ovFromId = useId();
+  const previewTimeId = useId();
+  const resValidFromId = useId();
   const [tab, setTab] = useState<'definitions' | 'override' | 'restrictions' | 'audit'>('definitions');
   const [search, setSearch] = useState('');
   const [kindFilter, setKindFilter] = useState<'ALL' | DiscountKind>('ALL');
@@ -124,16 +133,16 @@ export function DiscountMasterWorkspace({
   const [newReqReason, setNewReqReason] = useState(true);
   const [newReqApproval, setNewReqApproval] = useState(false);
   const [newAllowManual, setNewAllowManual] = useState(true);
-  const [newFrom, setNewFrom] = useState('2027-01-01T00:00:00Z');
+  const [newFrom, setNewFrom] = useState(() => currentUtcIso());
   const [newUntil, setNewUntil] = useState('');
   const [newReason, setNewReason] = useState('');
 
-  // Branch override form state
+  // Branch override form state (seeded from saved override or parent org revision when opened)
   const [ovMax, setOvMax] = useState('');
   const [ovReqReason, setOvReqReason] = useState(true);
   const [ovReqApproval, setOvReqApproval] = useState(true);
   const [ovAllowManual, setOvAllowManual] = useState(true);
-  const [ovFrom, setOvFrom] = useState('2027-02-01T00:00:00Z');
+  const [ovFrom, setOvFrom] = useState('');
   const [ovUntil, setOvUntil] = useState('');
   const [ovReason, setOvReason] = useState('');
 
@@ -141,10 +150,14 @@ export function DiscountMasterWorkspace({
   const [resEmp, setResEmp] = useState(employees[0]?.membershipId ?? '');
   const [resScope, setResScope] = useState<'BRANCH' | 'ORGANIZATION'>('BRANCH');
   const [resCeiling, setResCeiling] = useState('');
+  const [resValidFrom, setResValidFrom] = useState(() => currentUtcIso());
+  const [resValidUntil, setResValidUntil] = useState('');
   const [resReason, setResReason] = useState('');
+  const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [revokeReason, setRevokeReason] = useState('');
 
   // Preview time & employee
-  const [previewEventTime, setPreviewEventTime] = useState('2027-03-01T00:00:00Z');
+  const [previewEventTime, setPreviewEventTime] = useState(() => currentUtcIso());
   const [previewEmployeeId, setPreviewEmployeeId] = useState(employees[0]?.membershipId ?? '');
 
   const filteredDefs = useMemo(() => {
@@ -307,9 +320,36 @@ export function DiscountMasterWorkspace({
   const submitRestriction = async () => {
     if (!canRestrict || !onAddRestriction || !defOrgRevision || busy) return;
     setFeedback(null);
-    if (!resEmp || !resCeiling.trim() || !resReason.trim()) {
+    const trimmedCeiling = resCeiling.trim();
+    const trimmedFrom = resValidFrom.trim();
+    const trimmedUntil = resValidUntil.trim();
+    if (!resEmp || !trimmedCeiling || !resReason.trim()) {
       setFeedback({ kind: 'error', text: 'Select an employee, enter a ceiling, and provide a reason.' });
       return;
+    }
+    if (!PLAIN_DECIMAL_REGEX.test(trimmedCeiling)) {
+      setFeedback({ kind: 'error', text: 'Enter a nonnegative plain decimal ceiling without exponent notation.' });
+      return;
+    }
+    if (defOrgRevision.kind === 'PERCENTAGE' && compareNonNegativeDecimals(trimmedCeiling, '100') > 0) {
+      setFeedback({ kind: 'error', text: 'Percentage restriction ceiling cannot exceed 100.' });
+      return;
+    }
+    const parsedFrom = utcTimestampSchema.safeParse(trimmedFrom);
+    if (!parsedFrom.success) {
+      setFeedback({ kind: 'error', text: parsedFrom.error.issues[0]?.message ?? 'Invalid Valid from UTC timestamp.' });
+      return;
+    }
+    if (trimmedUntil) {
+      const parsedUntil = utcTimestampSchema.safeParse(trimmedUntil);
+      if (!parsedUntil.success) {
+        setFeedback({ kind: 'error', text: parsedUntil.error.issues[0]?.message ?? 'Invalid Valid until UTC timestamp.' });
+        return;
+      }
+      if (utcOrderKey(parsedUntil.data) <= utcOrderKey(parsedFrom.data)) {
+        setFeedback({ kind: 'error', text: 'Valid until must be strictly after Valid from.' });
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -317,20 +357,33 @@ export function DiscountMasterWorkspace({
         definitionId: defOrgRevision.definitionId,
         membershipId: resEmp,
         branchId: resScope === 'BRANCH' ? selectedBranchId : null,
-        ceiling: resCeiling.trim(),
+        ceiling: trimmedCeiling,
         unit: defOrgRevision.unit,
-        validFrom: previewEventTime,
-        validUntil: null,
+        validFrom: parsedFrom.data,
+        validUntil: trimmedUntil || null,
         reason: resReason.trim(),
       });
       setFeedback({ kind: res.ok ? 'success' : 'error', text: res.message });
       if (res.ok) {
         setResCeiling('');
         setResReason('');
+        setResValidUntil('');
       }
     } finally {
       setBusy(false);
     }
+  };
+
+  const seedOverrideForm = () => {
+    const source = defBranchOverride ?? defOrgRevision;
+    if (!source) return;
+    setOvMax(source.maxValue);
+    setOvReqReason(source.requiresReason);
+    setOvReqApproval(source.requiresApprovalRef);
+    setOvAllowManual(source.allowManualEntry);
+    setOvFrom(source.effectiveFrom);
+    setOvUntil(source.effectiveUntil ?? '');
+    setOvReason('');
   };
 
   return (
@@ -347,7 +400,17 @@ export function DiscountMasterWorkspace({
             </p>
           </div>
           {canManage && (
-            <button type="button" className={BUTTON_PRIMARY} onClick={() => setShowCreate(v => !v)}>
+            <button
+              type="button"
+              className={BUTTON_PRIMARY}
+              onClick={() => {
+                setShowCreate(v => {
+                  const next = !v;
+                  if (next) setNewFrom(currentUtcIso());
+                  return next;
+                });
+              }}
+            >
               {showCreate ? 'Close form' : 'New discount definition'}
             </button>
           )}
@@ -376,6 +439,7 @@ export function DiscountMasterWorkspace({
             onClick={() => {
               setTab(id);
               setFeedback(null);
+              if (id === 'override') seedOverrideForm();
             }}
           >
             {label}
@@ -440,10 +504,15 @@ export function DiscountMasterWorkspace({
                 <option value="BOUNDED_REPLACEMENT">Bounded replacement</option>
               </select>
             </label>
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>Effective from (UTC)</span>
-              <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" value={newFrom} onChange={e => setNewFrom(e.target.value)} />
-            </label>
+            <div className="grid gap-1 text-xs font-semibold">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={newFromId}>Effective from (UTC)</label>
+                <button type="button" className="cursor-pointer font-normal text-primary underline" onClick={() => setNewFrom(currentUtcIso())}>
+                  Use now
+                </button>
+              </div>
+              <input id={newFromId} className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" placeholder="YYYY-MM-DDTHH:MM:SSZ" value={newFrom} onChange={e => setNewFrom(e.target.value)} />
+            </div>
             <label className="grid gap-1 text-xs font-semibold">
               <span>Effective until (UTC, optional)</span>
               <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" value={newUntil} onChange={e => setNewUntil(e.target.value)} />
@@ -528,10 +597,15 @@ export function DiscountMasterWorkspace({
             <article className="space-y-3 rounded border border-border bg-background p-4">
               <h3 className="text-base font-semibold">Effective-limit preview · {defOrgRevision.code}</h3>
               <div className="flex flex-wrap gap-3">
-                <label className="grid gap-1 text-xs font-semibold">
-                  <span>Event time (UTC)</span>
-                  <input className="rounded border border-border bg-card px-3 py-1.5 text-sm font-mono" value={previewEventTime} onChange={e => setPreviewEventTime(e.target.value)} />
-                </label>
+                <div className="grid gap-1 text-xs font-semibold">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={previewTimeId}>Event time (UTC)</label>
+                    <button type="button" className="cursor-pointer font-normal text-primary underline" onClick={() => setPreviewEventTime(currentUtcIso())}>
+                      Use now
+                    </button>
+                  </div>
+                  <input id={previewTimeId} className="rounded border border-border bg-card px-3 py-1.5 text-sm font-mono" placeholder="YYYY-MM-DDTHH:MM:SSZ" value={previewEventTime} onChange={e => setPreviewEventTime(e.target.value)} />
+                </div>
                 <label className="grid gap-1 text-xs font-semibold">
                   <span>Employee</span>
                   <select className="rounded border border-border bg-card px-3 py-1.5 text-sm" value={previewEmployeeId} onChange={e => setPreviewEmployeeId(e.target.value)}>
@@ -595,10 +669,15 @@ export function DiscountMasterWorkspace({
                   <span>Override max value ({defOrgRevision.unit})</span>
                   <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" inputMode="decimal" value={ovMax} onChange={e => setOvMax(e.target.value)} />
                 </label>
-                <label className="grid gap-1 text-xs font-semibold">
-                  <span>Effective from (UTC)</span>
-                  <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" value={ovFrom} onChange={e => setOvFrom(e.target.value)} />
-                </label>
+                <div className="grid gap-1 text-xs font-semibold">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={ovFromId}>Effective from (UTC)</label>
+                    <button type="button" className="cursor-pointer font-normal text-primary underline" onClick={() => setOvFrom(currentUtcIso())}>
+                      Use now
+                    </button>
+                  </div>
+                  <input id={ovFromId} className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" placeholder="YYYY-MM-DDTHH:MM:SSZ" value={ovFrom} onChange={e => setOvFrom(e.target.value)} />
+                </div>
                 <label className="grid gap-1 text-xs font-semibold">
                   <span>Effective until (UTC, optional)</span>
                   <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" value={ovUntil} onChange={e => setOvUntil(e.target.value)} />
@@ -648,7 +727,20 @@ export function DiscountMasterWorkspace({
                   <span>Ceiling ({defOrgRevision.unit})</span>
                   <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" inputMode="decimal" value={resCeiling} onChange={e => setResCeiling(e.target.value)} />
                 </label>
+                <div className="grid gap-1 text-xs font-semibold">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor={resValidFromId}>Valid from (UTC)</label>
+                    <button type="button" className="cursor-pointer font-normal text-primary underline" onClick={() => setResValidFrom(currentUtcIso())}>
+                      Use now
+                    </button>
+                  </div>
+                  <input id={resValidFromId} className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" placeholder="YYYY-MM-DDTHH:MM:SSZ" value={resValidFrom} onChange={e => setResValidFrom(e.target.value)} />
+                </div>
                 <label className="grid gap-1 text-xs font-semibold">
+                  <span>Valid until (UTC, optional)</span>
+                  <input className="rounded border border-border bg-card px-3 py-2 text-sm font-mono" placeholder="Open-ended" value={resValidUntil} onChange={e => setResValidUntil(e.target.value)} />
+                </label>
+                <label className="grid gap-1 text-xs font-semibold md:col-span-2">
                   <span>Reason</span>
                   <input className="rounded border border-border bg-card px-3 py-2 text-sm" value={resReason} onChange={e => setResReason(e.target.value)} />
                 </label>
@@ -689,14 +781,50 @@ export function DiscountMasterWorkspace({
                       {canRestrict && (
                         <td className="px-3 py-2">
                           {!r.revoked && onRevokeRestriction && (
-                            <button
-                              type="button"
-                              className={BUTTON_SECONDARY}
-                              disabled={busy}
-                              onClick={() => void onRevokeRestriction(r.id, 'Revoked in draft review')}
-                            >
-                              Revoke
-                            </button>
+                            revokingId === r.id ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                <input
+                                  aria-label="Revocation reason"
+                                  className="rounded border border-border bg-background px-2 py-1 text-xs"
+                                  placeholder="Reason to revoke"
+                                  value={revokeReason}
+                                  onChange={e => setRevokeReason(e.target.value)}
+                                />
+                                <button
+                                  type="button"
+                                  className={BUTTON_PRIMARY}
+                                  disabled={busy || !revokeReason.trim()}
+                                  onClick={async () => {
+                                    if (busy || !revokeReason.trim()) return;
+                                    setBusy(true);
+                                    try {
+                                      const res = await onRevokeRestriction(r.id, revokeReason.trim());
+                                      setFeedback({ kind: res.ok ? 'success' : 'error', text: res.message });
+                                      if (res.ok) {
+                                        setRevokingId(null);
+                                        setRevokeReason('');
+                                      }
+                                    } finally {
+                                      setBusy(false);
+                                    }
+                                  }}
+                                >
+                                  Confirm
+                                </button>
+                                <button type="button" className={BUTTON_SECONDARY} onClick={() => { setRevokingId(null); setRevokeReason(''); }}>
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                className={BUTTON_SECONDARY}
+                                disabled={busy}
+                                onClick={() => { setRevokingId(r.id); setRevokeReason(''); }}
+                              >
+                                Revoke
+                              </button>
+                            )
                           )}
                         </td>
                       )}

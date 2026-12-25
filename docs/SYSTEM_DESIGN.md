@@ -1,6 +1,10 @@
 # LabBuddy — MVP System Design
 
+Reception orchestrates the existing patient directory and registration, branch estimate revisions and a rollback-only order workflow. The booking preview holds visit, order, item and initial status writes on one scoped transaction. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 Deliver each routine laboratory workflow through the existing workstation, scoped services and persistence. No customer-specific code paths or recurring operator intervention. Prefer extending an existing Master over parallel configuration systems. Public-facing controls must reflect actual server capabilities. Keep protected operations unavailable until their release conditions are satisfied.
+
+Parameter Master and Specimen Master own reusable organization draft revisions. Test Master resolves their selected snapshots under the same tenant transaction and persists the exact revision keys alongside existing test-local metadata. Profiles inherit the pinned content through their selected test revisions. See the [staff workflow](TEST_MASTER.md).
 
 **Version:** 0.2.0 | **Status:** Phase 0 architecture baseline, subject to [decision gates](OPEN_QUESTIONS.md)
 **Companion:** `docs/PRD.md` v0.2.0  
@@ -376,3 +380,13 @@ Identity resolves scoped rights for the entire monolith. Organization coordinate
 ## Isolated manual-order rehearsal
 
 The workflow module exercises a single manual item using a scoped patient identifier, exact test and rate revisions, precomputed amount, separate payments, specimen linkage and revision-bound decisions. It consumes synthetic rights and qualification sets in tests. It has no Spring route, live authorization, tax policy, persistent report release or ledger. Only the test harness renders synthetic HTML. Use [ADR-34](ADR-34.md) for MVP access boundaries and retain ADR-16 for the production release lifecycle.
+
+## D-7 Option C — Centralized Bounded Access (V36)
+
+For organizations opted in via `access_org_config.bounded_assignment = true`, the `organization` module exposes `/api/v1/access/**` (`AccessManagementController`, `AccessManagementService`, `AccessManagementRepository`) backed by V36 forced-RLS private tables and `SECURITY DEFINER` PostgreSQL functions (`change_access`, `check_access_replay_scope`, `list_assignment_scopes`, `inspect_employee_access`, `access_role_impact`, `access_change_history`). Cross-module bootstrap/recovery stays inside `identity/operator/AccessSetup.java` (`ACCESS_SCOPE` mode in `Provisioning.java`). Zero per-module CLI provisioning commands and zero silent global cutover: un-enrolled organizations retain V8 compatibility. See [ACCESS_MANAGEMENT.md](ACCESS_MANAGEMENT.md).
+
+## V41 Masters & Settings Architecture (25 December 2026)
+
+- **`catalog` module** owns Reference Range Master (`ReferenceRangeDraft*`), Container Master (`ContainerDraft*`), reusable Parameter & Specimen Masters (`ParameterDraft*`, `SpecimenDraft*`), Test Master revision pins/diffs (`ClinicalDraft*`), Clinical Profile presentation & independent parameter selection (`PackageDraft*`), and Turnaround Settings (`TurnaroundSettings*`).
+- **`billing` module** owns Generic Billing Settings (`BillingSettings*`: draft payment methods, currency/tax-category metadata, workflow flags, linked rate/discount metadata, branch override eligibility, restore inheritance, and non-operational decimal-echo simulation).
+- **Workstation integration** (`workstation.tsx`) preserves the 11 logical Masters areas and default tabs (`Parameters | Reference Ranges`, `Specimens | Containers`, `Commercial Packages | Clinical Profiles`, `Discount Master | Billing Settings`), enables `Turnaround settings` and `Billing settings`, and surfaces a server-permission-gated **Settings** hub (`Laboratory settings`, `Branch settings`, `Turnaround settings`, `Billing settings`). `<BillingSettings>` keys on `${scope.membershipId}:${scope.branchId}` so inline MFA re-verification preserves drafts and notices across `contextRevision` rotation.

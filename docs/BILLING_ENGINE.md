@@ -1,5 +1,7 @@
 # Billing and reconciliation
 
+Phase 6 draft enquiries store synthetic test selections and exact configuration revisions. Protected Billing Settings can store proposed validity and document metadata under its existing inheritance rules. Q22 and Phase 7 issuance remain open.
+
 Canonical proposed financial rules for [booking and ledger commands](API_SPECIFICATION.md). The PRD requires decimal arithmetic, immutable transactions and authorization. Examples illustrate arithmetic only. Q08 and Q09 require independent validation of supported methods and separate laboratory approval of actual settings. Q10 still governs issuance. See [open questions](OPEN_QUESTIONS.md).
 
 ## Commercial configuration boundary
@@ -78,3 +80,11 @@ Apply [ADR-25 transport rules](API_SPECIFICATION.md) alongside permanent tender,
 ## Phase 5A.1 target — approved design, pending implementation
 
 Financial authority, employee ceilings and branch policy all apply. A mandate cannot authorize collection. Validate approved price, tax, currency, replay, refund and ledger invariants independently. No numeric example in the access design establishes commercial terms. Q08 and Q09 remain open. See [ADR-32](ADR-32.md) and [implementation contracts](AUTHORIZATION_CONTRACTS.md).
+
+## V41 generic Billing Settings metadata & non-operational simulation
+
+Approved Decision A adds `billing.settings.read` (`ORDINARY`) and `billing.settings.manage` (`PROTECTED`, fresh TOTP `<= 300s`). `billing_settings_config` stores versioned organization defaults and org-enabled branch overrides for payment method definitions, currency code/display labels, generic tax category metadata (zero tax rates), workflow flags, and minimal linked rate-category/discount-definition IDs.
+
+- **Inheritance:** `BRANCH_OVERRIDE` (when `branch_override_allowed` and non-inherited branch head bound to exact parent) → `ORGANIZATION_DEFAULT` → `UNRESOLVED`. Restoring inheritance appends an immutable `inherited = true` branch revision.
+- **Simulation (`/api/v1/billing/settings/simulate`):** Non-operational only; checks inheritance and metadata flags, echoes `sampleAmount` verbatim as a plain decimal string (never JS float), and explicitly lists open gates (`Q08_TAX_BASIS_AND_INCLUSIVE_EXCLUSIVE_UNRESOLVED`, `Q08_CURRENCY_MINOR_UNIT_AND_ROUNDING_UNRESOLVED`, `Q09_DISCOUNT_STACKING_AND_ORDERING_UNRESOLVED`, `Q09_PRICE_PRECEDENCE_AND_ALLOCATION_UNRESOLVED`, `OPERATIONAL_BILLING_DISABLED`).
+- **Strictly excluded:** Tax basis, inclusive/exclusive math, rounding stages, discount stacking, discount-to-tax ordering, price winner precedence, allocation, invoicing, payments, refunds, and credit accounting.

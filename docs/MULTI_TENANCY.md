@@ -1,5 +1,7 @@
 # Tenant and branch isolation
 
+V43 and V44 enforce tenant and selected-branch ownership through composite foreign keys and forced ticket-bound RLS. Preview writes use the same connection as authorization. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 Organization is the security boundary. Cloud shares one schema. Local uses the same checks even with a single laboratory. Branches share patient identity, doctors and catalog. Visits through artifacts remain branch-owned. No interbranch specimen transfer. See [ownership dictionary](DATABASE_SCHEMA.md) and [permission evaluation](SECURITY_ARCHITECTURE.md).
 
 ## Approved bootstrap (Q01)
@@ -84,3 +86,5 @@ V14 restricts shadow comparisons to the current ticket's own active membership a
 ## Masters isolation
 
 Each lab owns its codes, configuration values, schedules and revisions. A matching display code in another lab carries no identity or authority. Scope all reads, references, locks, history, previews, exports and cache keys by the verified tenant and applicable branch and revision. An allowed branch override may refer only to an exact parent in the same organization. Never copy another tenant's masters into onboarding defaults. See [ADR-33](ADR-33.md).
+
+Under V41, standalone Reference Range and Container Masters, Parameter/Specimen/Test revision pins, and Profile presentation metadata are organization-owned (`catalog.read` + `catalog.manage` org; `package.read` SELECT-only on reusable parameters for clinical profiles). Turnaround Settings and Generic Billing Settings enforce tenant- and branch-scoped forced ticket-bound RLS where `branch_id IS NULL` denotes organization defaults and non-null `branch_id` binds overrides to an exact parent revision in the same organization (`turnaround_scope_guard`, `billing_settings_scope_guard`). Sibling branches retain inherited defaults independently.

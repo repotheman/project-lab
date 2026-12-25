@@ -26,6 +26,7 @@ export interface DraftRange {
   purpose?: 'REFERENCE' | 'CRITICAL' | null;
   applicability?: { sex: string | null; ageUnit: string | null; minAge: string | null; maxAge: string | null } | null;
   criticalReviewNote: string | null;
+  qualitativeValue?: string | null;
 }
 
 export interface DraftParameter {
@@ -34,11 +35,19 @@ export interface DraftParameter {
   kind: ParameterKind;
   unit: DraftUnit | null;
   formula?: string | null;
+  sourceRevision?: string | null;
+  referenceSourceRevision?: string | null;
+  shortName?: string | null;
+  reportLabel?: string | null;
+  decimalPlaces?: number | null;
   options: string[];
   ranges: DraftRange[];
 }
 
 export interface DraftSpecimen {
+  sourceRevision?: string | null;
+  containerSourceRevision?: string | null;
+  handling?: string | null;
   material: string;
   container?: string | null;
   quantity?: string | null;
@@ -53,8 +62,42 @@ export interface DraftDefinition {
   reportLabel?: string | null;
   parameters: DraftParameter[];
   specimens: DraftSpecimen[];
-  timing?: { startEvent: string; endEvent: string; minutes: string } | null;
+  timing?: { startEvent: string; endEvent: string; minutes?: string | null; hours?: string | null } | null;
   turnaroundReviewNote: string | null;
+}
+
+export interface DraftPinInfo {
+  key: string;
+  sourceId: string;
+  code: string;
+  pinnedRevisionId: string;
+  pinnedRevision: number;
+  latestRevisionId: string;
+  latestRevision: number;
+  hasNewerRevision: boolean;
+}
+
+export interface DraftPinSummary {
+  parameters: DraftPinInfo[];
+  references: DraftPinInfo[];
+  specimens: DraftPinInfo[];
+  containers: DraftPinInfo[];
+}
+
+export interface DraftFieldChange {
+  field: string;
+  previousValue: string | null;
+  nextValue: string | null;
+  change: string;
+}
+
+export interface ClinicalDraftComparison {
+  testId: string;
+  fromRevision: number;
+  toRevision: number;
+  headerChanges: DraftFieldChange[];
+  parameters: Array<{ code: string; change: string; fieldChanges: DraftFieldChange[] }>;
+  specimens: Array<{ material: string; change: string; fieldChanges: DraftFieldChange[] }>;
 }
 
 export interface ClinicalDraftRecord {
@@ -64,6 +107,7 @@ export interface ClinicalDraftRecord {
   reason: string;
   definition: DraftDefinition;
   createdAt: string;
+  pinSummary?: DraftPinSummary | null;
 }
 
 export interface CreateClinicalDraftPayload {

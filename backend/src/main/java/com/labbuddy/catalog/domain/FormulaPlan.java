@@ -114,6 +114,36 @@ public final class FormulaPlan {
     }
 
     public List<UUID> evaluationOrder() { return order; }
+
+    public record PreviewParameter(String code, String unit, List<String> dependencies) {}
+    public record Preview(List<PreviewParameter> inputs, List<PreviewParameter> outputs, Map<String,String> values) {}
+
+    public Preview preview(Map<String,String> syntheticValues) {
+        var required = new TreeMap<String,Parameter>();
+        var outputs = order.stream().map(id -> {
+            var parameter=parameters.get(id);
+            var dependencies=dependencies(id).stream().map(parameters::get)
+                .sorted(Comparator.comparing(Parameter::code)).toList();
+            dependencies.stream().filter(p->p.kind==Kind.NUMERIC).forEach(p->required.put(p.code,p));
+            return new PreviewParameter(parameter.code,parameter.unit,dependencies.stream().map(Parameter::code).toList());
+        }).toList();
+        var inputs=required.values().stream().map(p->new PreviewParameter(p.code,p.unit,List.of())).toList();
+        if (syntheticValues==null) return new Preview(inputs,outputs,Map.of());
+        if (!required.keySet().containsAll(syntheticValues.keySet())) throw new Invalid(ErrorCode.UNEXPECTED_INPUT);
+        if (!syntheticValues.keySet().containsAll(required.keySet())) throw new Invalid(ErrorCode.MISSING_INPUT);
+        var supplied=new ArrayList<Input>();
+        for (Parameter parameter : required.values()) {
+            String value=syntheticValues.get(parameter.code);
+            if (value==null || value.length()>66 || !value.matches("-?[0-9]+(?:[.][0-9]+)?"))
+                throw new Invalid(ErrorCode.PRECISION);
+            supplied.add(new Input(parameter.revision,UUID.randomUUID(),parameter.unit,new BigDecimal(value)));
+        }
+        Map<String,String> values=new LinkedHashMap<>();
+        var result=simulate(scope,supplied);
+        for (UUID id : order) values.put(parameters.get(id).code,result.outputs().get(id).toPlainString());
+        return new Preview(inputs,outputs,values);
+    }
+
     public Set<UUID> dependencies(UUID calculatedRevision) {
         var parsed = formulas.get(calculatedRevision);
         if (parsed == null) throw new Invalid(ErrorCode.UNKNOWN_PARAMETER);

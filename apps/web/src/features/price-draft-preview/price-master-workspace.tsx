@@ -1,9 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   bulkRevisionSchema,
   computeBulkDiffRows,
+  currentUtcIso,
   describeInheritanceStatus,
   filterPriceRows,
   formatUtcTimestamp,
@@ -69,8 +70,9 @@ export function PriceMasterWorkspace({
   const [kindFilter, setKindFilter] = useState<'ALL' | 'TEST' | 'PACKAGE'>('ALL');
   const [scopeTab, setScopeTab] = useState<'entries' | 'bulk' | 'history'>('entries');
 
+  const effectiveFromId = useId();
   const [bulkAmounts, setBulkAmounts] = useState<Record<string, string>>({});
-  const [effectiveFrom, setEffectiveFrom] = useState('2027-01-01T00:00:00Z');
+  const [effectiveFrom, setEffectiveFrom] = useState(() => currentUtcIso());
   const [effectiveUntil, setEffectiveUntil] = useState('');
   const [reason, setReason] = useState('');
   const [previewRows, setPreviewRows] = useState<BulkDiffPreviewRow[] | null>(null);
@@ -121,7 +123,7 @@ export function PriceMasterWorkspace({
       seeded[r.itemRevision] = current;
     }
     setBulkAmounts(seeded);
-    setEffectiveFrom(activeSchedule?.latestEffectiveFrom ?? '2027-01-01T00:00:00Z');
+    setEffectiveFrom(activeSchedule?.latestEffectiveFrom ?? currentUtcIso());
     setEffectiveUntil(activeSchedule?.latestEffectiveUntil ?? '');
     setPreviewRows(null);
     setFormErrors([]);
@@ -262,7 +264,11 @@ export function PriceMasterWorkspace({
               value={activeSchedule?.listId ?? ''}
               onChange={e => {
                 setPreviewRows(null);
+                setFormErrors([]);
                 setFeedback(null);
+                setBulkAmounts({});
+                setSelectedSnapshotId(null);
+                setScopeTab('entries');
                 onSelectSchedule?.(e.target.value);
               }}
             >
@@ -457,16 +463,32 @@ export function PriceMasterWorkspace({
               Enter exact nonnegative plain decimals. Leave blank to omit an item from this revision. Zero automatic rounding or markup is applied.
             </p>
           </div>
+          <fieldset disabled={saving} className="space-y-4">
           <div className="grid gap-3 md:grid-cols-3">
-            <label className="grid gap-1 text-xs font-semibold">
-              <span>Effective from (UTC)</span>
+            <div className="grid gap-1 text-xs font-semibold">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={effectiveFromId}>Effective from (UTC)</label>
+                <button
+                  type="button"
+                  className="cursor-pointer font-normal text-primary underline disabled:opacity-50"
+                  onClick={() => setEffectiveFrom(currentUtcIso())}
+                >
+                  Use now
+                </button>
+              </div>
               <input
+                id={effectiveFromId}
                 className="rounded border border-border bg-card px-3 py-2 text-sm font-mono"
                 value={effectiveFrom}
                 onChange={e => setEffectiveFrom(e.target.value)}
-                placeholder="2027-01-01T00:00:00Z"
+                placeholder="YYYY-MM-DDTHH:MM:SSZ"
               />
-            </label>
+              <span className="font-normal text-muted-foreground">
+                {activeSchedule.latestEffectiveFrom
+                  ? 'Initialized from saved revision; edit explicitly to change.'
+                  : 'Defaults to current UTC time when opened; edit explicitly if scheduling another time.'}
+              </span>
+            </div>
             <label className="grid gap-1 text-xs font-semibold">
               <span>Effective until (UTC, optional)</span>
               <input
@@ -544,6 +566,7 @@ export function PriceMasterWorkspace({
               {saving ? 'Saving draft revision…' : 'Save new draft revision'}
             </button>
           </div>
+          </fieldset>
 
           {previewRows && (
             <div className="space-y-2 rounded border border-border bg-card p-3">

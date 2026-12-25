@@ -1,6 +1,6 @@
 # Phase 5 Commercial Draft Masters — Approval Record & Assignment Gap Review
 
-**Status (V33 — 24 December 2026):** **D-1 through D-6 approved** by the product owner with the 7 senior architecture refinements and implemented in forward migration `V33__commercial_draft_masters_runtime.sql` (draft-only HTTP routes, forced ticket-bound RLS, workstation integration, `max_override_value` ceilings, fresh TOTP MFA on employee restrictions, and explicit `AuditRepository` `target_scope`). **Operational billing, live pricing, tax/rounding/stacking rules, clinical publication, and Phase 6 remain disabled.**
+**Status (Formal Phase 5 Closure — 25 December 2026):** **D-1 through D-6 approved and implemented** (`V33–V35`). **D-7 Option C (Centralized, Bounded Permission Assignment) approved** (`V36–V38`, superseding the earlier two-option proposal retained below as historical context). **Phase 5 generic software engineering (V38–V42, incl. SR-06/SR-07/SR-08) is formally accepted and `COMPLETE` for continued synthetic development; Phase 6 is `READY FOR DEVELOPMENT` (not implemented).** **`AuthorityUpgradeTest` (Docker Testcontainers), production authorization cutover, operational billing, live pricing, `Q08`/`Q09` financial rules, `Q05`/`Q15b` clinical rules, and clinical publication remain closed/gated.**
 
 ## 1. Approved Decisions (D-1 to D-6) & Architecture Refinements
 
@@ -13,9 +13,14 @@
 | D-5 | Independent package composition | `package.read` / `package.manage` compose inactive Test Master drafts independently (via SELECT-only `clinical_draft_revisions` RLS policy). Proposed draft prices remain strictly gated on `price.read` (`pricesVisible = false` and empty list when absent). |
 | D-6 | `BOUNDED_REPLACEMENT` org ceiling | Added nullable `max_override_value` on `discount_draft_revisions` (backward compatible with V32 staging; required in V33 API/UI for org `BOUNDED_REPLACEMENT`), enforced by CHECK constraints, `validate_discount_draft_revision()` trigger, and `DiscountDraftMasterService`. |
 
-## 2. Open Decision D-7 — Permission Assignment Gap (Requirement #7)
+## 2. Decision D-7 — Centralized, Bounded Permission Assignment (Approved: Option C)
 
-Authorized laboratory administrators **cannot currently assign the 7 new default-denied permissions (`price.*`, `discount.*`, `package.*`) through the live workstation UI** for the following precise architectural reasons:
+**Decision (24 December 2026):** Product owner approved **D-7 Option C — Centralized, Bounded Permission Assignment** for implementation and isolated verification (neither earlier Option A global cutover nor Option B temporary V8 bypass was adopted verbatim).
+
+- **Implemented architecture (`V36__centralized_bounded_access.sql`):** Opt-in per organization (`access_org_config.bounded_assignment = true`), leaving un-enrolled V8/V10 labs unchanged while always honoring explicit `DENY` restrictions across `available_scopes()` and `available_organization_grants()`.
+- **Bounded assignment authority (`access_assignment_scopes`):** Explicit non-wildcard `(organization, administrator_membership, exact branch_or_null, code, action)` allowlist for `GRANT`, `REVOKE`, `RESTRICT`, and `RELAX` (`RELAX` also requires `GRANT`). Assignment authority never enters exercise unions; exercise never grants assignment authority; newly created branches start with zero assignment scopes; assignment authority itself is changed solely via the unified independently verified setup/recovery path (`Provisioning.java` mode `ACCESS_SCOPE`).
+- **Ordinary vs Protected commercial codes:** All 7 V33 permissions (`price.read`, `discount.read`, `package.read`, `package.manage` = `ORDINARY`; `price.manage`, `discount.manage`, `discount.restrict` = `PROTECTED`) are registered in `access_permission_catalog` with zero auto-grants. Protected codes require the dedicated protected workflow, explicit protected assignment scope, fresh TOTP MFA (≤ 300s), distinct verified person (`access_people`), and target MFA enrollment.
+- **Preserved historical gap analysis (pre-V36 baseline):**
 
 1. **Exercise-coupled live delegation (`V8__administration.sql`):** `delegable_codes()` (lines 76–83) and `change_administration()` (lines 183–186, 206–207) only permit assigning or adding to a role permissions that the acting administrator **personally exercises** across all active branches (`covers_sites`) or in the selected branch (`allowed`). Because all 7 new codes are unassigned by default, an `Organization owner` cannot delegate or assign them.
 2. **Missing live `organization_role_grants` administration UI/API:** Org-default Price Master writes, org Discount Master defaults, and `package.manage` require explicit `organization_role_grants` (ADR-31). Live `V8` administration manages branch `role_grants` only; `EDIT_EMPLOYEE` does not inspect `organization_role_grants`.

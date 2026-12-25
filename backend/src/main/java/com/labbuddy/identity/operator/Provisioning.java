@@ -21,8 +21,8 @@ public final class Provisioning {
 
     public static void operate() {
         Console c=Objects.requireNonNull(System.console(),"Private interactive console required");
-        String mode=c.readLine("PROVISION, VERIFY, RECEPTION, CATALOG, MVP_SCOPE, GOVERNANCE_ENROLL or GOVERNANCE_REVOKE: ");
-        if (!Set.of("PROVISION","VERIFY","RECEPTION","CATALOG","MVP_SCOPE","GOVERNANCE_ENROLL","GOVERNANCE_REVOKE")
+        String mode=c.readLine("PROVISION, VERIFY, RECEPTION, CATALOG, ACCESS_SCOPE, MVP_SCOPE, GOVERNANCE_ENROLL or GOVERNANCE_REVOKE: ");
+        if (!Set.of("PROVISION","VERIFY","RECEPTION","CATALOG","ACCESS_SCOPE","MVP_SCOPE","GOVERNANCE_ENROLL","GOVERNANCE_REVOKE")
             .contains(mode)) throw new IllegalArgumentException();
         boolean first=mode.equals("PROVISION");
         UUID key=UUID.fromString(c.readLine("Unique request UUID: "));
@@ -38,6 +38,38 @@ public final class Provisioning {
         var source=new DriverManagerDataSource(System.getenv("DB_URL"),"lab_migrator",
             Objects.requireNonNull(System.getenv("MIGRATION_DB_PASSWORD")));
         var store=new OperatorDatabase(new JdbcTemplate(source),new TransactionTemplate(new JdbcTransactionManager(source)));
+        if (mode.equals("ACCESS_SCOPE")) {
+            if (user==null) throw new IllegalStateException("Existing verified employee account required");
+            UUID member=store.db().queryForObject("""
+                select m.id from memberships m join organizations o on o.id=m.organization_id
+                where o.hostname=? and m.login=? and m.user_id=?
+                """,UUID.class,host,login,user);
+            UUID person=UUID.fromString(c.readLine("Verified person UUID (shared across linked accounts): "));
+            UUID approval=UUID.fromString(c.readLine("Independent lab approval UUID: "));
+            String boundedChoice=c.readLine("Bounded assignment (ENABLE or UNCHANGED): ").strip();
+            Boolean bounded=switch(boundedChoice) {
+                case "ENABLE" -> Boolean.TRUE;
+                case "UNCHANGED" -> null;
+                default -> throw new IllegalArgumentException();
+            };
+            var changes=new ArrayList<AccessSetup.ScopeGrant>();
+            while (true) {
+                String site=c.readLine("Branch UUID or ORGANIZATION, blank to finish: ").strip();
+                if (site.isEmpty()) break;
+                String code=c.readLine("Exact permission code: ").strip();
+                var action=AccessSetup.Action.valueOf(c.readLine("GRANT, REVOKE, RESTRICT or RELAX: ").strip());
+                String decision=c.readLine("ENABLE or DISABLE assignment authority: ").strip();
+                if (!Set.of("ENABLE","DISABLE").contains(decision)) throw new IllegalArgumentException();
+                String reason=c.readLine("Audit reason (1-500 chars): ").strip();
+                changes.add(new AccessSetup.ScopeGrant(site.equals("ORGANIZATION")?null:UUID.fromString(site),
+                    code,action,decision.equals("ENABLE"),reason));
+            }
+            c.printf("Verified person %s, membership %s, bounded=%s, changes=%s%n",person,member,bounded,changes);
+            if (!"CONFIRM".equals(c.readLine("Confirm independent evidence and reviewed changes with CONFIRM: "))) return;
+            AccessSetup.configure(store,new AccessSetup.Request(key,operator,evidence,approval,host,member,person,bounded,changes));
+            c.printf("Recorded bounded assignment authority.%n");
+            return;
+        }
         if (mode.equals("MVP_SCOPE")) {
             if (!"true".equals(System.getenv("LABBUDDY_ISOLATED_MVP")) || user==null)
                 throw new IllegalStateException("Isolated MVP database and existing account required");
@@ -89,9 +121,14 @@ public final class Provisioning {
             c.printf("Catalog manager grant recorded.%n");
             return;
         }
+        UUID verifiedPerson=null;
+        if (mode.equals("VERIFY")) {
+            String person=c.readLine("Independently verified person UUID shared across linked accounts (blank if unresolved): ").strip();
+            if (!person.isEmpty()) verifiedPerson=UUID.fromString(person);
+        }
         char[] password=user==null?c.readPassword("New account passphrase (15 to 128 characters): "):new char[0];
         try {
-            var out=issue(store,new Factors(System.getenv("AUTH_KEY")),input,password);
+            var out=issue(store,new Factors(System.getenv("AUTH_KEY")),input,password,verifiedPerson);
             c.printf("Organization %s, verified user %s%n",out.organization(),out.user());
             if (out.proof()!=null) c.printf("Private employee proof (24 hours): %s%n",out.proof());
             if (out.secret()!=null) c.printf("Deliver privately once to the owner, TOTP seed: %s%n",out.secret());
@@ -101,13 +138,23 @@ public final class Provisioning {
     }
 
     static Outcome issue(OperatorDatabase store,Factors factors,Request r,char[] password) {
+        return issue(store,factors,r,password,null);
+    }
+
+    static Outcome issue(OperatorDatabase store,Factors factors,Request r,char[] password,UUID verifiedPerson) {
         boolean first=r.laboratory()!=null;
+        if (verifiedPerson!=null && (first || verifiedPerson.equals(r.operator()))) throw new IllegalArgumentException();
         if (!r.host().matches("[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?") || r.host().contains("..")
             || !r.login().matches("[a-z0-9._-]{1,64}") || first && (!r.code().matches("[A-Z0-9_-]{1,24}")
             || List.of(r.laboratory(),r.branch(),r.ownerName()).stream().anyMatch(s->s.isBlank() || s.length()>120)))
             throw new IllegalArgumentException();
         var db=store.db();
-        String intent=JsonMapper.builder().build().writeValueAsString(r);
+        var json=JsonMapper.builder().build();
+        var intentData=json.valueToTree(r);
+        if (verifiedPerson!=null) {
+            ((tools.jackson.databind.node.ObjectNode) intentData).put("verifiedAccessPerson",verifiedPerson.toString());
+        }
+        String intent=json.writeValueAsString(intentData);
         return store.tx().execute(status->{
             db.queryForMap("select pg_advisory_xact_lock(hashtextextended(?,311))",r.key().toString());
             var prior=db.query("select organization_id,subject_id,proof,intent=?::jsonb from operator_journal where request_key=?",
@@ -143,9 +190,10 @@ public final class Provisioning {
                 org.toString(),actor.toString());
             if (first) initialize(db,r,org,actor);
             db.update("""
-                insert into operator_journal(request_key,operator_ref,evidence_ref,intent,subject_id,organization_id,login,proof)
-                values(?,?,?,?::jsonb,?,?,?,?)
-                """,r.key(),r.operator(),r.evidence(),intent,actor,org,r.login(),proof);
+                insert into operator_journal(request_key,operator_ref,evidence_ref,intent,subject_id,organization_id,login,proof,
+                    verified_access_person_id)
+                values(?,?,?,?::jsonb,?,?,?,?,?)
+                """,r.key(),r.operator(),r.evidence(),intent,actor,org,r.login(),proof,verifiedPerson);
             db.update("insert into security_events(action,correlation_id,subject_id) values(?,?,?)",
                 first?"PROVISION":"VERIFY_EMPLOYEE",r.key(),actor);
             return new Outcome(org,actor,proof,secret);

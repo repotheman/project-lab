@@ -8,6 +8,16 @@ import static com.labbuddy.catalog.domain.CatalogDraft.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CatalogDraftTest {
+    @Test void turnaroundRetainsTheSelectedWholeDurationUnit() {
+        assertEquals("45", new Timing("start", "end", "45").minutes());
+        var hours = new Timing("start", "end", null, "2");
+        assertEquals("2", hours.hours());
+        assertNull(hours.minutes());
+        assertThrows(IllegalArgumentException.class, () -> new Timing("start", "end", "60", "1"));
+        assertThrows(IllegalArgumentException.class, () -> new Timing("start", "end", null, null));
+        assertThrows(IllegalArgumentException.class, () -> new Timing("start", "end", null, "1.5"));
+    }
+
     @Test void incompleteOrInvertedDraftCriteriaFailClosed() {
         assertThrows(IllegalArgumentException.class,()->new Specimen("fixture",null,null,"1",null));
         assertThrows(IllegalArgumentException.class,()->new Specimen("fixture",null,null,"0","unit"));

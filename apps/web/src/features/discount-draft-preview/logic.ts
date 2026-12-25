@@ -12,6 +12,45 @@ export const OPERATION_REGEX = /^[a-z][a-z0-9._-]{1,63}$/;
 export const PLAIN_DECIMAL_REGEX = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 export const UTC_INSTANT_REGEX = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/;
 
+/** Current UTC timestamp truncated to whole seconds (YYYY-MM-DDTHH:MM:SSZ). */
+export function currentUtcIso(now: Date = new Date()): string {
+  return now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/** Validates real UTC calendar date and clock time (rejects rollover dates like Feb 30). */
+export function isValidUtcInstant(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z$/.exec(value.trim());
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) return false;
+  const check = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day &&
+    check.getUTCHours() === hour &&
+    check.getUTCMinutes() === minute &&
+    check.getUTCSeconds() === second
+  );
+}
+
+/** Fixed-width microsecond key for exact UTC ordering across optional fractional seconds. */
+export function utcOrderKey(utc: string): string {
+  const [whole, fraction = ''] = utc.trim().slice(0, -1).split('.');
+  return whole + fraction.padEnd(6, '0');
+}
+
+export const utcTimestampSchema = z
+  .string()
+  .trim()
+  .regex(UTC_INSTANT_REGEX, 'Use UTC ISO format YYYY-MM-DDTHH:mm:ssZ (up to 6 fractional digits).')
+  .refine(isValidUtcInstant, 'Invalid UTC date/time.');
+
 function splitPlainDecimal(raw: string): { whole: string; frac: string } {
   const [whole = '0', frac = ''] = raw.trim().split('.');
   return { whole: whole.replace(/^0+(?=\d)/, '') || '0', frac };
@@ -35,13 +74,14 @@ export const discountRevisionSchema = z
     name: z.string().trim().min(1, 'Name is required.').max(160),
     active: z.boolean(),
     maxValue: z.string().trim().regex(PLAIN_DECIMAL_REGEX, 'Enter a nonnegative plain decimal.'),
+    maxOverrideValue: z.string().trim().optional().nullable(),
     unit: z.string().trim().min(1, 'Unit is required.').max(16),
     overrideMode: z.enum(['LOCKED', 'TIGHTEN_ONLY', 'BOUNDED_REPLACEMENT']),
     requiresReason: z.boolean(),
     requiresApprovalRef: z.boolean(),
     allowManualEntry: z.boolean(),
-    effectiveFrom: z.string().trim().regex(UTC_INSTANT_REGEX, 'Use UTC ISO timestamp.'),
-    effectiveUntil: z.union([z.string().trim().regex(UTC_INSTANT_REGEX, 'Use UTC ISO timestamp.'), z.literal('')]),
+    effectiveFrom: utcTimestampSchema,
+    effectiveUntil: z.union([utcTimestampSchema, z.literal('')]),
     reason: z.string().trim().min(1, 'Provide a revision reason.').max(500),
     isBranchOverride: z.boolean(),
     eligibleBranches: z.array(z.string().uuid()),
@@ -57,7 +97,18 @@ export const discountRevisionSchema = z
     } else if (v.unit === 'PERCENT') {
       ctx.addIssue({ code: 'custom', path: ['unit'], message: 'Fixed amount discounts cannot use unit PERCENT.' });
     }
-    if (v.effectiveUntil && v.effectiveUntil <= v.effectiveFrom) {
+    if (v.maxOverrideValue && v.maxOverrideValue !== '') {
+      if (v.isBranchOverride || v.overrideMode !== 'BOUNDED_REPLACEMENT') {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Override ceiling applies only to organization BOUNDED_REPLACEMENT revisions.' });
+      } else if (!PLAIN_DECIMAL_REGEX.test(v.maxOverrideValue)) {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Override ceiling must be a nonnegative plain decimal.' });
+      } else if (compareNonNegativeDecimals(v.maxOverrideValue, v.maxValue) < 0) {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Override ceiling cannot be lower than org default max value.' });
+      } else if (v.kind === 'PERCENTAGE' && compareNonNegativeDecimals(v.maxOverrideValue, '100') > 0) {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Percentage override ceiling cannot exceed 100.' });
+      }
+    }
+    if (v.effectiveUntil && utcOrderKey(v.effectiveUntil) <= utcOrderKey(v.effectiveFrom)) {
       ctx.addIssue({ code: 'custom', path: ['effectiveUntil'], message: 'Effective end must follow start.' });
     }
     if (v.isBranchOverride && v.overrideMode !== 'LOCKED') {
@@ -81,13 +132,14 @@ export const createDiscountSchema = z
     kind: z.enum(['PERCENTAGE', 'FIXED_AMOUNT']),
     name: z.string().trim().min(1, 'Name is required.').max(160),
     maxValue: z.string().trim().regex(PLAIN_DECIMAL_REGEX, 'Enter a nonnegative plain decimal.'),
+    maxOverrideValue: z.string().trim().optional().nullable(),
     unit: z.string().trim().min(1, 'Unit is required.').max(16),
     overrideMode: z.enum(['LOCKED', 'TIGHTEN_ONLY', 'BOUNDED_REPLACEMENT']),
     requiresReason: z.boolean(),
     requiresApprovalRef: z.boolean(),
     allowManualEntry: z.boolean(),
-    effectiveFrom: z.string().trim().regex(UTC_INSTANT_REGEX, 'Use UTC ISO timestamp.'),
-    effectiveUntil: z.union([z.string().trim().regex(UTC_INSTANT_REGEX, 'Use UTC ISO timestamp.'), z.literal('')]),
+    effectiveFrom: utcTimestampSchema,
+    effectiveUntil: z.union([utcTimestampSchema, z.literal('')]),
     reason: z.string().trim().min(1, 'Provide a revision reason.').max(500),
   })
   .superRefine((v, ctx) => {
@@ -99,19 +151,34 @@ export const createDiscountSchema = z
     } else if (v.unit === 'PERCENT') {
       ctx.addIssue({ code: 'custom', path: ['unit'], message: 'Fixed amount requires a currency code, not PERCENT.' });
     }
-    if (v.effectiveUntil && v.effectiveUntil <= v.effectiveFrom) {
+    if (v.overrideMode === 'BOUNDED_REPLACEMENT' && v.maxOverrideValue !== undefined) {
+      const cap = v.maxOverrideValue ?? '';
+      if (!cap || !PLAIN_DECIMAL_REGEX.test(cap)) {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Provide a nonnegative plain decimal override ceiling.' });
+      } else if (compareNonNegativeDecimals(cap, v.maxValue) < 0) {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Override ceiling cannot be lower than org default max value.' });
+      } else if (v.kind === 'PERCENTAGE' && compareNonNegativeDecimals(cap, '100') > 0) {
+        ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Percentage override ceiling cannot exceed 100.' });
+      }
+    } else if (v.overrideMode !== 'BOUNDED_REPLACEMENT' && v.maxOverrideValue) {
+      ctx.addIssue({ code: 'custom', path: ['maxOverrideValue'], message: 'Override ceiling applies only to BOUNDED_REPLACEMENT.' });
+    }
+    if (v.effectiveUntil && utcOrderKey(v.effectiveUntil) <= utcOrderKey(v.effectiveFrom)) {
       ctx.addIssue({ code: 'custom', path: ['effectiveUntil'], message: 'End must follow start.' });
     }
   });
 
 function windowContains(parentFrom: string, parentUntil: string | null, childFrom: string, childUntil: string | null): boolean {
-  if (childFrom < parentFrom) return false;
+  const pf = utcOrderKey(parentFrom);
+  const cf = utcOrderKey(childFrom);
+  if (cf < pf) return false;
   if (parentUntil === null) return true;
-  return childUntil !== null && childUntil <= parentUntil;
+  return childUntil !== null && utcOrderKey(childUntil) <= utcOrderKey(parentUntil);
 }
 
 function windowIncludes(from: string, until: string | null, at: string): boolean {
-  return at >= from && (until === null || at < until);
+  const ak = utcOrderKey(at);
+  return ak >= utcOrderKey(from) && (until === null || ak < utcOrderKey(until));
 }
 
 export function validateBranchOverrideAgainstParent(

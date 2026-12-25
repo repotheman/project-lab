@@ -8,12 +8,15 @@ import { list, message, write, type Row, type Section, type Scope, type Write, t
 import { Settings } from './settings';
 import { EmployeeForm, EmployeeGrants, GrantEditor } from './access';
 import { EmployeeDiscountRestrictions } from './discount-restrictions';
+import { ManageAccess } from './manage-access';
+import { RolesPermissions } from './roles-permissions';
+import { fetchAccessOverview } from './access-api';
 
 const sections = [
   ['organization','Lab profile','organization.read'],['branches','Branches','branch.read'],
   ['employees','Employees','employee.manage'],['roles','Roles','role.manage'],
 ] as const;
-type Editor={row?:Row;assign?:boolean;inspect?:boolean;restrictions?:boolean;template?:Row};
+type Editor={row?:Row;assign?:boolean;inspect?:boolean;manageAccess?:boolean;restrictions?:boolean;template?:Row;d7Roles?:boolean};
 
 export function Administration({scope,revision,close,selected,setSection,onSessionUpdate}:{
   scope:Scope;revision:string;close:()=>void;selected?:Section;setSection:(section:Section)=>void;
@@ -32,6 +35,17 @@ export function Administration({scope,revision,close,selected,setSection,onSessi
   const client=useQueryClient();
   const query=useQuery({queryKey:['admin',revision,section,page],gcTime:0,
     queryFn:({signal})=>list(section,revision,page,signal)});
+  const accessOverview=useQuery({
+    queryKey:['access',scope.organizationId,scope.branchId,scope.membershipId,scope.authorizationVersion,revision,'overview-flag'],
+    gcTime:0,retry:false,
+    enabled:can('role.manage')||can('employee.manage'),
+    queryFn:({signal})=>fetchAccessOverview(revision,signal),
+    placeholderData:(prev,prevQuery)=>{
+      const k=prevQuery?.queryKey;
+      return k&&k[1]===scope.organizationId&&k[2]===scope.branchId&&k[3]===scope.membershipId&&k[4]===scope.authorizationVersion?prev:undefined;
+    },
+  });
+  const boundedD7=accessOverview.data?.boundedAssignment===true;
   const action=useMutation({mutationFn:(input:Write)=>write(input,revision),gcTime:0});
   const failure=query.error??action.error;
   useEffect(()=>{
@@ -80,27 +94,40 @@ export function Administration({scope,revision,close,selected,setSection,onSessi
     </nav>
     <div className="min-w-0 space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{title}</h2>
-        {editor?<button onClick={()=>leave(()=>{})}>Cancel</button>:
-          !profile && (!branch||can('branch.manage')) && <Button onClick={()=>leave(()=>setEditor({}))}>
-            {staff?'Add employee':roles?'Add role':'Add branch'}</Button>}
+        <h2 className="text-xl font-semibold">{roles&&boundedD7?'Roles & Permissions':title}</h2>
+        <div className="flex flex-wrap gap-2">
+          {roles && !boundedD7 && !editor && (
+            <button type="button" className="cursor-pointer rounded border border-border px-3 py-1 text-xs"
+              onClick={()=>leave(()=>setEditor({d7Roles:true}))}>Roles &amp; Permissions</button>
+          )}
+          {editor?<button onClick={()=>leave(()=>{})}>Cancel</button>:
+            !profile && !(roles&&boundedD7) && (!branch||can('branch.manage')) && <Button onClick={()=>leave(()=>setEditor({}))}>
+              {staff?'Add employee':roles?'Add role':'Add branch'}</Button>}
+        </div>
       </div>
       {notice && <p role="status" className="text-success">{notice}</p>}
       {failure && <p role="alert">{message(failure)} <button onClick={()=>leave(()=>void query.refetch())}>Reload</button></p>}
-      {query.isPending && <p role="status">Loading {title}…</p>}
-      {editor && <fieldset disabled={action.isPending} onChange={()=>setDirty(true)}>
-        {staff&&editor.restrictions&&row?<EmployeeDiscountRestrictions row={row} revision={revision}
+      {!(roles&&boundedD7) && !editor?.d7Roles && query.isPending && <p role="status">Loading {title}…</p>}
+      {((roles && boundedD7 && !editor) || editor?.d7Roles) && (
+        <RolesPermissions revision={revision} onSessionUpdate={onSessionUpdate} onDirtyChange={setDirty}/>
+      )}
+      {staff&&editor?.manageAccess&&row ? (
+        <ManageAccess row={row} revision={revision} branchId={scope.branchId} branchName={scope.branchName}
+          onSessionUpdate={onSessionUpdate} onDirtyChange={setDirty}/>
+      ) : staff&&editor?.restrictions&&row ? (
+        <EmployeeDiscountRestrictions row={row} revision={revision}
           selfMembershipId={scope.membershipId} branchId={scope.branchId} branchName={scope.branchName}
           canRestrictOrg={canOrg('discount.restrict')} canRestrictBranch={can('discount.restrict')}
-          onSessionUpdate={onSessionUpdate}/>:
-          staff&&editor.inspect&&row?<EmployeeGrants row={row} revision={revision} branchId={scope.branchId} branchName={scope.branchName}/>:
+          onSessionUpdate={onSessionUpdate}/>
+      ) : editor && !editor.d7Roles && <fieldset disabled={action.isPending} onChange={()=>setDirty(true)}>
+        {staff&&editor.inspect&&row?<EmployeeGrants row={row} revision={revision} branchId={scope.branchId} branchName={scope.branchName}/>:
           branch||profile?<Settings row={row} branch={branch} manager={scope.membershipId}
           revision={revision} branding={can('template.manage')} save={save}/>:
           staff&&!editor.assign?<EmployeeForm row={row} save={save}/>:
           <GrantEditor row={row} template={editor.template} assignment={!!editor.assign} revision={revision} save={save}/>}
       </fieldset>}
       {action.isPending && <p role="status">Saving…</p>}
-      {!editor && query.data && <>
+      {!editor && !(roles&&boundedD7) && query.data && <>
         {profile?<Profile row={query.data.items[0]} edit={can('organization.manage')?
           ()=>leave(()=>setEditor({row:query.data.items[0]})):undefined}/>:
         <div className="overflow-x-auto">
@@ -116,10 +143,11 @@ export function Administration({scope,revision,close,selected,setSection,onSessi
                 {!roles&&<td>{item.active?'Active':'Inactive'}</td>}
                 <td><div className="flex gap-3">
                   {editable&&<button onClick={()=>leave(()=>setEditor({row:item}))}>Edit</button>}
-                  {staff&&can('role.manage')&&<button onClick={()=>leave(()=>setEditor({row:item,inspect:true}))}>View grants</button>}
+                  {staff&&(can('employee.manage')||can('role.manage'))&&<button onClick={()=>leave(()=>setEditor({row:item,manageAccess:true}))}>Manage Access</button>}
+                  {staff&&(can('role.manage')||can('employee.manage'))&&<button onClick={()=>leave(()=>setEditor({row:item,inspect:true}))}>View grants</button>}
                   {staff&&canRestrictAny&&<button onClick={()=>leave(()=>setEditor({row:item,restrictions:true}))}>Discount restrictions</button>}
                   {roles&&editable&&<button onClick={()=>leave(()=>setEditor({template:item}))}>Copy role</button>}
-                  {staff&&!self&&item.active&&can('role.manage')&&<button onClick={()=>leave(()=>setEditor({row:item,assign:true}))}>Assign roles</button>}
+                  {staff&&!self&&item.active&&can('employee.manage')&&<button onClick={()=>leave(()=>setEditor({row:item,assign:true}))}>Assign roles</button>}
                   {branch&&editable&&<button onClick={()=>{if(confirm('Deactivate this branch and end access to it?'))
                     void save({method:'PATCH',path:'branches/'+item.id,body:{active:false,expectedVersion:item.version}});}}>Deactivate</button>}
                   {branch&&!editable&&item.id!==scope.branchId&&'Switch location to edit'}

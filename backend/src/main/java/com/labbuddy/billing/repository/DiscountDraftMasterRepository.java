@@ -202,8 +202,8 @@ public class DiscountDraftMasterRepository {
                 Timestamp until = rs.getTimestamp("effective_until");
                 return new Summary(rs.getObject("id", UUID.class), rs.getString("code"),
                     rs.getString("kind"), rs.getString("name"), rs.getBoolean("active"),
-                    rs.getLong("revision"), revId, rs.getBigDecimal("max_value"),
-                    rs.getBigDecimal("max_override_value"), rs.getString("unit"),
+                    rs.getLong("revision"), revId, plain(rs.getBigDecimal("max_value")),
+                    plain(rs.getBigDecimal("max_override_value")), rs.getString("unit"),
                     rs.getString("override_mode"), rs.getTimestamp("effective_from").toInstant(),
                     until == null ? null : until.toInstant(), loadEligibleBranches(org, revId),
                     rs.getTimestamp("created_at").toInstant());
@@ -319,7 +319,7 @@ public class DiscountDraftMasterRepository {
                     rs.getObject("membership_id", UUID.class), rs.getString("emp_name"),
                     rs.getObject("branch_id", UUID.class), rs.getObject("definition_id", UUID.class),
                     rs.getString("def_code"), rs.getString("operation_code"), rs.getString("field_name"),
-                    rs.getString("kind"), rs.getBigDecimal("ceiling"), rs.getString("unit"),
+                    rs.getString("kind"), plain(rs.getBigDecimal("ceiling")), rs.getString("unit"),
                     rs.getArray("items") == null ? null : readStringArray(rs, "items"),
                     rs.getTimestamp("valid_from").toInstant(), until == null ? null : until.toInstant(),
                     rs.getObject("approved_change_ref", UUID.class), rs.getString("reason"),
@@ -431,7 +431,7 @@ public class DiscountDraftMasterRepository {
         var checks = (OperationalPolicy.Choices) values.get(DiscountPolicy.FIELD_REQUIRED_CHECKS);
         return new EffectivePreview(definitionId, code, kind.name(), branchId, membershipId, operationCode,
             eventTime, databaseTime, orgRevisionId, appliedOverride, appliedOverride != null ? "OVERRIDDEN" : "INHERITED",
-            mode.name(), maxVal.amount(), maxOverride, maxVal.unit(), modes.items(), checks.items(),
+            mode.name(), plain(maxVal.amount()), plain(maxOverride), maxVal.unit(), modes.items(), checks.items(),
             List.copyOf(sources), nextChange);
     }
 
@@ -459,7 +459,7 @@ public class DiscountDraftMasterRepository {
         return new Revision(revId, rs.getObject("definition_id", UUID.class), rs.getString("code"),
             rs.getString("kind"), rs.getObject("branch_id", UUID.class), rs.getLong("revision"),
             rs.getString("name"), rs.getBoolean("active"), rs.getObject("parent_revision", UUID.class),
-            rs.getBigDecimal("max_value"), rs.getBigDecimal("max_override_value"),
+            plain(rs.getBigDecimal("max_value")), plain(rs.getBigDecimal("max_override_value")),
             rs.getString("unit"), rs.getString("override_mode"),
             rs.getBoolean("requires_reason"), rs.getBoolean("requires_approval_ref"),
             rs.getBoolean("allow_manual_entry"), rs.getTimestamp("effective_from").toInstant(),
@@ -472,6 +472,10 @@ public class DiscountDraftMasterRepository {
         Array arr = rs.getArray(col);
         if (arr == null) return Set.of();
         return Set.copyOf(Arrays.asList((String[]) arr.getArray()));
+    }
+
+    private static String plain(BigDecimal value) {
+        return value == null ? null : value.toPlainString();
     }
 
     private static String escapeLike(String raw) {

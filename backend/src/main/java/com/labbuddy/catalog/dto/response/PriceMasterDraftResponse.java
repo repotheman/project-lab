@@ -1,12 +1,11 @@
 package com.labbuddy.catalog.dto.response;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** HTTP response DTOs for draft-only Price Master endpoints (distinct from V21 PriceDraftResponse). */
+/** HTTP response DTOs for draft-only Price Master endpoints (distinct from V21 PriceDraftResponse). Monetary fields serialize as plain strings. */
 public final class PriceMasterDraftResponse {
     private PriceMasterDraftResponse() {}
 
@@ -32,7 +31,7 @@ public final class PriceMasterDraftResponse {
                                 String name, String groupLabel, long sourceRevision) {}
 
     public record DiffRow(String itemKind, UUID itemRevision, String itemCode, String itemName,
-                          BigDecimal previousAmount, BigDecimal proposedAmount, String action) {}
+                          String previousAmount, String proposedAmount, String action) {}
 
     public record BulkPreview(UUID listId, long baseRevision, long nextRevision,
                               boolean overlapDetected, List<UUID> overlappingListIds,
@@ -40,8 +39,8 @@ public final class PriceMasterDraftResponse {
 
     public record InheritedEntry(String itemKind, UUID itemId, String itemCode, String itemName,
                                  String departmentName, UUID itemRevision, String currency,
-                                 UUID parentRevision, BigDecimal organizationAmount,
-                                 UUID branchRevision, BigDecimal branchAmount,
+                                 UUID parentRevision, String organizationAmount,
+                                 UUID branchRevision, String branchAmount,
                                  Instant orgEffectiveFrom, Instant orgEffectiveUntil,
                                  Instant branchEffectiveFrom, Instant branchEffectiveUntil,
                                  String inheritanceStatus) {}

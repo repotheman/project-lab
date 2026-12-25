@@ -111,7 +111,34 @@ export const utcTimestampSchema = z
   .string()
   .trim()
   .regex(UTC_INSTANT_REGEX, 'Use UTC ISO format YYYY-MM-DDTHH:mm:ssZ (up to 6 fractional digits).')
-  .refine(value => Number.isFinite(Date.parse(value)), 'Invalid UTC date/time.');
+  .refine(isValidUtcInstant, 'Invalid UTC date/time.');
+
+/** Current UTC timestamp truncated to whole seconds (YYYY-MM-DDTHH:MM:SSZ). */
+export function currentUtcIso(now: Date = new Date()): string {
+  return now.toISOString().replace(/\.\d{3}Z$/, 'Z');
+}
+
+/** Validates real UTC calendar date and clock time (rejects rollover dates like Feb 30). */
+export function isValidUtcInstant(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,6}))?Z$/.exec(value.trim());
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  if (month < 1 || month > 12 || day < 1 || hour > 23 || minute > 59 || second > 59) return false;
+  const check = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  return (
+    check.getUTCFullYear() === year &&
+    check.getUTCMonth() === month - 1 &&
+    check.getUTCDate() === day &&
+    check.getUTCHours() === hour &&
+    check.getUTCMinutes() === minute &&
+    check.getUTCSeconds() === second
+  );
+}
 
 export const scheduleCreateSchema = z.object({
   code: z

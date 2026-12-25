@@ -1,5 +1,7 @@
 # Architecture decision register
 
+The product owner approved the Phase 6 Reception Decisions A–E for isolated engineering. ADR-17 atomic booking and ADR-34 bounded assignment continue to govern. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 A = approved baseline decision or constraint for this assignment under [AGENTS](../AGENTS.md) and explicit instructions. It does not signify production approval or change the proposed status of [system design](SYSTEM_DESIGN.md). P = proposed detail awaiting [decision](OPEN_QUESTIONS.md). Record owner, evidence, review date and superseding ADR before changing status.
 
 ADR and title | Status | Context | Decision | Alternative considered | Advantage | Disadvantage | Consequence | Reconsider when

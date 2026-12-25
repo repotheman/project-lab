@@ -54,7 +54,11 @@ public class ApiErrors {
         ProblemDetail body = problem(status);
         if (error instanceof org.springframework.web.server.ResponseStatusException rse
                 && rse.getReason() != null
-                && java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN").contains(rse.getReason())) {
+                && java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
+                    "REFERENCE_INTERVAL_OVERLAP", "FORMULA_MISSING_INPUT", "FORMULA_UNEXPECTED_INPUT",
+                    "FORMULA_ZERO_DIVISOR", "FORMULA_INEXACT_DIVISION", "FORMULA_PRECISION",
+                    "RECEPTION_SELECTION_UNAVAILABLE", "RECEPTION_DUPLICATE_SELECTION",
+                    "RECEPTION_OVERLAPPING_SELECTION", "RECEPTION_TOO_MANY_COMPONENTS").contains(rse.getReason())) {
             body.setProperty("code", rse.getReason());
         }
         return body;

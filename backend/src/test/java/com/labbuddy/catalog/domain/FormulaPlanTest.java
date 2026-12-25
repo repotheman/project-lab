@@ -58,6 +58,20 @@ class FormulaPlanTest {
                 new Parameter(UUID.randomUUID(),"T",kind,null,null),calc("A",SCALAR,"[T]"))));
     }
 
+    @Test void previewIdentifiesRequiredInputsAndReturnsExactDecimalStrings() {
+        var doubled=calc("D","fixture","[X-1] + [X-1]");
+        var ratio=calc("R",SCALAR,"[D] / [X-1]");
+        var plan=compile(scope,List.of(ratio,doubled,raw));
+        assertEquals(List.of(new PreviewParameter("X-1","fixture",List.of())),plan.preview(null).inputs());
+        assertEquals(List.of(new PreviewParameter("D","fixture",List.of("X-1")),
+            new PreviewParameter("R",SCALAR,List.of("D","X-1"))),plan.preview(null).outputs());
+        assertEquals("2.5000",plan.preview(Map.of("X-1","1.2500")).values().get("D"));
+        rejected(MISSING_INPUT,()->plan.preview(Map.of()));
+        rejected(UNEXPECTED_INPUT,()->plan.preview(Map.of("X-1","1","D","2")));
+        rejected(PRECISION,()->plan.preview(Map.of("X-1","1e1")));
+        rejected(ZERO_DIVISOR,()->plan.preview(Map.of("X-1","0")));
+    }
+
     @ParameterizedTest
     @ValueSource(strings={"", " ", "1+","()","1 2","[not-valid]","1e4","NaN","1.2.3","abs(2)",
         "1;2","1/ /2","1^2","[X-1","[ ]","1\u0000","2(3)"})

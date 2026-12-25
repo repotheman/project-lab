@@ -7,12 +7,20 @@ import { Credentials, Reset } from './credentials';
 import { Selection } from './selection';
 import { Button } from '@/components/ui/button';
 import { Patients } from '../patient/patients';
+import { Reception } from '../reception/reception';
 import { Catalog } from '../catalog/catalog';
+import { ParameterMaster } from '../catalog/drafts/parameter-master';
+import { ReferenceRangeMaster } from '../catalog/drafts/reference-master';
+import { SpecimenMaster } from '../catalog/drafts/specimen-master';
+import { ContainerMaster } from '../catalog/drafts/container-master';
+import { TurnaroundSettings } from '../catalog/turnaround-settings';
 import { MastersWorkspace } from '../masters/masters-workspace';
 import type { MasterAreaId } from '../masters/types';
 import { LivePriceMaster } from '../price-draft-preview/live-price-master';
 import { LivePackageMaster } from '../package-draft-preview/live-package-master';
+import { ClinicalProfileMaster } from '../package-draft-preview/clinical-profile-master';
 import { LiveDiscountMaster } from '../discount-draft-preview/live-discount-master';
+import { BillingSettings } from '../billing-settings/billing-settings';
 import { Administration } from '../organization/administration';
 import type { Section } from '../organization/api';
 
@@ -42,22 +50,41 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   onSessionUpdate: (next: Session) => void;
 }) {
   const [patients,setPatients]=useState(false);
-  const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'>();
+  const [reception,setReception]=useState(false);
+  const [receptionSettings,setReceptionSettings]=useState(false);
+  const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'|'parameters'|'references'|'specimens'|'containers'|'turnaround-time'|'settings-hub'|'billing-config'>();
+  const [packageTab,setPackageTab]=useState<'packages'|'profiles'>('packages');
+  const [billingTab,setBillingTab]=useState<'discounts'|'settings'>('discounts');
   const [admin,setAdmin]=useState(false);
   const [section,setSection]=useState<Section>();
   const scope = session.scopes.find(s => s.branchId === session.branchId && s.membershipId === session.membershipId);
   const hasPerm=(code:string)=>Boolean(scope&&(scope.permissions.includes(code)||(scope.organizationPermissions??[]).includes(code)));
   const hasOrg=(code:string)=>Boolean(scope&&(scope.organizationPermissions??[]).includes(code));
   const hasBranch=(code:string)=>Boolean(scope&&scope.permissions.includes(code));
+  const canReadDiscount=hasPerm('discount.read');
+  const canReadBillingSettings=hasPerm('billing.settings.read')||hasPerm('billing.settings.manage');
+  const canReadTurnaround=hasPerm('turnaround.read')||hasPerm('turnaround.manage');
   const allowedMasterAreas:MasterAreaId[]=[];
   if (hasPerm('catalog.read')) allowedMasterAreas.push('departments','tests');
+  if (hasOrg('catalog.read') && hasOrg('catalog.manage')) allowedMasterAreas.push('parameters','specimens');
   if (hasPerm('package.read')) allowedMasterAreas.push('packages');
   if (hasPerm('price.read')) allowedMasterAreas.push('rates');
-  if (hasPerm('discount.read')) allowedMasterAreas.push('billing-settings');
+  if (canReadDiscount || canReadBillingSettings) allowedMasterAreas.push('billing-settings');
+  if (canReadTurnaround) allowedMasterAreas.push('turnaround-time');
   const result = useQuery({
     queryKey: ['workspace', session.userId, scope?.organizationId, scope?.branchId,
       scope?.authorizationVersion, session.contextRevision],
     queryFn: ({ signal }) => workspace(session.contextRevision, signal),
+    placeholderData: (prev, prevQuery) => {
+      const k = prevQuery?.queryKey;
+      return k &&
+        k[1] === session.userId &&
+        k[2] === scope?.organizationId &&
+        k[3] === scope?.branchId &&
+        k[4] === scope?.authorizationVersion
+        ? prev
+        : undefined;
+    },
     gcTime: 0,
   });
   if (result.isPending) return <p role="status">Checking branch access…</p>;
@@ -76,7 +103,15 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
       <h1>{result.data.branchName}</h1>
       <p className="text-muted-foreground">Signed in as {scope.displayName}</p>
     </header>
-    {catalog==='masters' ? <>
+    {reception && receptionSettings && canReadBillingSettings ? <>
+      <button onClick={()=>setReceptionSettings(false)}>Back to Reception</button>
+      <BillingSettings key={`${scope.membershipId}:${scope.branchId}`}
+        branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
+        canManageOrg={hasOrg('billing.settings.manage')} canManageBranch={hasBranch('billing.settings.manage')}
+        onSessionUpdate={onSessionUpdate} onAccessLoss={()=>location.reload()}/>
+    </> : reception ? <Reception key={session.contextRevision} revision={session.contextRevision}
+      permissions={scope.permissions} close={()=>setReception(false)}
+      openSettings={canReadBillingSettings ? ()=>setReceptionSettings(true) : undefined}/> : catalog==='masters' ? <>
       <button onClick={()=>setCatalog(undefined)}>Back to workspace</button>
       <MastersWorkspace key={session.contextRevision} status="ready"
         context={{organizationId:scope.organizationId,organizationName:scope.organizationName,
@@ -84,10 +119,59 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
           authorityVersion:scope.authorizationVersion}}
         allowedAreaIds={allowedMasterAreas}
         onSelectArea={area=>{
-          if(area==='departments'||area==='tests'||area==='rates'||area==='packages'||area==='billing-settings'){
+          if(area==='departments'||area==='tests'||area==='rates'||area==='packages'||area==='billing-settings'||area==='parameters'||area==='specimens'||area==='turnaround-time'){
+            if(area==='packages') setPackageTab('packages');
+            if(area==='billing-settings') setBillingTab(canReadDiscount?'discounts':'settings');
             setCatalog(area);
           }
         }} />
+    </> : catalog==='settings-hub' ? <section className="space-y-4">
+      <button onClick={()=>setCatalog(undefined)}>Back to workspace</button>
+      <h2 className="text-xl font-semibold">Settings</h2>
+      <div className="flex flex-wrap gap-3">
+        {hasBranch('organization.read') && <button className="rounded border border-border px-3 py-2 text-sm font-semibold"
+          onClick={()=>{setSection('organization');setCatalog(undefined);setAdmin(true);}}>Laboratory settings</button>}
+        {hasBranch('branch.read') && <button className="rounded border border-border px-3 py-2 text-sm font-semibold"
+          onClick={()=>{setSection('branches');setCatalog(undefined);setAdmin(true);}}>Branch settings</button>}
+        {canReadTurnaround && <button className="rounded border border-border px-3 py-2 text-sm font-semibold"
+          onClick={()=>setCatalog('turnaround-time')}>Turnaround settings</button>}
+        {canReadBillingSettings && <button className="rounded border border-border px-3 py-2 text-sm font-semibold"
+          onClick={()=>{setBillingTab('settings');setCatalog('billing-config');}}>Billing settings</button>}
+      </div>
+    </section> : catalog==='parameters' || catalog==='references' ? <>
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+        <button className={catalog==='parameters'?'font-semibold underline':''} onClick={()=>setCatalog('parameters')}>Parameters</button>
+        <button className={catalog==='references'?'font-semibold underline':''} onClick={()=>setCatalog('references')}>Reference Ranges</button>
+      </div>
+      {catalog==='parameters'
+        ? <ParameterMaster key={session.contextRevision} revision={session.contextRevision} onClose={()=>setCatalog('masters')} />
+        : <ReferenceRangeMaster key={session.contextRevision} revision={session.contextRevision} onClose={()=>setCatalog('masters')} />}
+    </> : catalog==='specimens' || catalog==='containers' ? <>
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+        <button className={catalog==='specimens'?'font-semibold underline':''} onClick={()=>setCatalog('specimens')}>Specimens</button>
+        <button className={catalog==='containers'?'font-semibold underline':''} onClick={()=>setCatalog('containers')}>Containers</button>
+      </div>
+      {catalog==='specimens'
+        ? <SpecimenMaster key={session.contextRevision} revision={session.contextRevision} onClose={()=>setCatalog('masters')} />
+        : <ContainerMaster key={session.contextRevision} revision={session.contextRevision} onClose={()=>setCatalog('masters')} />}
+    </> : catalog==='turnaround-time' ? <>
+      <div className="flex flex-wrap gap-3">
+        <button onClick={()=>setCatalog('masters')}>← Masters</button>
+        <button onClick={()=>setCatalog('settings-hub')}>← Settings</button>
+        <button onClick={()=>setCatalog(undefined)}>Back to workspace</button>
+      </div>
+      <TurnaroundSettings key={session.contextRevision} branchId={scope.branchId} branchName={scope.branchName}
+        revision={session.contextRevision} canManageOrg={hasOrg('turnaround.manage')}
+        canManageBranch={hasBranch('turnaround.manage')} onAccessLoss={()=>location.reload()} />
+    </> : catalog==='billing-config' ? <>
+      <div className="flex flex-wrap gap-3">
+        <button onClick={()=>setCatalog('settings-hub')}>← Settings</button>
+        <button onClick={()=>setCatalog(undefined)}>Back to workspace</button>
+      </div>
+      <BillingSettings key={`${scope.membershipId}:${scope.branchId}`} branchId={scope.branchId} branchName={scope.branchName}
+        revision={session.contextRevision} canManageOrg={hasOrg('billing.settings.manage')}
+        canManageBranch={hasBranch('billing.settings.manage')} onSessionUpdate={onSessionUpdate}
+        onAccessLoss={()=>location.reload()} />
     </> : catalog==='rates' ? <>
       <div className="flex flex-wrap gap-3">
         <button onClick={()=>setCatalog('masters')}>← Masters</button>
@@ -102,18 +186,34 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
         <button onClick={()=>setCatalog('masters')}>← Masters</button>
         <button onClick={()=>setCatalog(undefined)}>Back to workspace</button>
       </div>
-      <LivePackageMaster key={session.contextRevision} organizationName={scope.organizationName}
-        revision={session.contextRevision} canManageOrg={hasOrg('package.manage')}
-        canReadPrices={hasPerm('price.read')} onAccessLoss={()=>location.reload()} />
+      <div className="flex flex-wrap gap-3 border-b border-border pb-2 text-sm">
+        <button className={packageTab==='packages'?'font-semibold underline':''} onClick={()=>setPackageTab('packages')}>Commercial Packages</button>
+        <button className={packageTab==='profiles'?'font-semibold underline':''} onClick={()=>setPackageTab('profiles')}>Clinical Profiles</button>
+      </div>
+      {packageTab==='packages'
+        ? <LivePackageMaster key={session.contextRevision} organizationName={scope.organizationName}
+            revision={session.contextRevision} canManageOrg={hasOrg('package.manage')}
+            canReadPrices={hasPerm('price.read')} onAccessLoss={()=>location.reload()} />
+        : <ClinicalProfileMaster key={session.contextRevision} revision={session.contextRevision}
+            canManageOrg={hasOrg('package.manage')} onAccessLoss={()=>location.reload()} />}
     </> : catalog==='billing-settings' ? <>
       <div className="flex flex-wrap gap-3">
         <button onClick={()=>setCatalog('masters')}>← Masters</button>
         <button onClick={()=>setCatalog(undefined)}>Back to workspace</button>
       </div>
-      <LiveDiscountMaster key={session.contextRevision} organizationName={scope.organizationName}
-        branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
-        canManageOrg={hasOrg('discount.manage')} canManageBranch={hasBranch('discount.manage')}
-        onAccessLoss={()=>location.reload()} />
+      <div className="flex flex-wrap gap-3 border-b border-border pb-2 text-sm">
+        {canReadDiscount && <button className={billingTab==='discounts'?'font-semibold underline':''} onClick={()=>setBillingTab('discounts')}>Discount Master</button>}
+        {canReadBillingSettings && <button className={billingTab==='settings'?'font-semibold underline':''} onClick={()=>setBillingTab('settings')}>Billing Settings</button>}
+      </div>
+      {(billingTab==='settings' || !canReadDiscount) && canReadBillingSettings
+        ? <BillingSettings key={`${scope.membershipId}:${scope.branchId}`} branchId={scope.branchId} branchName={scope.branchName}
+            revision={session.contextRevision} canManageOrg={hasOrg('billing.settings.manage')}
+            canManageBranch={hasBranch('billing.settings.manage')} onSessionUpdate={onSessionUpdate}
+            onAccessLoss={()=>location.reload()} />
+        : <LiveDiscountMaster key={session.contextRevision} organizationName={scope.organizationName}
+            branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
+            canManageOrg={hasOrg('discount.manage')} canManageBranch={hasBranch('discount.manage')}
+            onAccessLoss={()=>location.reload()} />}
     </> : catalog ? <Catalog key={session.contextRevision} initialTab={catalog} permissions={scope.permissions}
       organizationPermissions={scope.organizationPermissions ?? []} revision={session.contextRevision}
       close={()=>setCatalog(undefined)}/> : patients ? <Patients key={session.contextRevision} permissions={scope.permissions} revision={session.contextRevision} close={()=>setPatients(false)}/> : admin ? <Administration scope={scope} revision={session.contextRevision} selected={section}
@@ -123,11 +223,15 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
         <button onClick={()=>setAdmin(true)}>Administration</button>}
       {scope.permissions.some(code=>['patient.read','patient.create','doctor.manage'].includes(code)) &&
         <button onClick={()=>setPatients(true)}>Patients</button>}
+      {['estimate.create','estimate.read','order.create'].some(hasBranch) &&
+        <button onClick={()=>setReception(true)}>Reception</button>}
       {(scope.permissions.includes('catalog.read') ||
         (scope.organizationPermissions ?? []).some(code=>['catalog.read','catalog.manage'].includes(code))) &&
         <button onClick={()=>setCatalog('departments')}>Catalog</button>}
       {allowedMasterAreas.length > 0 &&
         <button onClick={()=>setCatalog('masters')}>Masters</button>}
+      {(hasBranch('organization.read') || hasBranch('branch.read') || canReadTurnaround || canReadBillingSettings) &&
+        <button onClick={()=>setCatalog('settings-hub')}>Settings</button>}
       <a href="/">System status</a>
       {session.scopes.length > 1 && <button onClick={onChange}>Change location</button>}
     </nav>}

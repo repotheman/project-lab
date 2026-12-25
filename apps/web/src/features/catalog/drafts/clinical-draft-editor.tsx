@@ -7,6 +7,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   DraftApiError,
   appendClinicalDraft,
+  compareClinicalDrafts,
   fetchDraftHistory,
   formatDraftError,
   isAccessLossError,
@@ -14,11 +15,16 @@ import {
 } from './api';
 import { DraftSnapshotView, formatUtcTimestamp } from './draft-snapshot-view';
 import { ParameterEditor } from './parameter-editor';
+import { listParameters } from './parameter-api';
+import { FormulaPreview } from './formula-preview';
+import { listSpecimens } from './specimen-api';
+import { listContainers } from './container-api';
 import {
   blankDraftForm,
   clinicalDraftFormSchema,
   emptyParameter,
   fromDraftRecord,
+  parameterForm,
   toCreateDraftPayload,
   type ClinicalDraftFormValues,
 } from './schema';
@@ -74,6 +80,13 @@ export function ClinicalDraftEditor({
   const [accessLost, setAccessLost] = useState(false);
   const [notice, setNotice] = useState('');
   const [errorText, setErrorText] = useState('');
+  const [parameterSearch, setParameterSearch] = useState<string | null>(null);
+  const [parameterPage, setParameterPage] = useState(0);
+  const [specimenSearch, setSpecimenSearch] = useState<string | null>(null);
+  const [specimenPage, setSpecimenPage] = useState(0);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [compareFrom, setCompareFrom] = useState(1);
+  const [compareTo, setCompareTo] = useState(2);
 
   const mountedRef = useRef(true);
   const contextEpochRef = useRef(0);
@@ -90,6 +103,28 @@ export function ClinicalDraftEditor({
 
   const parametersArray = useFieldArray({ control: form.control, name: 'parameters' });
   const specimensArray = useFieldArray({ control: form.control, name: 'specimens' });
+  const reusableSpecimens = useQuery({
+    queryKey: ['reusable-specimens', revision, specimenSearch, specimenPage],
+    enabled: isEligible && !accessLost && specimenSearch !== null, retry: false,
+    queryFn: ({ signal }) => listSpecimens(revision, specimenSearch ?? '', specimenPage, signal),
+  });
+  const reusableContainers = useQuery({
+    queryKey: ['reusable-containers', revision, 'picker'],
+    enabled: isEligible && !accessLost, retry: false,
+    queryFn: ({ signal }) => listContainers(revision, '', 0, signal),
+  });
+  const draftComparison = useQuery({
+    queryKey: ['catalog', 'drafts', revision, test.id, 'compare', compareFrom, compareTo],
+    enabled: isEligible && !accessLost && compareOpen && compareFrom >= 1 && compareTo >= 1,
+    retry: false,
+    queryFn: ({ signal }) => compareClinicalDrafts(revision, test.id, compareFrom, compareTo, signal),
+  });
+  const reusableParameters = useQuery({
+    queryKey: ['reusable-parameters', revision, parameterSearch, parameterPage],
+    enabled: isEligible && !accessLost && parameterSearch !== null,
+    retry: false,
+    queryFn: ({ signal }) => listParameters(revision, parameterSearch ?? '', '', parameterPage, signal),
+  });
 
   const abortPendingReload = useCallback(() => {
     if (reloadAbortRef.current) {
@@ -405,6 +440,32 @@ export function ClinicalDraftEditor({
     );
   };
 
+  const handleAdoptLatestPins = (record: ClinicalDraftRecord) => {
+    if (conflictActive || isReloadingConflict || saveMutation.isPending) return;
+    if (isDirty && !confirm('Replace your unsaved form edits with updated reusable revisions?')) return;
+    const base = fromDraftRecord(record);
+    const pins = record.pinSummary;
+    const nextParams = base.parameters.map(p => {
+      const pPin = pins?.parameters.find(x => x.key === p.code && x.hasNewerRevision);
+      const rPin = pins?.references.find(x => x.key === p.code && x.hasNewerRevision);
+      if (pPin) return { ...p, sourceRevision: pPin.latestRevisionId };
+      if (rPin) return { ...p, referenceSourceRevision: rPin.latestRevisionId };
+      return p;
+    });
+    const nextSpecs = base.specimens.map((sp, idx) => {
+      const sPin = pins?.specimens.find(x => x.key === String(idx) && x.hasNewerRevision);
+      const cPin = pins?.containers.find(x => x.key === String(idx) && x.hasNewerRevision);
+      if (sPin) return { ...sp, sourceRevision: sPin.latestRevisionId };
+      if (cPin) return { ...sp, containerSourceRevision: cPin.latestRevisionId };
+      return sp;
+    });
+    form.reset({ ...base, name: test.name, department: test.departmentId, reason: '', parameters: nextParams, specimens: nextSpecs });
+    retryRef.current = { digest: '', key: '' };
+    if (historyQuery.data) setBaseRevision(historyQuery.data.total);
+    setErrorText('');
+    setNotice('Loaded latest reusable parameter, reference, specimen, and container revisions into a new draft. Review and enter a reason to save.');
+  };
+
   const handleDiscardAndLoadBlank = () => {
     if (conflictActive || isReloadingConflict || saveMutation.isPending) return;
     if (isDirty && !confirm('Discard unsaved clinical draft edits?')) return;
@@ -663,7 +724,7 @@ export function ClinicalDraftEditor({
             </div>
           )}
 
-          {selectedSnapshot && (
+          {selectedSnapshot && <>
             <DraftSnapshotView
               record={selectedSnapshot}
               previous={displayedPage?.items.find(item =>
@@ -672,8 +733,76 @@ export function ClinicalDraftEditor({
               departments={departments}
               onClose={() => setSelectedSnapshot(null)}
               onCopy={() => handleCopySnapshot(selectedSnapshot)}
+              onAdoptLatest={() => handleAdoptLatestPins(selectedSnapshot)}
               copyDisabled={actionsLocked}
             />
+            {selectedSnapshot.definition.parameters.some(parameter => parameter.formula) &&
+              <FormulaPreview key={selectedSnapshot.id} revision={revision} testId={test.id} draftId={selectedSnapshot.id} />}
+          </>}
+          {displayedPage && displayedPage.total >= 2 && (
+            <div className="space-y-2 rounded-md border border-border bg-background p-3 text-xs">
+              <button
+                type="button"
+                className={SECONDARY_BUTTON_CLASS}
+                onClick={() => {
+                  if (!compareOpen) {
+                    setCompareFrom(Math.max(1, displayedPage.total - 1));
+                    setCompareTo(displayedPage.total);
+                  }
+                  setCompareOpen(!compareOpen);
+                }}
+              >
+                {compareOpen ? 'Hide revision comparison' : 'Compare two revisions'}
+              </button>
+              {compareOpen && (
+                <div className="space-y-2">
+                  <div className="flex flex-wrap gap-3">
+                    <label>From rev <input type="number" min={1} max={displayedPage.total} className={`${INPUT_CLASS} w-20`}
+                      value={compareFrom} onChange={e => setCompareFrom(Number(e.target.value) || 1)} /></label>
+                    <label>To rev <input type="number" min={1} max={displayedPage.total} className={`${INPUT_CLASS} w-20`}
+                      value={compareTo} onChange={e => setCompareTo(Number(e.target.value) || 1)} /></label>
+                  </div>
+                  {draftComparison.isPending && <p>Comparing revisions…</p>}
+                  {draftComparison.error && <p role="alert">{formatDraftError(draftComparison.error)}</p>}
+                  {draftComparison.data && (
+                    <div className="space-y-2">
+                      {draftComparison.data.headerChanges.length > 0 && (
+                        <div>
+                          <p className="font-semibold">Test metadata changes</p>
+                          <ul className="list-disc pl-5">
+                            {draftComparison.data.headerChanges.map((c, i) => (
+                              <li key={i}><strong>{c.field}</strong> ({c.change}): {c.previousValue ?? '—'} → {c.nextValue ?? '—'}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                      <div>
+                        <p className="font-semibold">Parameters</p>
+                        <ul className="list-disc pl-5">
+                          {draftComparison.data.parameters.filter(p => p.change !== 'UNCHANGED').map(p => (
+                            <li key={p.code}>
+                              <strong>{p.code}</strong> ({p.change})
+                              {p.fieldChanges.length > 0 && `: ${p.fieldChanges.map(f => `${f.field} (${f.previousValue ?? '—'} → ${f.nextValue ?? '—'})`).join('; ')}`}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="font-semibold">Specimens</p>
+                        <ul className="list-disc pl-5">
+                          {draftComparison.data.specimens.filter(sp => sp.change !== 'UNCHANGED').map(sp => (
+                            <li key={sp.material}>
+                              <strong>{sp.material}</strong> ({sp.change})
+                              {sp.fieldChanges.length > 0 && `: ${sp.fieldChanges.map(f => `${f.field} (${f.previousValue ?? '—'} → ${f.nextValue ?? '—'})`).join('; ')}`}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </section>
 
@@ -798,6 +927,29 @@ export function ClinicalDraftEditor({
                 ))}
               </div>
             )}
+            <button type="button" onClick={() => { setParameterSearch(parameterSearch === null ? '' : null); setParameterPage(0); }}>
+              {parameterSearch === null ? 'Choose reusable parameter' : 'Close reusable parameter picker'}
+            </button>
+            {parameterSearch !== null && <div className="space-y-2">
+              <label>Find reusable parameter <input type="search" maxLength={160} value={parameterSearch}
+                onChange={event => { setParameterSearch(event.target.value); setParameterPage(0); }} /></label>
+              {reusableParameters.isPending && <p>Loading reusable parameters…</p>}
+              {reusableParameters.error && <p role="alert">{formatDraftError(reusableParameters.error)}</p>}
+              {reusableParameters.data?.length === 0 && <p>No matching reusable parameters.</p>}
+              <ul>{reusableParameters.data?.map(item => <li key={item.id}>
+                <button type="button" disabled={parametersArray.fields.some(field => field.code === item.definition.code)}
+                  onClick={() => {
+                    parametersArray.append({ ...parameterForm(item.definition), sourceRevision: item.id });
+                    setParameterSearch(null);
+                  }}>
+                  Add {item.definition.code} · {item.definition.label} · revision #{item.revision}
+                </button>
+              </li>)}</ul>
+              <button type="button" disabled={parameterPage === 0}
+                onClick={() => setParameterPage(parameterPage - 1)}>Previous reusable parameters</button>{' '}
+              <button type="button" disabled={reusableParameters.data?.length !== 25}
+                onClick={() => setParameterPage(parameterPage + 1)}>Next reusable parameters</button>
+            </div>}
           </section>
 
           <section className="space-y-3">
@@ -813,7 +965,32 @@ export function ClinicalDraftEditor({
               >
                 Add specimen
               </button>
+              <button type="button" onClick={() => { setSpecimenSearch(specimenSearch === null ? '' : null); setSpecimenPage(0); }}>
+                {specimenSearch === null ? 'Choose reusable specimen' : 'Close specimen picker'}
+              </button>
             </div>
+            {specimenSearch !== null && <div>
+              <label>Find reusable specimen <input type="search" maxLength={160} value={specimenSearch}
+                onChange={event => { setSpecimenSearch(event.target.value); setSpecimenPage(0); }} /></label>
+              {reusableSpecimens.isPending && <p>Loading specimen drafts…</p>}
+              {reusableSpecimens.error && <p role="alert">{formatDraftError(reusableSpecimens.error)}</p>}
+              {reusableSpecimens.data?.length === 0 && <p>No matching specimens.</p>}
+              <ul>{reusableSpecimens.data?.map(item => <li key={item.id}>
+                <button type="button" disabled={specimensArray.fields.some(field => field.sourceRevision === item.id)}
+                  onClick={() => {
+                    const spec = item.definition;
+                    specimensArray.append({ material: spec.material, instructions: spec.instructions ?? '',
+                      container: spec.container ?? '', quantity: spec.quantity ?? '', quantityUnit: spec.quantityUnit ?? '',
+                      handling: spec.handling ?? '', sourceRevision: item.id });
+                    setSpecimenSearch(null);
+                  }}>
+                  Add specimen {item.code} · {item.definition.material} · revision #{item.revision}
+                </button>
+              </li>)}</ul>
+              <button type="button" disabled={!specimenPage} onClick={() => setSpecimenPage(specimenPage - 1)}>Previous specimen matches</button>{' '}
+              <button type="button" disabled={reusableSpecimens.data?.length !== 25}
+                onClick={() => setSpecimenPage(specimenPage + 1)}>Next specimen matches</button>
+            </div>}
             {specimensArray.fields.length === 0 ? (
               <p className="rounded border border-border bg-background p-3 text-xs text-muted-foreground">
                 No specimen metadata added.
@@ -829,6 +1006,7 @@ export function ClinicalDraftEditor({
                         <input
                           className={INPUT_CLASS}
                           placeholder="Specimen material description"
+                          readOnly={!!field.sourceRevision}
                           disabled={saveMutation.isPending}
                           aria-invalid={!!specErr?.material}
                           {...form.register(`specimens.${sIdx}.material`)}
@@ -840,25 +1018,49 @@ export function ClinicalDraftEditor({
                       <div className="flex items-end gap-2">
                         <label className="grid flex-1 gap-1 text-sm">
                           Collection quantity
-                          <input className={INPUT_CLASS} inputMode="decimal" disabled={saveMutation.isPending} {...form.register(`specimens.${sIdx}.quantity`)} />
+                          <input className={INPUT_CLASS} inputMode="decimal" readOnly={!!field.sourceRevision} disabled={saveMutation.isPending} {...form.register(`specimens.${sIdx}.quantity`)} />
                           {specErr?.quantity && <span role="alert">{specErr.quantity.message}</span>}
                         </label>
                         <label className="grid flex-1 gap-1 text-sm">
                           Quantity unit
-                          <input className={INPUT_CLASS} disabled={saveMutation.isPending} {...form.register(`specimens.${sIdx}.quantityUnit`)} />
+                          <input className={INPUT_CLASS} readOnly={!!field.sourceRevision} disabled={saveMutation.isPending} {...form.register(`specimens.${sIdx}.quantityUnit`)} />
                         </label>
+                        {!field.sourceRevision && (reusableContainers.data?.length ?? 0) > 0 && (
+                          <label className="grid flex-1 gap-1 text-sm">
+                            Reusable container
+                            <select className={INPUT_CLASS} disabled={saveMutation.isPending}
+                              value={form.watch(`specimens.${sIdx}.containerSourceRevision`) ?? ''}
+                              onChange={e => {
+                                const cid = e.target.value;
+                                form.setValue(`specimens.${sIdx}.containerSourceRevision`, cid || undefined, { shouldDirty: true });
+                                const picked = reusableContainers.data?.find(c => c.id === cid);
+                                if (picked) form.setValue(`specimens.${sIdx}.container`, picked.definition.name, { shouldDirty: true });
+                              }}>
+                              <option value="">None (free text)</option>
+                              {reusableContainers.data?.map(c => (
+                                <option key={c.id} value={c.id}>{c.code} · {c.definition.name} #{c.revision}</option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
                         <label className="grid flex-1 gap-1 text-sm">
                           Container (optional)
-                          <input className={INPUT_CLASS} disabled={saveMutation.isPending} {...form.register(`specimens.${sIdx}.container`)} />
+                          <input className={INPUT_CLASS} readOnly={!!field.sourceRevision} disabled={saveMutation.isPending} {...form.register(`specimens.${sIdx}.container`)} />
                         </label>
                         <label className="grid flex-1 gap-1 text-sm">
                           <span>Instructions (optional)</span>
                           <input
                             className={INPUT_CLASS}
                             placeholder="Draft collection/handling notes"
+                            readOnly={!!field.sourceRevision}
                             disabled={saveMutation.isPending}
                             {...form.register(`specimens.${sIdx}.instructions`)}
                           />
+                        </label>
+                        <label className="grid flex-1 gap-1 text-sm">
+                          Handling notes
+                          <input className={INPUT_CLASS} readOnly={!!field.sourceRevision} disabled={saveMutation.isPending}
+                            {...form.register(`specimens.${sIdx}.handling`)} />
                         </label>
                         <button
                           type="button"
@@ -885,7 +1087,14 @@ export function ClinicalDraftEditor({
             <input className={INPUT_CLASS} {...form.register('endEvent')} />
           </label>
           <label className="grid gap-1 text-sm">
-            Target minutes
+            Turnaround duration unit
+            <select className={INPUT_CLASS} {...form.register('timingUnit')}>
+              <option value="minutes">Minutes</option>
+              <option value="hours">Hours</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            Target {form.watch('timingUnit') || 'minutes'}
             <input className={INPUT_CLASS} inputMode="numeric" {...form.register('minutes')} />
             {form.formState.errors.minutes && <span role="alert">{form.formState.errors.minutes.message}</span>}
           </label>

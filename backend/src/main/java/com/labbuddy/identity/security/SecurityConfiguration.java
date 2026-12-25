@@ -38,11 +38,49 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST,"/api/v1/context","/api/v1/auth/lock",
                     "/api/v1/auth/unlock","/api/v1/auth/reauth").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/patients/{id}","/api/v1/doctors").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/reception/catalog","/api/v1/reception/estimates",
+                    "/api/v1/reception/estimates/{id}/revisions").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/reception/estimates",
+                    "/api/v1/reception/estimates/{id}/revisions","/api/v1/reception/estimates/{id}/cancel",
+                    "/api/v1/reception/booking-preview").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/patients","/api/v1/patients/search","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/patients/{id}").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()
-                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/tests/{id}/drafts").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/tests/{id}/drafts","/api/v1/catalog/tests/{id}/drafts/compare").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/parameters",
+                    "/api/v1/catalog/parameters/{id}/revisions","/api/v1/catalog/parameters/{id}/usage",
+                    "/api/v1/catalog/parameters/{id}/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/parameters",
+                    "/api/v1/catalog/parameters/{id}/revisions").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/references",
+                    "/api/v1/catalog/references/{id}/revisions","/api/v1/catalog/references/{id}/impact",
+                    "/api/v1/catalog/references/{id}/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/references",
+                    "/api/v1/catalog/references/{id}/revisions").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/specimens",
+                    "/api/v1/catalog/specimens/{id}/revisions","/api/v1/catalog/specimens/{id}/usage",
+                    "/api/v1/catalog/specimens/{id}/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/specimens",
+                    "/api/v1/catalog/specimens/{id}/revisions").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/containers",
+                    "/api/v1/catalog/containers/{id}/revisions","/api/v1/catalog/containers/{id}/usage",
+                    "/api/v1/catalog/containers/{id}/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/containers",
+                    "/api/v1/catalog/containers/{id}/revisions").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/turnaround-settings",
+                    "/api/v1/catalog/turnaround-settings/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/turnaround-settings/organization",
+                    "/api/v1/catalog/turnaround-settings/branch",
+                    "/api/v1/catalog/turnaround-settings/branch/restore").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/billing/settings",
+                    "/api/v1/billing/settings/compare").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/billing/settings/organization",
+                    "/api/v1/billing/settings/branch",
+                    "/api/v1/billing/settings/branch/restore",
+                    "/api/v1/billing/settings/simulate").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/drafts").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/catalog/tests/{id}/drafts/{draftId}/formula-preview").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/drafts/{draftId}/formula-preview").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/duplicate").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/catalog/departments/{id}","/api/v1/catalog/tests/{id}").authenticated()
@@ -55,9 +93,11 @@ class SecurityConfiguration {
                     "/api/v1/catalog/price-drafts/compare",
                     "/api/v1/catalog/package-drafts",
                     "/api/v1/catalog/package-drafts/available-tests",
+                    "/api/v1/catalog/package-drafts/available-parameters",
                     "/api/v1/catalog/package-drafts/{groupId}/history",
                     "/api/v1/catalog/package-drafts/revisions/{revisionId}/preview",
                     "/api/v1/catalog/package-drafts/{groupId}/diff",
+                    "/api/v1/catalog/package-drafts/{groupId}/profile-diff",
                     "/api/v1/billing/discount-drafts",
                     "/api/v1/billing/discount-drafts/branches",
                     "/api/v1/billing/discount-drafts/restrictions",
@@ -78,7 +118,27 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.PATCH,
                     "/api/v1/catalog/price-drafts/categories/{id}",
                     "/api/v1/catalog/price-drafts/schedules/{listId}",
-                    "/api/v1/catalog/package-drafts/{groupId}").authenticated()
+                    "/api/v1/catalog/package-drafts/{groupId}",
+                    "/api/v1/access/roles/{roleId}/active").authenticated()
+                .requestMatchers(HttpMethod.GET,
+                    "/api/v1/access/permissions",
+                    "/api/v1/access/assignment-scopes",
+                    "/api/v1/access/roles",
+                    "/api/v1/access/roles/{roleId}/impact",
+                    "/api/v1/access/employees/{employeeId}/effective",
+                    "/api/v1/access/history").authenticated()
+                .requestMatchers(HttpMethod.POST,
+                    "/api/v1/access/roles",
+                    "/api/v1/access/roles/copy",
+                    "/api/v1/access/employees/{employeeId}/branches",
+                    "/api/v1/access/employees/{employeeId}/grants",
+                    "/api/v1/access/grants/{grantId}/revoke",
+                    "/api/v1/access/employees/{employeeId}/restrictions",
+                    "/api/v1/access/restrictions/{restrictionId}/remove").authenticated()
+                .requestMatchers(HttpMethod.PUT,
+                    "/api/v1/access/roles/{roleId}",
+                    "/api/v1/access/employees/{employeeId}/branch-roles",
+                    "/api/v1/access/employees/{employeeId}/org-roles").authenticated()
                 .anyRequest().denyAll())
             .addFilterBefore(new OriginCheck(errors),CsrfFilter.class)
             .addFilterBefore(new TicketFilter(sessions,errors),AnonymousAuthenticationFilter.class)

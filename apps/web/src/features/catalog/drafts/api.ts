@@ -4,7 +4,7 @@ import {
   clinicalDraftResponseSchema,
   draftPageResponseSchema,
 } from './schema';
-import type { ClinicalDraftRecord, CreateClinicalDraftPayload, DraftPage } from './types';
+import type { ClinicalDraftComparison, ClinicalDraftRecord, CreateClinicalDraftPayload, DraftPage } from './types';
 
 const EXACT_DECIMAL_KEYS = new Set(['lower', 'upper']);
 
@@ -137,4 +137,28 @@ export async function appendClinicalDraft(
   const rawText = await response.text();
   const parsed = parseJsonPreservingDecimalFields(rawText, EXACT_DECIMAL_KEYS);
   return clinicalDraftResponseSchema.parse(parsed);
+}
+
+export async function compareClinicalDrafts(
+  revision: string,
+  testId: string,
+  from: number,
+  to: number,
+  signal?: AbortSignal,
+): Promise<ClinicalDraftComparison> {
+  const response = await fetch(
+    `/api/v1/catalog/tests/${encodeURIComponent(testId)}/drafts/compare?from=${from}&to=${to}`,
+    {
+      method: 'GET',
+      cache: 'no-store',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: { 'X-Context-Revision': revision },
+      signal: signal ?? AbortSignal.timeout(20000),
+    },
+  );
+  if (!response.ok) {
+    throw new DraftApiError(response.status, await readSafeProblemCode(response));
+  }
+  return (await response.json()) as ClinicalDraftComparison;
 }
