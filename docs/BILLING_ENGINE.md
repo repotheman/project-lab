@@ -4,7 +4,7 @@ The Phase 7 synthetic ledger uses branch-scoped immutable documents, invoice eve
 
 Phase 6 compares exact saved and proposed price revisions. Explicit adoption creates a new draft revision. Existing rates and discount configuration are summarized in the [Phase 7 readiness inventory](PHASE_7_READINESS.md). Q22 and operational financial semantics remain gated.
 
-Phase 6 draft enquiries store synthetic test selections and exact configuration revisions. Protected Billing Settings can store proposed validity and document metadata under its existing inheritance rules. Q22 and Phase 7 issuance remain open.
+Phase 6 draft enquiries store synthetic test selections and exact configuration revisions. Protected Billing Settings can store proposed validity and document metadata under its existing inheritance rules. [Phase 7](PHASE_7_BILLING.md) completed isolated synthetic issuance through V53. Q22 and operational issuance remain open.
 
 Canonical proposed financial rules for [booking and ledger commands](API_SPECIFICATION.md). The PRD requires decimal arithmetic, immutable transactions and authorization. Examples illustrate arithmetic only. Q08 and Q09 require independent validation of supported methods and separate laboratory approval of actual settings. Q10 still governs issuance. See [open questions](OPEN_QUESTIONS.md).
 

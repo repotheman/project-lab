@@ -1,6 +1,8 @@
 # LabBuddy senior developer handover
 
-**Current milestone.** Phase 6 generic engineering is **COMPLETE** for continued synthetic development. Senior review accepted V43–V50 and scenarios A–K after inspecting native Maven and browser logs and independently rerunning 52 frontend tests. Phase 7 is **IN_PROGRESS** under Decisions A–G for isolated synthetic financial engineering. Older entries describe their historical checkpoints. See [Phase 6 Reception](PHASE_6_RECEPTION.md) and [Phase 7 readiness](PHASE_7_READINESS.md).
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started.
+
+Senior review accepted SR-01 through SR-09 after inspecting refund replay, native Maven and A–S HTTP logs and browser evidence. The reviewer independently reran 52/52 frontend tests. The 149 native backend passes exclude Docker Testcontainers `AuthorityUpgradeTest`, which remains outstanding. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
 
 Preserve backend-first delivery, functional workstation verification and deferred visual redesign. Phase 6 booking preview is internal and rollback-only. Phase 8 owns the public atomic booking transaction. Keep Docker Testcontainers `AuthorityUpgradeTest`, qualified clinical and financial validation, Q10 and Q22 document decisions, production authorization cutover and production activation open.
 
@@ -137,4 +139,4 @@ V29 verification passed Java 21 offline Maven verify with PostgreSQL 18 Testcont
 
 ## Phase 7 V53 senior correction review
 
-Phase 7 remains **IN_PROGRESS**. Review the V53 correction evidence and open acceptance cases before assigning further work. Native PostgreSQL and Testcontainers evidence remain separately recorded. Continue backend-first development with the visual redesign deferred. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+Preserve rollback-only previews. Review the [Phase 8 decisions](PHASE_8_READINESS.md#decisions-for-senior-assignment) before implementation. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.

@@ -1,6 +1,8 @@
 # LabBuddy development handover
 
-**Phase 7 checkpoint.** Phase 7 is **IN_PROGRESS** under Decisions A–G for isolated synthetic development. The final V53 package passed native HTTP posting, concurrency, changed pricing and tax policy confirmation, rollback and revoked replay checks. The populated upgrade retained six estimates and eight revisions. Backup restore preserved the ledger and authorized archived PDF retrieval. Chromium and Edge exercised invoice issue, partial payment, receipt and bounded authorization changes. Native Maven passed 149 tests before the final availability route, and the final package passed four targeted tests. The remaining checks and senior review are recorded in the [Phase 7 engineering review](PHASE_7_BILLING.md).
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started.
+
+Senior review accepted SR-01 through SR-09 after inspecting refund replay, native Maven and A–S HTTP logs and browser evidence. The reviewer independently reran 52/52 frontend tests. The 149 native backend passes exclude Docker Testcontainers `AuthorityUpgradeTest`, which remains outstanding. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
 
 **Formal Phase 6 engineering closure.** Senior review accepted V43–V50 and all eleven A–K scenarios for continued synthetic development. The reviewer inspected native Maven and browser logs and independently reran all 52 frontend tests successfully. Phase 6 generic engineering is **COMPLETE**. Earlier status entries describe their historical checkpoints. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
@@ -65,8 +67,9 @@ Private draft development is permitted. The following gates still apply to clini
 | 5A verified (historical baseline) | V10 explicit `organization_role_grants`, offline `CATALOG` operator command, `organization_idempotency_records`, `departments`, inactive-only `tests`, org-scoped audit metadata, permission-gated catalog UI. *(Previously reported: Testcontainers `32/32`, Compose `healthy`, Playwright Chromium `9/9` and Edge `9/9`.)* |
 | 5 (generic engineering) | **COMPLETED (V38–V42 senior-accepted 25 Dec 2026 for continued synthetic development)** — Departments, Parameters, Reference Ranges, Tests (pins/diffs/adoption/formulas), Containers, Specimens, Packages, Clinical Profiles, Rates, Discounts & MFA restrictions, Turnaround Settings, Generic Billing Settings, D-7 Option C (`V36–V38`), SR-06 (`V42`), SR-07, SR-08. Testcontainers `AuthorityUpgradeTest`, Q05/Q15b/Q08/Q09, cutover, activation & deferred visual redesign remain open/gated. |
 | 6 | **COMPLETE** for generic engineering — Senior accepted V43–V50, including estimates and internal rollback-only booking. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
-| 7 | **IN_PROGRESS** — Isolated synthetic estimates, ledger, financial documents and reconciliation under Decisions A–G. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md). |
-| 8–15 | `NOT_STARTED` — Atomic booking, specimens, results, authorization, reports, dashboard, testing, deployment and pilot |
+| 7 | **COMPLETE** — isolated financial engineering through V53 |
+| 8 | **READY FOR DEVELOPMENT** — awaiting senior assignment |
+| 9–15 | NOT_STARTED |
 
 ## Decisions to preserve
 
@@ -210,4 +213,4 @@ V29 verification passed Java 21 offline Maven verify with PostgreSQL 18 Testcont
 
 ## Phase 7 V53 senior correction review
 
-Resume Phase 7 against the V53 correction review and its outstanding verification. The final refund replay accepts the original invoice and tender under the original key and preserves historic replay records. Keep synthetic evidence separate from production decisions and leave Phase 7 **IN_PROGRESS** pending senior acceptance. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+Preserve rollback-only previews. Review the [Phase 8 decisions](PHASE_8_READINESS.md#decisions-for-senior-assignment) before implementation. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.

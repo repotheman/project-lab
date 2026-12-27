@@ -1,6 +1,8 @@
 # Phase 7 engineering review
 
-**IN_PROGRESS** pending senior acceptance. Decisions A–G authorize isolated synthetic quotation, estimate issuance, invoices, payments, corrections, private financial documents and reconciliation. See the [readiness inventory](PHASE_7_READINESS.md) and [workstation guide](FINANCIAL_WORKSTATION.md).
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started.
+
+Senior review accepted SR-01 through SR-09 after inspecting refund replay, native Maven and A–S HTTP logs and browser evidence. The reviewer independently reran 52/52 frontend tests. The 149 native backend passes exclude Docker Testcontainers `AuthorityUpgradeTest`, which remains outstanding. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
 
 V51 provides branch-scoped document identities, counters, synthetic policies, invoice versions, immutable postings, tender uniqueness, balance guards and private PDF storage. V52 pins exact price and configuration revisions in immutable lines and links each covered service. V53 requires expiring synthetic approval evidence bound to an invoice version, operation, amount and affected tender or line. Additive migrations preserve V1–V50 and introduce no role grants or administrator assignment scopes.
 
@@ -34,6 +36,8 @@ PDFBox embeds Noto fonts and preserves shaped text through marked content. Text 
 
 ## Verification record
 
+Earlier runs are historical. The [final correction evidence](#senior-correction-evidence-files) supersedes preliminary test counts and coverage gaps.
+
 - Native PostgreSQL Maven `verify -Dtest=*,!AuthorityUpgradeTest` passed 149 tests with zero failures, errors or skips in a fresh disposable database after the estimate hydration and quote metadata fixes. The final availability route change then compiled and packaged with `verify -Dtest=ArchitectureTest,FinancialPdfTest`, which passed four tests. `phase7-native-final.log`, `phase7-backend-final-targeted.log`
 - The final packaged backend passed `node infrastructure/docker/phase7-finance-check.mjs` on a separately restored and migrated PostgreSQL fixture. The run included availability, historical price and PDF preservation, rejection of stale price and policy confirmations, and replay denial after collection authority was withdrawn. `phase7-release-http.log`, `phase7-resume-migrate.log`
 - `node infrastructure/docker/phase7-finance-check.mjs --date-scope` posted collection and refund on different branch-local dates through the API and verified isolation from an authorized sibling reporting session. `phase7-date-scope.log`
@@ -52,7 +56,7 @@ PDFBox embeds Noto fonts and preserves shaped text through marked content. Text 
 - [x] Verify the refund target, discount variants and two-branch reporting through the native API.
 - [x] Verify the expanded Chromium and Edge workstation runs on the final production build.
 - [ ] Run the PostgreSQL Testcontainers authority upgrade on a host with an available Docker provider.
-- [ ] Obtain senior engineering acceptance.
+- [x] Senior engineering acceptance recorded for V53 synthetic scope only.
 
 Qualified decisions for Q08, Q09, Q10 and Q22, approved per-lab configuration, production authorization cutover and production financial activation remain open. Visual redesign remains deferred. [Phase 8 readiness](PHASE_8_READINESS.md)
 
@@ -72,7 +76,7 @@ The native and browser evidence below applies to isolated synthetic laboratories
 | SR-06 | Fixed discounts now require the quote currency. Applicable employee restriction IDs are part of the quote digest and immutable issue snapshot. The final native API probe passed fixed and percentage variants, default and override caps, employee ceilings, invalid input, policy removal, quote invalidation and unauthorized application. |
 | SR-07 | Chromium and Edge both exercised concurrent first downloads, returned identical PDF bytes, and verified one archive row per document. Native HTTP returned an explicit unsupported-text error for estimate, invoice, receipt and refund PDFs. Every retry returned the original posting, with one new document per operation, the expected immutable event count and zero failed archives. Historical reprint and authorized native restoration evidence are recorded above. |
 | SR-08 | The clean native PostgreSQL build ran 149 tests with zero failures, errors or skips. The full A–S HTTP runner passed against the clean final package on a separately seeded populated V50→V53 upgrade. The restored fixture served the original private PDF and matched branch-currency reconciliation. Authenticated testing with synthetic routes disabled returned 404 for availability, invoices and quotation. The separate Testcontainers run stopped before PostgreSQL initialization with `Could not find a valid Docker environment`. All 52 frontend unit and SSR tests, strict TypeScript and the webpack production build passed. The full final finance Playwright scenario passed once on Chromium and once on Edge. |
-| SR-09 | Review status is recorded here and linked from the roadmap, handover, engineering contracts and workstation guide. Phase 7 remains **IN_PROGRESS**. |
+| SR-09 | Senior review accepted the synthetic engineering record. Release gates remain separate. |
 
 The final senior decision is separate from Q08 and Q09 qualified engine and configuration validation, Q10 official document numbering, Q22 legal and tax document decisions, production authorization cutover, production activation, and future Phase 8 booking integration.
 

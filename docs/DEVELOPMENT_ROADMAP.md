@@ -36,7 +36,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-**Current milestone.** Phase 5 and Phase 6 generic engineering are **COMPLETE** for continued synthetic development. Phase 7 is **IN_PROGRESS** under approved Decisions A–G for isolated synthetic billing. Qualified validation, Q10 and Q22 document decisions, Docker Testcontainers `AuthorityUpgradeTest`, production authorization cutover and production activation remain open. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md).
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
 
 ## 1. Development Objective
 
@@ -737,37 +737,37 @@ Phase 8 owns operational booking, scoped order inspection, estimate conversion a
 
 ## Phase 7 — Billing and Payments
 
-**IN_PROGRESS.** The V53 senior correction review records the refund replay fix and synthetic acceptance evidence. Senior engineering acceptance, Docker Testcontainers verification and the applicable production gates remain open. Phase 8 implementation remains pending. [Phase 7 correction review](PHASE_7_BILLING.md#v53-senior-correction-review)
+**COMPLETE** for isolated synthetic engineering under Decisions A–G. Senior review accepted SR-01 through SR-09 after inspecting refund replay, native Maven and A–S HTTP logs and browser evidence. The reviewer independently reran 52/52 frontend tests. The 149 native backend passes exclude Docker Testcontainers `AuthorityUpgradeTest`, which remains outstanding.
 
-Status: **IN_PROGRESS** pending senior acceptance. Decisions A–G authorize isolated synthetic development, including the existing D-7 permission mappings. See the [readiness inventory and decision checklist](PHASE_7_READINESS.md).
+The checked tasks apply only to synthetic policies and documents. See [V53 evidence](PHASE_7_BILLING.md). Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
 
 Priority: P0
 Dependencies: Phase 6
 
 ### Tasks
 
-- [ ] Build the assigned billing components against synthetic orders. Keep pricing and document policy configurable and gated by Q08, Q09, Q10 and Q22. Estimate issue and private printing stay outside the ledger.
-- [ ] Create invoice schema.
-- [ ] Create invoice items.
-- [ ] Create payment records.
-- [ ] Create refund records.
-- [ ] Implement branch-specific invoice numbering.
-- [ ] Implement pricing snapshots.
-- [ ] Implement package pricing.
-- [ ] Implement discount permissions.
-- [ ] Implement invoice generation.
-- [ ] Implement partial payments.
-- [ ] Implement split payments.
-- [ ] Implement outstanding balance calculations.
-- [ ] Implement payment receipts.
-- [ ] Implement authorized refunds.
-- [ ] Implement invoice correction workflows.
-- [ ] Implement configurable tax treatment.
-- [ ] Implement daily collection summary.
-- [ ] Implement invoice printing.
-- [ ] Implement financial audit events.
-- [ ] Implement idempotent payment recording.
-- [ ] Implement concurrent payment protection.
+- [x] Build the assigned billing components against synthetic orders. Keep pricing and document policy configurable and gated by Q08, Q09, Q10 and Q22. Estimate issue and private printing stay outside the ledger.
+- [x] Create invoice schema.
+- [x] Create invoice items.
+- [x] Create payment records.
+- [x] Create refund records.
+- [x] Implement branch-specific invoice numbering.
+- [x] Implement pricing snapshots.
+- [x] Implement package pricing.
+- [x] Implement discount permissions.
+- [x] Implement invoice generation.
+- [x] Implement partial payments.
+- [x] Implement split payments.
+- [x] Implement outstanding balance calculations.
+- [x] Implement payment receipts.
+- [x] Implement authorized refunds.
+- [x] Implement invoice correction workflows.
+- [x] Implement configurable tax treatment.
+- [x] Implement daily collection summary.
+- [x] Implement invoice printing.
+- [x] Implement financial audit events.
+- [x] Implement idempotent payment recording.
+- [x] Implement concurrent payment protection.
 
 ### Acceptance Criteria
 
@@ -783,6 +783,8 @@ Dependencies: Phase 6
 ---
 
 ## Phase 8 — Sample Management
+
+**READY FOR DEVELOPMENT** — see [Phase 8 readiness](PHASE_8_READINESS.md). Implementation awaits senior assignment.
 
 Priority: P0
 Dependencies: Phases 6 and 7
@@ -1229,8 +1231,8 @@ acceptance criteria and verification steps have passed.
 | 4 — Patients | COMPLETED |
 | 5 — Test Catalog | COMPLETED (generic engineering, V42 senior-accepted 25 Dec 2026 for continued synthetic development; Docker Testcontainers `AuthorityUpgradeTest`, Q05/Q15b/Q08/Q09, production cutover, production activation, and deferred visual redesign remain open/gated). |
 | 6 — Reception | COMPLETE for generic engineering. Senior accepted V43–V50 and A–K. Booking preview remains rollback-only. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
-| 7 — Billing | IN_PROGRESS. Isolated synthetic billing engineering is authorized. Production financial activation remains gated. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md). |
-| 8 — Samples | NOT_STARTED |
+| 7 — Billing | COMPLETE — V53 synthetic engineering |
+| 8 — Samples | READY FOR DEVELOPMENT — awaiting assignment |
 | 9 — Results | NOT_STARTED |
 | 10 — Authorization | NOT_STARTED |
 | 11 — Reports | NOT_STARTED |

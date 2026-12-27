@@ -4,7 +4,7 @@
 
 Phase 6 generic backend engineering is **COMPLETE** for continued synthetic development. Senior review accepted V43–V50 and all eleven acceptance scenarios A–K. The reviewer inspected the native Maven and browser evidence and independently reran all 52 frontend tests successfully. The implementation evidence and its scope are recorded below.
 
-Phase 7 is **IN_PROGRESS** under its consolidated senior assignment. Phase 6 booking preview remains internal and rollback-only. Phase 8 owns public atomic booking and operational conversion. Docker Testcontainers `AuthorityUpgradeTest`, qualified validation, production authorization cutover and production activation remain open. Continue backend-first delivery with functional workstation verification and defer visual redesign. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md).
+Phase 7 synthetic engineering is **COMPLETE** through V53. [Phase 8](PHASE_8_READINESS.md) is **READY FOR DEVELOPMENT** pending assignment. Phase 6 booking preview remains internal and rollback-only. Phase 8 owns public atomic booking and operational conversion. Docker Testcontainers `AuthorityUpgradeTest`, qualified validation, production authorization cutover and production activation remain open. Continue backend-first delivery with functional workstation verification and defer visual redesign. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md).
 
 ## Backend-first completion update
 
