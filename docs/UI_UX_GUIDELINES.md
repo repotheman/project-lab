@@ -1,5 +1,7 @@
 # Laboratory workstation design
 
+The backend-first milestone limits Reception changes to history filters, review and explicit adoption controls, and verified recovery. Comprehensive layout and visual redesign follow completion of core backend workflows.
+
 Reception reuses patient search and registration. Staff confirm the patient before booking preview, review ordered synthetic tests and reopen drafts by visible identifier. See the [Reception staff guide](RECEPTION_STAFF_GUIDE.md).
 
 Desktop-first proposal for Chrome and Edge. Optimize repetitive reception tasks and deliberate clinical review. [API](API_SPECIFICATION.md) defines permissions and validation. [Billing](BILLING_ENGINE.md) and [reporting](REPORT_ENGINE.md) own calculations and eligibility. No real patient fixtures.

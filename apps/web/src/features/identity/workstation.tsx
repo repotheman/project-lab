@@ -21,6 +21,9 @@ import { LivePackageMaster } from '../package-draft-preview/live-package-master'
 import { ClinicalProfileMaster } from '../package-draft-preview/clinical-profile-master';
 import { LiveDiscountMaster } from '../discount-draft-preview/live-discount-master';
 import { BillingSettings } from '../billing-settings/billing-settings';
+import { FinancialWorkspace } from '../billing/financial-workspace';
+import { getJson } from '../price-draft-preview/api';
+import { z } from 'zod';
 import { Administration } from '../organization/administration';
 import type { Section } from '../organization/api';
 
@@ -51,6 +54,7 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
 }) {
   const [patients,setPatients]=useState(false);
   const [reception,setReception]=useState(false);
+  const [financial,setFinancial]=useState(false);
   const [receptionSettings,setReceptionSettings]=useState(false);
   const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'|'parameters'|'references'|'specimens'|'containers'|'turnaround-time'|'settings-hub'|'billing-config'>();
   const [packageTab,setPackageTab]=useState<'packages'|'profiles'>('packages');
@@ -61,6 +65,14 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   const hasPerm=(code:string)=>Boolean(scope&&(scope.permissions.includes(code)||(scope.organizationPermissions??[]).includes(code)));
   const hasOrg=(code:string)=>Boolean(scope&&(scope.organizationPermissions??[]).includes(code));
   const hasBranch=(code:string)=>Boolean(scope&&scope.permissions.includes(code));
+  const canViewFinance=hasBranch('invoice.read') || hasBranch('collections.read');
+  const financeAvailability=useQuery({
+    queryKey:['synthetic-finance-availability',scope?.branchId,session.contextRevision],
+    enabled:!canViewFinance && hasBranch('estimate.read'),
+    retry:false,
+    queryFn:async({signal})=>z.object({available:z.boolean()}).parse(
+      await getJson('billing/synthetic/availability',session.contextRevision,signal)).available,
+  });
   const canReadDiscount=hasPerm('discount.read');
   const canReadBillingSettings=hasPerm('billing.settings.read')||hasPerm('billing.settings.manage');
   const canReadTurnaround=hasPerm('turnaround.read')||hasPerm('turnaround.manage');
@@ -103,7 +115,9 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
       <h1>{result.data.branchName}</h1>
       <p className="text-muted-foreground">Signed in as {scope.displayName}</p>
     </header>
-    {reception && receptionSettings && canReadBillingSettings ? <>
+    {financial ? <FinancialWorkspace key={scope.branchId} revision={session.contextRevision}
+      permissions={scope.permissions} close={()=>setFinancial(false)} onSessionUpdate={onSessionUpdate}/>
+    : reception && receptionSettings && canReadBillingSettings ? <>
       <button onClick={()=>setReceptionSettings(false)}>Back to Reception</button>
       <BillingSettings key={`${scope.membershipId}:${scope.branchId}`}
         branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
@@ -225,6 +239,8 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
         <button onClick={()=>setPatients(true)}>Patients</button>}
       {['estimate.create','estimate.read','order.create'].some(hasBranch) &&
         <button onClick={()=>setReception(true)}>Reception</button>}
+      {(canViewFinance || financeAvailability.data) &&
+        <button onClick={()=>setFinancial(true)}>Billing</button>}
       {(scope.permissions.includes('catalog.read') ||
         (scope.organizationPermissions ?? []).some(code=>['catalog.read','catalog.manage'].includes(code))) &&
         <button onClick={()=>setCatalog('departments')}>Catalog</button>}

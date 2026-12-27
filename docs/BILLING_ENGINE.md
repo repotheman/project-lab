@@ -1,5 +1,9 @@
 # Billing and reconciliation
 
+The Phase 7 synthetic ledger uses branch-scoped immutable documents, invoice events and exact issued lines. Totals derive from the original invoice and posted entries. Synthetic quote digest confirmation, protected access and bound correction evidence apply before commit. See the [Phase 7 engineering review](PHASE_7_BILLING.md).
+
+Phase 6 compares exact saved and proposed price revisions. Explicit adoption creates a new draft revision. Existing rates and discount configuration are summarized in the [Phase 7 readiness inventory](PHASE_7_READINESS.md). Q22 and operational financial semantics remain gated.
+
 Phase 6 draft enquiries store synthetic test selections and exact configuration revisions. Protected Billing Settings can store proposed validity and document metadata under its existing inheritance rules. Q22 and Phase 7 issuance remain open.
 
 Canonical proposed financial rules for [booking and ledger commands](API_SPECIFICATION.md). The PRD requires decimal arithmetic, immutable transactions and authorization. Examples illustrate arithmetic only. Q08 and Q09 require independent validation of supported methods and separate laboratory approval of actual settings. Q10 still governs issuance. See [open questions](OPEN_QUESTIONS.md).
@@ -88,3 +92,7 @@ Approved Decision A adds `billing.settings.read` (`ORDINARY`) and `billing.setti
 - **Inheritance:** `BRANCH_OVERRIDE` (when `branch_override_allowed` and non-inherited branch head bound to exact parent) → `ORGANIZATION_DEFAULT` → `UNRESOLVED`. Restoring inheritance appends an immutable `inherited = true` branch revision.
 - **Simulation (`/api/v1/billing/settings/simulate`):** Non-operational only; checks inheritance and metadata flags, echoes `sampleAmount` verbatim as a plain decimal string (never JS float), and explicitly lists open gates (`Q08_TAX_BASIS_AND_INCLUSIVE_EXCLUSIVE_UNRESOLVED`, `Q08_CURRENCY_MINOR_UNIT_AND_ROUNDING_UNRESOLVED`, `Q09_DISCOUNT_STACKING_AND_ORDERING_UNRESOLVED`, `Q09_PRICE_PRECEDENCE_AND_ALLOCATION_UNRESOLVED`, `OPERATIONAL_BILLING_DISABLED`).
 - **Strictly excluded:** Tax basis, inclusive/exclusive math, rounding stages, discount stacking, discount-to-tax ordering, price winner precedence, allocation, invoicing, payments, refunds, and credit accounting.
+
+## Phase 7 V53 senior correction review
+
+Refund retries bind the invoice, original payment and complete correction payload to the same replay key within tenant, branch and actor scope. The quote digest includes applicable employee restriction IDs. For fixed discounts, the effective discount policy currency must match the quoted currency. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)

@@ -1,5 +1,7 @@
 # Architecture decision register
 
+The owner approved isolated Phase 7 Decisions A–G and D-7 financial classifications. ADR-13 immutable ledger, ADR-17 atomic booking, ADR-21 enquiry estimates, ADR-25 replay, ADR-33 gated financial semantics and ADR-34 bounded authorization remain the basis of the implementation. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md).
+
 The product owner approved the Phase 6 Reception Decisions A–E for isolated engineering. ADR-17 atomic booking and ADR-34 bounded assignment continue to govern. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
 A = approved baseline decision or constraint for this assignment under [AGENTS](../AGENTS.md) and explicit instructions. It does not signify production approval or change the proposed status of [system design](SYSTEM_DESIGN.md). P = proposed detail awaiting [decision](OPEN_QUESTIONS.md). Record owner, evidence, review date and superseding ADR before changing status.

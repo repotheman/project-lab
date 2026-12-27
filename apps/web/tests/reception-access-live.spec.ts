@@ -14,14 +14,20 @@ async function signIn(page:Page, login:string, password:string, branch:string, s
   await page.getByLabel('Username').fill(login);
   await page.getByLabel('Password',{exact:true}).fill(password);
   if (step!==undefined) await page.getByLabel('Authenticator code').fill(code(password,step));
+  const loginReply=page.waitForResponse(response=>response.request().method()==='POST' &&
+    response.url().endsWith('/api/v1/auth/login'));
   await page.getByRole('button',{name:'Sign in'}).click();
+  expect((await loginReply).status()).toBe(200);
   const picker=page.getByRole('combobox',{name:'Branch',exact:true});
-  await expect(picker.or(page.getByRole('heading',{name:branch}))).toBeVisible();
-  if (await picker.isVisible()) {
-    await picker.selectOption({label:branch});
-    await page.getByText('Open workspace').click();
-  }
-  await expect(page.getByRole('heading',{name:branch})).toBeVisible();
+  const workspace=page.getByRole('heading',{name:branch,exact:true});
+  await expect(async()=>{
+    await expect(picker.or(workspace)).toBeVisible({timeout:2500});
+    if (await picker.isVisible()) {
+      await picker.selectOption({label:branch},{timeout:2500});
+      await page.getByRole('button',{name:'Open workspace'}).click({timeout:2500});
+    }
+    await expect(workspace).toBeVisible({timeout:2500});
+  }).toPass({timeout:15000});
 }
 
 test('Reception grants, branch isolation, restriction and revocation use the D-7 workstation',async({browser,baseURL})=>{
@@ -30,6 +36,7 @@ test('Reception grants, branch isolation, restriction and revocation use the D-7
   if (!password || !baseURL) throw new Error('Use the isolated Reception access fixture.');
   const administrator=await browser.newContext({baseURL});
   const staff=await browser.newContext({baseURL});
+  const restricted=await browser.newContext({baseURL});
   const fresh=await browser.newContext({baseURL});
   const registrar=await browser.newContext({baseURL});
   const secondaryURL=new URL(baseURL);
@@ -76,8 +83,9 @@ test('Reception grants, branch isolation, restriction and revocation use the D-7
     await expect(owner.getByText(/Added explicit DENY on estimate\.create/i)).toBeVisible();
     expect((await staff.request.get('/api/v1/me')).status()).toBe(401);
 
-    await signIn(employee,'d7-staff-nomfa',password,'Branch A');
-    const denied=await employee.evaluate(async configurationRevision=>{
+    const restrictedTab=await restricted.newPage();
+    await signIn(restrictedTab,'d7-staff-nomfa',password,'Branch A');
+    const denied=await restrictedTab.evaluate(async configurationRevision=>{
       const session=await (await fetch('/api/v1/me')).json();
       const csrf=await (await fetch('/api/v1/auth/csrf')).json();
       return (await fetch('/api/v1/reception/estimates',{method:'POST',headers:{
@@ -86,13 +94,24 @@ test('Reception grants, branch isolation, restriction and revocation use the D-7
       },body:JSON.stringify({expectedRevision:0,selections:[configurationRevision]})})).status;
     },fixtures);
     expect(denied).toBe(403);
+    const staleContext=await restrictedTab.evaluate(async()=>{
+      const session=await (await fetch('/api/v1/me')).json();
+      const csrf=await (await fetch('/api/v1/auth/csrf')).json();
+      return {revision:session.contextRevision,csrf:csrf.token};
+    });
 
     await owner.getByRole('button',{name:'Additional permissions',exact:true}).click();
     await owner.getByRole('row').filter({hasText:'estimate.create'}).getByRole('button',{name:'Revoke',exact:true}).click();
     await owner.getByLabel('Revocation reason').fill('Synthetic Reception grant revoked');
     await owner.getByRole('button',{name:'Confirm',exact:true}).click();
     await expect(owner.getByText(/Revoked individual grant estimate\.create/i)).toBeVisible();
-    expect((await staff.request.get('/api/v1/me')).status()).toBe(401);
+    expect((await restricted.request.get('/api/v1/me')).status()).toBe(401);
+    const revokedWrite=await restrictedTab.evaluate(async({revision,csrf,selection})=>(await fetch('/api/v1/reception/estimates',{
+      method:'POST',headers:{'X-Context-Revision':revision,'X-CSRF-TOKEN':csrf,
+        'Content-Type':'application/json','Idempotency-Key':crypto.randomUUID()},
+      body:JSON.stringify({expectedRevision:0,selections:[selection]}),
+    })).status,{...staleContext,selection:fixtures});
+    expect([401,403]).toContain(revokedWrite);
     const sibling=await fresh.newPage();
     await signIn(sibling,'d7-staff-nomfa',password,'Branch A');
     await sibling.getByRole('button',{name:'Reception',exact:true}).click();
@@ -142,6 +161,6 @@ test('Reception grants, branch isolation, restriction and revocation use the D-7
     },{id:estimate,configurationRevision:fixtures,patientId});
     expect(deniedAcrossLabs).toEqual({status:200,body:[],mutation:422,preview:404});
   } finally {
-    await Promise.all([administrator.close(),staff.close(),fresh.close(),secondary.close(),registrar.close()]);
+    await Promise.all([administrator.close(),staff.close(),restricted.close(),fresh.close(),secondary.close(),registrar.close()]);
   }
 });

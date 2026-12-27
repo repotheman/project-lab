@@ -1,5 +1,7 @@
 # LabBuddy — MVP System Design
 
+Phase 6 estimate comparison and adoption preserve the original revision and require acknowledgment of the exact replacement proposal. Phase 8 conversion and cancellation preconditions are described in [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 Reception orchestrates the existing patient directory and registration, branch estimate revisions and a rollback-only order workflow. The booking preview holds visit, order, item and initial status writes on one scoped transaction. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
 Deliver each routine laboratory workflow through the existing workstation, scoped services and persistence. No customer-specific code paths or recurring operator intervention. Prefer extending an existing Master over parallel configuration systems. Public-facing controls must reflect actual server capabilities. Keep protected operations unavailable until their release conditions are satisfied.

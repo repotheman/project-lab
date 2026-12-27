@@ -10,4 +10,6 @@ public record EstimateRequest(
     @Size(max=500) String note
 ) {
     public record Cancellation(@Min(1) long expectedRevision, @NotBlank @Size(max=500) String reason) {}
+    public record Adoption(@Min(1) long expectedRevision, @NotNull UUID originalSelection,
+                           @NotNull UUID currentSelection, UUID proposedPriceRevision) {}
 }

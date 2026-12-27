@@ -1,6 +1,7 @@
 package com.labbuddy.order.service;
 
 import com.labbuddy.order.dto.request.BookingPreviewRequest;
+import com.labbuddy.audit.service.AuditService;
 import com.labbuddy.order.dto.response.BookingPreviewResponse;
 import com.labbuddy.order.dto.response.BookingPreviewResponse.Item;
 import com.labbuddy.order.repository.BookingPreviewRepository;
@@ -15,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public record BookingPreviewService(TenantTransactions tx, PatientService patients, BookingPreviewRepository bookings,
-                                    EstimateDraftService estimates) {
+                                    EstimateDraftService estimates, AuditService audit) {
     public BookingPreviewResponse preview(SessionAccess user, UUID revision, BookingPreviewRequest request) {
         if (new HashSet<>(request.selections()).size()!=request.selections().size())
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"RECEPTION_DUPLICATE_SELECTION");
@@ -34,6 +35,7 @@ public record BookingPreviewService(TenantTransactions tx, PatientService patien
                             "RECEPTION_SELECTION_UNAVAILABLE"));
                     items.add(item);
                 }
+                audit.append(scope,"ORDER_PREVIEW_VALIDATED","laboratory_order",order);
                 throw new PreviewRolledBack(new BookingPreviewResponse(visit,order,request.urgent(),List.copyOf(items)));
             });
         } catch (PreviewRolledBack preview) {

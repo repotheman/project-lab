@@ -1,5 +1,7 @@
 # REST contract proposal
 
+The isolated Phase 7 API uses `/api/v1/billing/synthetic` with the existing session, context, CSRF and replay headers. It includes `POST /quote`, estimate quote and issue at `/estimates/{id}/quote` and `/estimates/{id}/issue`, and issued estimate retrieval at `GET /estimates/{id}`. Authorized staff can list `/orders`, `/methods` and `/invoices`, issue a fixture invoice, inspect invoice details and paginated events, post payments, refunds, adjustments and cancellations, read `/collections` and retrieve private PDFs at `/files/{id}`. Use the estimate flag on estimate downloads. Amounts are exact decimal strings and the invoice version is required for settlement and corrections. See [Phase 7 engineering review](PHASE_7_BILLING.md).
+
 Reusable parameter drafts use `GET /api/v1/catalog/parameters` with `q`, `kind` and zero-based `page`, and `GET /api/v1/catalog/parameters/{id}/revisions` or `/usage` with `page`. Each returns up to 25 records. `POST /api/v1/catalog/parameters` creates a code with expected revision zero. `POST /api/v1/catalog/parameters/{id}/revisions` appends to the expected current revision. Both require a reason, CSRF, context revision and idempotency key. Test draft parameters can supply `sourceRevision`. The server resolves the tenant's saved definition and takes formula configuration from the test revision.
 
 `GET /api/v1/catalog/tests/{testId}/drafts/{draftId}/formula-preview` returns dependencies, units and evaluation order from the saved draft. `POST` to that route accepts `{"values":{"PARAMETER_CODE":"1.2500"}}` with CSRF and returns transient exact decimal strings. Both require the two explicit organization catalog grants and the active context revision.
@@ -351,9 +353,15 @@ Reception patient confirmation uses `GET /api/v1/patients/{id}?receptionSelectio
 | Method and route | Authorization and behavior |
 | --- | --- |
 | `GET /api/v1/reception/catalog` | Branch `catalog.read` plus `estimate.create` or `order.create`. Search allowlisted synthetic tests by `q` and optional `department`. Package and profile projections also require existing package read access. Synthetic exact-decimal proposals require price read access. Results use zero-based `page`. |
-| `GET /api/v1/reception/estimates` | `estimate.read`; filters by optional `id`, `state` and zero-based `page`. |
+| `GET /api/v1/reception/estimates` | Requires `estimate.read`. Filters by `id`, `state`, `createdFrom`, inclusive `createdThrough`, `mine`, `employee` and zero-based `page` with up to 25 rows. Dates use the selected branch's zone with organization and UTC fallbacks. Employee matches the original creator. Filtering on another account also requires employee management. |
 | `GET /api/v1/reception/estimates/{id}/revisions` | `estimate.read`; lists revisions in descending order. |
 | `POST /api/v1/reception/estimates` | `estimate.create` plus branch `catalog.read`; expected revision zero and ordered synthetic configuration UUIDs. |
 | `POST /api/v1/reception/estimates/{id}/revisions` | `estimate.create`, `estimate.read` and branch `catalog.read`; appends against the expected draft revision. |
 | `POST /api/v1/reception/estimates/{id}/cancel` | `estimate.cancel` and `estimate.read`; expected revision and nonblank reason. |
+| `GET /api/v1/reception/estimates/{id}/changes` | Requires `estimate.read` and `catalog.read`. Accepts `expectedRevision` and returns configuration and visible price differences for the saved selections. |
+| `POST /api/v1/reception/estimates/{id}/adopt` | Requires `estimate.create`, `estimate.read` and `catalog.read`. Accepts `expectedRevision`, `originalSelection`, `currentSelection` and the displayed `proposedPriceRevision` or null. Returns 201 for an immutable revision. Version or proposal changes return 409. |
 | `POST /api/v1/reception/booking-preview` | `order.create`, `patient.read` and branch `catalog.read`; checks patient, optional doctor, urgency and ordered fixture selections. Returned UUIDs describe a transaction that rolled back. |
+
+## Phase 7 V53 senior correction review
+
+For a synthetic refund POST, an identical authorized retry returns the original immutable event. Reusing the key with a changed invoice, payment, amount or approval within the same tenant, branch and actor scope returns HTTP 409. The quote response includes the applied restriction IDs so that a restriction change can invalidate a reviewed quote even if the amount is unchanged. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)

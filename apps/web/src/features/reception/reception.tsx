@@ -15,6 +15,14 @@ const bookingPreview = z.object({
   visitId:z.uuid(), orderId:z.uuid(), urgent:z.boolean(),
   items:z.array(item.extend({itemId:z.uuid(),state:z.literal('BOOKED')})),
 });
+const estimateChanges=z.object({
+  revision:z.number(),selections:z.array(z.object({
+    original:z.uuid(),current:option.nullable(),configuration:z.enum(['UNCHANGED','CHANGED','UNAVAILABLE']),
+    pricing:z.enum(['UNCHANGED','CHANGED','UNAVAILABLE','RESTRICTED']),originalPrice:option.shape.price,
+    components:z.array(z.object({code:z.string(),before:z.uuid().nullish(),after:z.uuid().nullish(),
+      change:z.enum(['ADDED','REMOVED','REVISED'])})),
+  })),
+});
 
 async function request(path: string, revision: string, body?: object, key?: string, cancel?:AbortSignal) {
   const timeout=AbortSignal.timeout(15000);
@@ -51,6 +59,8 @@ export function Reception({ revision, permissions, close, openSettings }: {
   const [revisionPage, setRevisionPage] = useState(0);
   const [state, setState] = useState('');
   const [draftId, setDraftId] = useState('');
+  const [filters,setFilters]=useState({createdFrom:'',createdThrough:'',employee:'',mine:false});
+  const [compare,setCompare]=useState(false);
   const [selected, setSelected] = useState<SelectedItem[]>([]);
   const [opened, setOpened] = useState<Draft>();
   const [note, setNote] = useState('');
@@ -68,15 +78,22 @@ export function Reception({ revision, permissions, close, openSettings }: {
     enabled:(booking ? canBook : editable && can('catalog.read')) && !patients,
     queryFn:async({signal})=>z.array(option).parse(await request(
       'catalog?' + new URLSearchParams({q:search,department,page:String(catalogPage)}),revision,undefined,undefined,signal)) });
-  const drafts = useQuery({ queryKey:[...scope,'drafts',state,draftId,historyPage], gcTime:0, retry:false,
+  const drafts = useQuery({ queryKey:[...scope,'drafts',state,draftId,filters,historyPage], gcTime:0, retry:false,
     enabled:can('estimate.read') && !patients && !booking,
     queryFn:async({signal})=>z.array(draft).parse(await request(
-      'estimates?' + new URLSearchParams({state,page:String(historyPage),...(draftId ? {id:draftId} : {})}),
+      'estimates?' + new URLSearchParams({state,page:String(historyPage),...(draftId ? {id:draftId} : {}),
+        ...(filters.createdFrom ? {createdFrom:filters.createdFrom} : {}),
+        ...(filters.createdThrough ? {createdThrough:filters.createdThrough} : {}),
+        ...(filters.mine ? {mine:'true'} : filters.employee ? {employee:filters.employee} : {})}),
       revision,undefined,undefined,signal)) });
   const history = useQuery({ queryKey:[...scope,'history',opened?.estimateId,revisionPage], gcTime:0, retry:false,
     enabled:!!opened && can('estimate.read') && !patients && !booking,
     queryFn:async({signal})=>z.array(draft).parse(await request(
       'estimates/'+opened!.estimateId+'/revisions?page='+revisionPage,revision,undefined,undefined,signal)) });
+  const changes=useQuery({queryKey:[...scope,'changes',opened?.estimateId,opened?.revision],gcTime:0,retry:false,
+    enabled:compare && !!opened && !patients && !booking && can('estimate.read') && can('catalog.read'),
+    queryFn:async({signal})=>estimateChanges.parse(await request(
+      'estimates/'+opened!.estimateId+'/changes?expectedRevision='+opened!.revision,revision,undefined,undefined,signal))});
   function load(record?: Draft) {
     setOpened(record);
     setSelected(reopenSelections(record?.items ?? []));
@@ -84,6 +101,7 @@ export function Reception({ revision, permissions, close, openSettings }: {
     setCancelReason('');
     setDirty(false);
     setConflict(false);
+    setCompare(false);
     setRevisionPage(0);
     retry.current=undefined;
   }
@@ -148,7 +166,7 @@ export function Reception({ revision, permissions, close, openSettings }: {
     };
   },[dirty,pending]);
 
-  const errors=[catalog.error,drafts.error,history.error,save.error,preview.error];
+  const errors=[catalog.error,drafts.error,history.error,changes.error,save.error,preview.error];
   const overlaps=overlappingCodes(selected);
   function addOption(choice:Option) {
     setSelected(previous=>[...previous,{...choice,componentCodes:choice.components.map(part=>part.code),
@@ -284,26 +302,66 @@ export function Reception({ revision, permissions, close, openSettings }: {
       </form>}
       {opened && can('estimate.create') && <button disabled={pending}
         onClick={()=>{if(canLeave())load();}}>New enquiry estimate</button>}
+      {opened && !booking && can('estimate.read') && can('catalog.read') &&
+        <button onClick={()=>setCompare(value=>!value)} aria-expanded={compare}>Compare saved selections</button>}
+      {compare && opened && <section aria-label="Estimate revision comparison">
+        {changes.isPending && <p role="status">Checking current proposals…</p>}
+        {changes.isError && <p role="alert">The comparison could not be loaded. Reopen the latest estimate.</p>}
+        {changes.data?.selections.map(change=>{
+          const current=change.current;
+          const original=selected.find(entry=>entry.configurationRevision===change.original);
+          return <div key={change.original}>
+            <p>{original?.name ?? current?.name ?? 'Saved selection'} · Configuration {change.configuration.toLowerCase()}</p>
+            <p>Proposed price {change.pricing.toLowerCase()}</p>
+            {change.originalPrice && <p>Saved proposal {change.originalPrice.amount} {change.originalPrice.currency}</p>}
+            {current?.price && <p>Current proposal {current.price.amount} {current.price.currency}</p>}
+            <ul>{change.components.map(component=><li key={component.code}>{component.code} · {component.change.toLowerCase()}</li>)}</ul>
+            {editable && current && (change.configuration==='CHANGED' || change.pricing==='CHANGED') &&
+              <button disabled={dirty || pending || conflict} onClick={()=>{
+                if (confirm('Adopt this configuration and its displayed proposed price in a new draft revision?')) {
+                  submit('estimates/'+opened.estimateId+'/adopt',{expectedRevision:opened.revision,
+                    originalSelection:change.original,currentSelection:current.configurationRevision,
+                    proposedPriceRevision:current.price?.revision ?? null});
+                }
+              }}>Adopt current {current.code}</button>}
+          </div>;
+        })}
+      </section>}
       {!booking && can('estimate.read') && <>
         <h3>Draft Estimates</h3>
         <form onSubmit={event=>{
           event.preventDefault();
-          const value=String(new FormData(event.currentTarget).get('draftId') ?? '').trim();
-          if (value && !z.uuid().safeParse(value).success) {
-            setNotice('Enter an estimate identifier from a saved draft.');
+          const data=new FormData(event.currentTarget);
+          const value=String(data.get('draftId') ?? '').trim();
+          const employee=String(data.get('employee') ?? '').trim();
+          const createdFrom=String(data.get('createdFrom') ?? '');
+          const createdThrough=String(data.get('createdThrough') ?? '');
+          const mine=data.has('mine');
+          if ([value,employee].some(id=>!!id && !z.uuid().safeParse(id).success)) {
+            setNotice('Enter a valid draft or employee identifier.');
+            return;
+          }
+          if (createdFrom && createdThrough && createdThrough<createdFrom) {
+            setNotice('The through date must be on or after the from date.');
             return;
           }
           setDraftId(value);
+          setFilters({createdFrom,createdThrough,employee,mine});
           setHistoryPage(0);
           setNotice('');
         }}>
           <label>Find by draft identifier <input name="draftId" type="search" maxLength={36}/></label>
+          <label>Created from <input name="createdFrom" type="date"/></label>
+          <label>Created through <input name="createdThrough" type="date"/></label>
+          <label><input name="mine" type="checkbox"/> Created by me</label>
+          {can('employee.manage') && <label>Original creator account ID <input name="employee" maxLength={36}/></label>}
           <button>Find estimate</button>
         </form>
         <label>Estimate status <select value={state} onChange={event=>{setState(event.target.value);setHistoryPage(0);}}>
           <option value="">All estimates</option><option value="DRAFT">Draft</option><option value="CANCELLED">Cancelled</option>
         </select></label>
         {drafts.isFetching && <p role="status">Loading estimates…</p>}
+        {drafts.isError && <p role="alert">Estimate history could not be loaded. Check the filters and try again.</p>}
         {drafts.data?.length===0 && <p>No matching estimates.</p>}
         <ul>{drafts.data?.map(record=><li key={record.id}>
           <button disabled={pending} onClick={()=>{if(canLeave())load(record);}}>Open {record.estimateId} · {record.state}</button>

@@ -1,12 +1,26 @@
 # Phase 6 reception engineering
 
-Phase 6 is **IN_PROGRESS**. The product owner approved Decisions A–E for isolated engineering following the V42 Phase 5 closure. Existing qualified validation, production cutover and activation requirements still apply.
+## Formal senior acceptance
+
+Phase 6 generic backend engineering is **COMPLETE** for continued synthetic development. Senior review accepted V43–V50 and all eleven acceptance scenarios A–K. The reviewer inspected the native Maven and browser evidence and independently reran all 52 frontend tests successfully. The implementation evidence and its scope are recorded below.
+
+Phase 7 is **IN_PROGRESS** under its consolidated senior assignment. Phase 6 booking preview remains internal and rollback-only. Phase 8 owns public atomic booking and operational conversion. Docker Testcontainers `AuthorityUpgradeTest`, qualified validation, production authorization cutover and production activation remain open. Continue backend-first delivery with functional workstation verification and defer visual redesign. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md).
+
+## Backend-first completion update
+
+V49 indexes estimate history by branch, creation time and original creator. Date filters use the selected branch's configured zone, then the organization's zone, then UTC. The through date is inclusive. Readers may filter for their own drafts. Filtering another creator or viewing their account identifier requires employee-management authority in that branch. The response distinguishes original creator and revision editor. History uses bounded, batched line and price reads per page. Configured date and employee predicates are parameterized and applied before pagination.
+
+V50 adds an append-only synthetic withdrawal marker. Saved estimates retain historical references. Estimate comparison reports unavailable configurations, current test or composition revisions, added, removed and revised components, and authorized price differences. Adoption binds the expected estimate revision and the exact displayed configuration and price. It writes a new immutable revision under the same lock used by edits and cancellation. Regular edits retain historical pins. Only fixture operators may withdraw an isolated selection.
+
+The preview writes its validation audit inside the rollback-only transaction. PostgreSQL rejects attempts to commit a preview visit. The internal order contract checks status revision and legal item transitions. Phase 8 preflight checks site, patient eligibility, estimate state and exact revision. Every conversion requires agreement bound to the estimate, patient, state and compared selections. Changed terms and expiry each require acknowledgment. Cancellation eligibility requires protected authority, fresh MFA and known clear downstream dependencies. These domain contracts keep public conversion and cancellation gated.
+
+The product owner approved Decisions A–E for isolated engineering following the V42 Phase 5 closure.
 
 | Decision | Approved scope | Implementation status |
 | --- | --- | --- |
 | A | Reuse D-7 branch permissions and keep future workflows unavailable. | V43 classifies the estimate draft operations and adds the missing future codes. V44 adds the isolated `order.create` preview operation. Neither migration creates role grants or assignment scopes. |
 | B | Versioned enquiry estimates and authorized settings. | Contact-free estimates have immutable revisions, history and cancellation. Protected Billing Settings stores proposed estimate metadata under existing inheritance rules. Effective settings are inspectable there. Contact retention and public conversion remain gated. |
-| C | Explicitly isolated synthetic catalog. | V43 starts with an empty branch allowlist. V45 pins allowlisted package and profile composition revisions. V46 links explicit synthetic prices to exact draft rates. V47 reuses the Test Master short name as an alias and snapshots the department. Enable the API with `labbuddy.reception.synthetic-enabled=true` on a disposable synthetic stack. |
+| C | Explicitly isolated synthetic catalog. | V43 starts with an empty branch allowlist. V45 pins allowlisted package and profile composition revisions. V46 links explicit synthetic prices to exact draft rates. V47 reuses the Test Master short name as an alias and snapshots the department. V48 preserves older allowlisted revisions for saved drafts. Enable the API with `labbuddy.reception.synthetic-enabled=true` on a disposable synthetic stack. |
 | D | Unified keyboard-accessible reception workspace. | The workstation opens draft estimates and booking preparation. It uses the existing patient directory and registration component, with explicit confirmation, optional doctor selection and urgency. |
 | E | Synthetic booking preview under the atomic ADR-17 boundary. | V44 adds visit, order, item and item-status storage for a rollback-only preview. The initial state is BOOKED. The public confirmed booking, cancellation and visit-history operations remain gated. |
 
@@ -25,14 +39,24 @@ Reception expands each package or profile in its saved component order and block
 | C — Walk-in enquiry | Chromium saved and revised a contact-free test estimate, then saved a package estimate with its exact reference. The workflow displays proposed prices when authorized. |
 | D — Cancellation | The browser cancelled a saved draft with a reason and reopened its history. Reopening as an editable draft is blocked. |
 | E — Duplicate and overlap | The browser disabled adding the same test twice and identified the shared test in an overlapping package and profile. The actual draft POST returned 422 with the overlap code. |
-| F — Historical revisions | Native verification advanced the synthetic test price from 10.2500 to 12.5000 and introduced a newer test revision. Fresh selection showed the newer configuration, a new draft rejected the older test UUID, and reopening and editing the original estimate preserved both exact pins and flagged differences. |
-| G — Estimate settings | Chromium passed protected organization and branch save, reopening and restoring inheritance, including exact duration and unit and a branch-specific label. The existing V42 guard validates current parent revisions. Phase 6 sibling inheritance and stale-parent browser acceptance remains open. |
-| H — Permission management | Chromium used Manage Access for grant, actual estimate creation, individual restriction and revocation. The restricted write returned HTTP 403 and the previous session returned HTTP 401 following restriction or revocation. |
+| F — Historical revisions | Chromium reopened the draft and adopted an explicitly compared price revision. Native HTTP exercised immutable pins, package growth and shrinkage, profile growth, withdrawal, and stale and replayed adoption. Date and creator filters passed in Chromium and native HTTP. |
+| G — Estimate settings | Chromium passed protected organization and branch save, reopening, restoring inheritance, and sibling inheritance. A stale second tab submitted its unchanged parent revision and the real backend returned 409 `BILLING_SETTINGS_PARENT_STALE`. |
+| H — Permission management | Chromium used Manage Access for grant, actual estimate creation, individual restriction and revocation. The restricted write returned HTTP 403, both security changes invalidated the affected session, and the backend rejected a stale tab's draft POST using its pre-revocation context and CSRF token. |
 | I — Isolation | Browser coverage verified that changing branches clears the open estimate. Sibling and second-laboratory reads returned no private history. The second lab's properly authorized account received 422 for a foreign catalog revision and 404 for a foreign patient during preview. Native PostgreSQL returned no draft rows without a verified scope. |
-| J — Transactional safety | Native API checks covered successful rollback, unavailable patient, invalid selection after visit and order preparation, duplicate selection, and unchanged counters and sequence state. A forced estimate audit failure rolled back completely. Same-key retry and concurrent revision conflict passed. The native status fixture verified BOOKED → IN_PROGRESS → COMPLETED and blocked skipping the intermediate state. |
-| K — Usability and recovery | Chromium used keyboard submission, dismissed an unsaved-work prompt, received HTTP 409 from a concurrent edit and reopened the winning revision. Edge verified branch-switch isolation. Full keyboard-only and browser-refresh recovery acceptance remain open. |
+| J — Transactional safety | Native HTTP injected failures before visit, after visit, after order, after the first item, after multiple items, at initial status, and immediately before and after audit insertion. The isolated repository harness also injected failure at final status. Each probe verified rollback. A successful preview rolled back and an independent attempted commit was rejected by PostgreSQL. The item lifecycle harness enforced scope, legal transitions and expected revisions. |
+| K — Usability and recovery | Chromium used Tab and Enter for sign-in, draft selection and save, then reopened the draft after refresh, compared and adopted the new proposal. The concurrent edit case dismissed an unsaved-work prompt, received HTTP 409 and reopened the winning revision. Edge verified branch-switch isolation. |
 
 ## Verification record
+
+- V50 native PostgreSQL 18.6 passed a clean V1–V50 installation and the populated V48→V50 upgrade. Repeat migration found zero pending changes. The upgrade preserved 9 estimates and 19 revisions. A separate post-check backup restored 6 estimates, 8 revisions and 1 withdrawal, with zero visits and orders. `phase6-v50-clean.log`, `phase6-v50-upgrade.log`, `phase6-v50-restore.log`
+- Final V50 Maven `verify` passed 147 tests with zero failures, errors or skips and repackaged the application JAR. The fresh native PostgreSQL run used `-Dtest=*,!AuthorityUpgradeTest`, the test JVM host option and a workspace temporary directory. Earlier runs exposed the locked workspace JAR, fixture collisions on database reuse and missing Windows test JVM settings. The successful run used a separate build and fresh database. Standalone `AuthorityUpgradeTest` stopped before container startup because no valid Docker environment was detected. `phase6-v50-senior-verify.log`, `phase6-v50-testcontainers.log`
+- The final native HTTP checks covered history, price and composition changes, withdrawal, permission failures and rollback. The status harness and independent PostgreSQL commit guard passed. A rolled-back 5,000-row synthetic fixture used the V49 branch/date index for a 25-ID probe, with 0.375 ms execution on that machine. The probe measures the index query alone. `phase6-v50-backend-live-retry.log`, `phase6-v50-permissions.log`, `phase6-v50-status.log`, `phase6-v50-commit-guard.log`, `phase6-v50-plan.log`
+- V50 Chromium passed 4/4 live workstation and access cases, plus 1/1 separate adoption case. Edge passed 3/3 live Reception cases. The frontend suite passed 52/52, TypeScript passed and the webpack production build completed. `phase6-v50-browser.log`, `phase6-v50-adoption.log`, `phase6-v50-edge.log`, `phase6-v50-unit.log`, `phase6-v50-tsc.log`, `phase6-v50-build.log`
+- Protected Settings passed 1/1 in Chromium on V50, including a real stale-parent rejection, sibling inheritance, restore and permission revocation. `phase6-v50-settings.log`
+- The extended Reception access case passed 1/1 on a fresh isolated V50 fixture after synchronizing location selection with the workstation sign-in transition. It exercised a real stale-tab POST, protected write denial, and cross-branch and cross-tenant requests. `phase6-v50-access-v55.log`
+- V50 Chromium regression passed 22/22 for administration, catalog, commercial Masters, foundation, patient and session. This includes eleven mocked catalog cases and two foundation fault simulations. `phase6-v50-regression.log`
+- On a separate V50 fixture, Chromium passed 1/1 with real keyboard focus traversal and activation for draft save, refresh and reopening, and explicit revision adoption. `phase6-v50-keyboard.log`
+- Generated OpenAPI exposed the new history filters, comparison and adoption routes on the isolated backend. The browser gateway denied the internal OpenAPI route. `phase6-v50-openapi.log`
 
 - Fresh native PostgreSQL 18.6 migrated V1–V44 and confirmed zero pending migrations on rerun. Populated V42→V43→V44 succeeded. A populated backup restored four estimate identities, eleven revisions and eleven item pins, with zero visits and orders. `phase6-clean-install.log`, `phase6-repeat-migration.log`, `phase6-upgrade.log`, `phase6-preview-migrate.log`, `phase6-restore.log`
 - PostgreSQL rejected a direct test commit with `PHASE_6_PREVIEW_MUST_ROLL_BACK`. Native API verification confirmed unchanged visits, orders, item statuses, patients, counters, sequences, audit and estimates after the preview cases. Estimate tests separately confirmed audit rollback, idempotent replay and one winner in concurrent writes. `phase6-commit-guard.log`, `phase6-data-verification.log`
@@ -48,24 +72,31 @@ Reception expands each package or profile in its saved component order and block
 - The final Chromium workstation run passed 3/3, and the commercial Masters, patient and session regression rerun passed 4/4. A preceding run delivered Enter while the recovery button was temporarily disabled during refresh. The test now waits for the control to become enabled and verifies that it opens the winning revision. `phase6-workstation-final.log`, `phase6-workstation-retry.log`, `phase6-workstation-regression.log`
 - The final Testcontainers invocation of `AuthorityUpgradeTest` stopped before PostgreSQL startup with “Could not find a valid Docker environment.” The native PostgreSQL checks ran separately. `phase6-final-testcontainers.log`
 
-## Remaining engineering
+## Engineering and release status
 
-- Complete the remaining acceptance for stale browser tabs attempting mutations after revocation. Add explicit profile-only clinical acceptance if additional non-test components are approved for booking.
-- Finish estimate settings acceptance for sibling inheritance and stale parents. Keep official validity, numbering, print and commercial behavior gated.
-- Complete date and employee history filtering. Retain the D-7 restriction, revocation, scope isolation and PostgreSQL conflict regressions.
-- Verify staged failures and order item status transitions inside rollback fixtures. Prepare future conversion and cancellation contracts without exposing their operations.
-- Run all acceptance scenarios and the complete affected test set. Record qualified validations and production activation separately from engineering.
+| Area | Status |
+| --- | --- |
+| Backend engineering | Draft history and filtering, immutable comparison and adoption, protected settings enforcement, and isolated conversion and cancellation eligibility. |
+| Functional workstation | Live draft, preview, revision adoption, settings, restriction and stale-session workflows exercised. Tab traversal and Enter activation verified for the core draft workflow. |
+| Internal rollback operations | Visit, order, items, status and audit exercised against PostgreSQL in rollback-only transactions. |
+| Cosmetic frontend work | Deferred to the visual redesign milestone. |
+| Unexecuted infrastructure verification | Testcontainers `AuthorityUpgradeTest` stopped before container startup. Native PostgreSQL verification is recorded separately. |
+| Qualified validation and document decisions | Q05 and Q15b for clinical behavior and lab configuration, Q08 and Q09 for financial semantics, Q10 for invoice and related financial documents, and Q22 for estimate policy. |
+| Production activation | Separate release authorization, approved lab configuration and production authorization cutover. |
+| Phase 7 integration | Estimate issuance, private printing and financial processing. |
+| Phase 8 integration | Confirmed booking, committed cross-module retries and concurrency, conversion recording, cancellation and specimen integration. |
 
 ## Closure and handover
 
 - [x] Verify the contact-free, test-only draft workflow and rollback-only preview.
 - [x] Verify scoped estimate creation, cancellation, revision history and D-7 grant, restriction and revocation.
-- [ ] Complete Phase 8 conversion and cancellation preparation and final historical configuration acceptance.
-- [ ] Complete the remaining acceptance cases and PostgreSQL Testcontainers verification.
-- [ ] Record senior engineering acceptance. Production activation remains a separate decision.
+- [x] Verify historical configuration comparison and adoption, rollback stages and internal order status. Record the Phase 8 conversion and cancellation preflight contract.
+- [x] Record the isolated A–K acceptance evidence and affected workstation regressions.
+- [ ] Run the PostgreSQL Testcontainers upgrade and authority verification.
+- [x] Record formal senior acceptance of V43–V50 and A–K for continued synthetic development.
 
 Q22 covers operational validity, numbering, contact retention and printing behavior. Q08 and Q09 govern pricing and financial semantics. Q05 and Q15b govern clinical and lab configuration validation. Phase 7 owns issuance, private printing and financial processing. Phase 8 owns public atomic booking, actual conversion, cancellation and specimen integration.
 
-Phase 8 conversion should take the scoped estimate identifier and expected immutable revision, hold the estimate lock, recheck eligibility and compare exact item, composition and price revisions. Any difference needs an explicit confirmation tied to the compared revisions. A successful atomic booking should retain a unique link to the accepted estimate revision, then write its conversion event once. Public cancellation requires the protected branch permission and evidence that specimen, financial and clinical state permits the transition. Refunds, collected specimens and released results require their owning workflows.
+The Phase 8 booking command must check current permissions before replay, reserve the scoped replay key, then lock the estimate by tenant, branch and identifier. Under that lock it should recheck eligibility, hold the needed configuration locks and compare the exact item, composition and commercial revisions. Store the unique conversion link, reviewed agreement, audit and replay result in the same transaction as the visit, order, invoice and specimen plan. Same-key retries return the authorized recorded response. A competing key loses on the estimate lock and unique conversion link. A failure before commit leaves no link or replay result. Public cancellation requires the protected branch permission and evidence that specimen, financial and clinical state permits the transition. Refunds, collected specimens and released results require their owning workflows.
 
-Main implementation files include additive migrations V43–V48, the `reception` API and workstation, the `order` preview service and repository, the existing patient and Billing Settings integrations, and the isolated fixture scripts. Follow the [Reception staff guide](RECEPTION_STAFF_GUIDE.md) for manual verification. Verification logs are in `.local/sr-d7`.
+Main implementation files include additive migrations V43–V50, the `reception` API and workstation, the `order` preview service and repository, the existing patient and Billing Settings integrations, and the isolated fixture scripts. Follow the [Reception staff guide](RECEPTION_STAFF_GUIDE.md) for manual verification. Verification logs are in `.local/sr-d7`.

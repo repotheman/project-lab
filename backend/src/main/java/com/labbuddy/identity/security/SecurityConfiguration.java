@@ -39,10 +39,10 @@ class SecurityConfiguration {
                     "/api/v1/auth/unlock","/api/v1/auth/reauth").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/patients/{id}","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/reception/catalog","/api/v1/reception/estimates",
-                    "/api/v1/reception/estimates/{id}/revisions").authenticated()
+                    "/api/v1/reception/estimates/{id}/revisions","/api/v1/reception/estimates/{id}/changes").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/reception/estimates",
                     "/api/v1/reception/estimates/{id}/revisions","/api/v1/reception/estimates/{id}/cancel",
-                    "/api/v1/reception/booking-preview").authenticated()
+                    "/api/v1/reception/booking-preview","/api/v1/reception/estimates/{id}/adopt").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/patients","/api/v1/patients/search","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/patients/{id}").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()
@@ -78,6 +78,18 @@ class SecurityConfiguration {
                     "/api/v1/billing/settings/branch",
                     "/api/v1/billing/settings/branch/restore",
                     "/api/v1/billing/settings/simulate").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/billing/synthetic/estimates/{id}",
+                    "/api/v1/billing/synthetic/availability",
+                    "/api/v1/billing/synthetic/orders","/api/v1/billing/synthetic/methods",
+                    "/api/v1/billing/synthetic/invoices","/api/v1/billing/synthetic/invoices/{id}",
+                    "/api/v1/billing/synthetic/invoices/{id}/events","/api/v1/billing/synthetic/collections",
+                    "/api/v1/billing/synthetic/files/{id}").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/billing/synthetic/quote",
+                    "/api/v1/billing/synthetic/estimates/{id}/quote","/api/v1/billing/synthetic/estimates/{id}/issue",
+                    "/api/v1/billing/synthetic/invoices","/api/v1/billing/synthetic/invoices/{id}/payments",
+                    "/api/v1/billing/synthetic/invoices/{id}/payments/{payment}/refunds",
+                    "/api/v1/billing/synthetic/invoices/{id}/adjustments",
+                    "/api/v1/billing/synthetic/invoices/{id}/cancel").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/drafts").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/catalog/tests/{id}/drafts/{draftId}/formula-preview").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/catalog/tests/{id}/drafts/{draftId}/formula-preview").authenticated()

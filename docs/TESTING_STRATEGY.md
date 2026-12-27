@@ -1,5 +1,11 @@
 # Verification plan
 
+For Phase 7, initialize a disposable native PostgreSQL D-7 fixture and run `infrastructure/docker/phase7-finance-check.mjs` against the loopback backend. It uses ordinary application commands for financial postings and synthetic operator inputs for configuration and corrections. `FinancialPdfTest` checks extracted Unicode names, rupees, wrapping and pagination. Run `financial-workspace-live.spec.ts` against the isolated browser gateway. Keep the evidence for each A–S scenario in the [Phase 7 engineering review](PHASE_7_BILLING.md).
+
+The V50 Reception suite exercises bound date filters, creator authority, revision comparison and adoption, catalog and pricing denials, and rollback at successive writes using disposable database faults. Testcontainers and native results are tracked separately in [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
+For native Maven verification, give each complete run a fresh disposable loopback `labbuddy` database with the standard migration, runtime and identity roles. Several integration scenarios create fixed synthetic identifiers. Set `jdk.httpclient.allowRestrictedHeaders=host` for tenant-host tests and point `java.io.tmpdir` at a writable directory for Windows tests. Package from a separate build directory when a local demo is using the workspace JAR.
+
 Phase 6 evidence separates browser workflows, protected settings, role-based access, native rollback and container verification. Track Scenarios A–K individually in the [Reception delivery record](PHASE_6_RECEPTION.md).
 
 Masters acceptance creates reusable parameter and specimen drafts through the workstation. Reuse a parameter revision across individual and multi-parameter tests. Revise both reusable definitions and reopen the original test to check its saved values and turnaround unit. Exercise a missing formula input, valid exact-decimal preview, denied access, exact retry and cross-tenant API reads and writes. Use fresh synthetic fixtures and distinct ports from the product owner's demo. Record browser, native PostgreSQL and Testcontainers evidence independently. See the [Phase 5 engineering closure record](PHASE_5_MASTERS_CLOSURE.md).
@@ -193,3 +199,7 @@ Use the disposable browser fixture from README. Run `pnpm --dir apps/web exec pl
   - **Existing browser regressions (`12` live + `11` API-mocked `catalog-drafts.spec.ts` over real `next start`):** **Chromium `23/23`** (`47.8s`); **Edge `23/23`** (`1.3m`).
   - Total per browser: **`26/26`** (`15` live + `11` mocked).
 - **Unexecuted:** `AuthorityUpgradeTest` under **Docker Testcontainers** remains blocked (`permission denied` on WSL `/var/run/docker.sock`; OS privileges and Docker group unchanged). Do not report native PostgreSQL verification as a Testcontainers pass.
+
+## Phase 7 V53 senior correction review
+
+The V53 senior review distinguishes clean native PostgreSQL Maven verification, the separate Docker Testcontainers attempt, native financial probes and real browser acceptance. The live financial test requires an isolated phase7 database and loopback gateway, plus Java and the existing PDFBox test dependency classpath in `FINANCE_TEST_PDF_CLASSPATH` for extracting private downloads. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)

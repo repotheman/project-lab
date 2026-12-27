@@ -150,10 +150,50 @@ test('SR-07 visible Manage Access assignment, exercise, and immediate revocation
     await expect(empPage.getByLabel('Estimate label',{exact:true})).toHaveValue('Synthetic branch estimate');
     await expect(empPage.getByLabel('Proposed estimate validity duration')).toHaveValue('12');
     await expect(empPage.getByLabel('Estimate validity unit')).toHaveValue('HOURS');
+    if (process.env.LAB_RECEPTION_SETTINGS_ACCEPTANCE==='true') {
+      const stale=await empCtx.newPage();
+      await stale.goto(baseURL+'/workspace');
+      await stale.getByRole('button',{name:'Settings',exact:true}).click();
+      await stale.getByRole('button',{name:'Billing settings'}).click();
+      await expect(stale.getByLabel('Estimate label',{exact:true})).toHaveValue('Synthetic branch estimate');
+      await stale.getByLabel('Change reason (required)').fill('Synthetic stale parent request');
+      // Keep the older form's data in place while a different tab changes the parent.
+      await stale.route('**/api/v1/billing/settings**',route=>{
+        if(route.request().method()==='GET') return route.abort();
+        return route.continue();
+      });
+      await empPage.getByLabel('Estimate label',{exact:true}).fill('Synthetic organization estimate');
+      await empPage.getByLabel('Change reason (required)').fill('Advance the synthetic organization revision');
+      await empPage.getByRole('button',{name:'Save organization billing settings'}).click();
+      await expect(empPage.getByText(/Saved organization billing settings revision #2/)).toBeVisible();
+      const staleReply=stale.waitForResponse(response=>response.request().method()==='POST' &&
+        response.url().endsWith('/billing/settings/branch'));
+      await stale.getByRole('button',{name:'Save Integrated Branch A1 billing override'}).click();
+      const rejected=await staleReply;
+      expect(rejected.status()).toBe(409);
+      expect((await rejected.json()).code).toBe('BILLING_SETTINGS_PARENT_STALE');
+      await stale.close();
+    }
     await empPage.getByLabel('Change reason (required)').fill('Return to the synthetic organization proposal');
     await empPage.getByRole('button',{name:'Restore organization inheritance'}).click();
     await expect(empPage.getByText(/Restored organization billing settings inheritance/)).toBeVisible();
     await expect(empPage.getByLabel('Estimate label',{exact:true})).toHaveValue('Synthetic organization estimate');
+    if (process.env.LAB_RECEPTION_SETTINGS_ACCEPTANCE==='true') {
+      await empPage.getByRole('button',{name:'Back to workspace',exact:true}).click();
+      await empPage.getByRole('button',{name:'Change location',exact:true}).click();
+      await empPage.getByRole('combobox',{name:'Branch',exact:true}).selectOption({label:'Integrated Branch A2'});
+      await empPage.getByText('Open workspace').click();
+      await empPage.getByRole('button',{name:'Settings',exact:true}).click();
+      await empPage.getByRole('button',{name:'Billing settings'}).click();
+      await expect(empPage.getByText(/Effective scope for Integrated Branch A2: ORGANIZATION_DEFAULT/)).toBeVisible();
+      await expect(empPage.getByLabel('Estimate label',{exact:true})).toHaveValue('Synthetic organization estimate');
+      await empPage.getByRole('button',{name:'Back to workspace',exact:true}).click();
+      await empPage.getByRole('button',{name:'Change location',exact:true}).click();
+      await empPage.getByRole('combobox',{name:'Branch',exact:true}).selectOption({label:'Integrated Branch A1'});
+      await empPage.getByText('Open workspace').click();
+      await empPage.getByRole('button',{name:'Settings',exact:true}).click();
+      await empPage.getByRole('button',{name:'Billing settings'}).click();
+    }
 
     // 14. Revoke all 4 permissions strictly through visible Manage Access -> Additional permissions UI.
     await ownerPage.getByRole('button', { name: 'Additional permissions', exact: true }).click();

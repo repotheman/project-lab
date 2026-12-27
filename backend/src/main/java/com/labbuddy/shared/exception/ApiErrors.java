@@ -54,11 +54,13 @@ public class ApiErrors {
         ProblemDetail body = problem(status);
         if (error instanceof org.springframework.web.server.ResponseStatusException rse
                 && rse.getReason() != null
-                && java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
+                && (rse.getReason().matches("FINANCE_[A-Z_]{3,50}") || java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
                     "REFERENCE_INTERVAL_OVERLAP", "FORMULA_MISSING_INPUT", "FORMULA_UNEXPECTED_INPUT",
                     "FORMULA_ZERO_DIVISOR", "FORMULA_INEXACT_DIVISION", "FORMULA_PRECISION",
                     "RECEPTION_SELECTION_UNAVAILABLE", "RECEPTION_DUPLICATE_SELECTION",
-                    "RECEPTION_OVERLAPPING_SELECTION", "RECEPTION_TOO_MANY_COMPONENTS").contains(rse.getReason())) {
+                    "RECEPTION_OVERLAPPING_SELECTION", "RECEPTION_TOO_MANY_COMPONENTS",
+                    "ESTIMATE_HISTORY_FILTER_INVALID", "ESTIMATE_DRAFT_CHANGED_OR_CANCELLED",
+                    "ESTIMATE_ADOPTION_CHANGED").contains(rse.getReason()))) {
             body.setProperty("code", rse.getReason());
         }
         return body;

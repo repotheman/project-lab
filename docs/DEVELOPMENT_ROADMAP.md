@@ -1,5 +1,7 @@
 # LabBuddy — Development Roadmap
 
+Senior review accepted V43–V50 and scenarios A–K. Phase 6 generic engineering is complete for continued synthetic development. The backend-first strategy continues, with frontend redesign deferred until the core workflows are in place. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+
 Version: 0.2.0
 Status: Development baseline, delivery durations provisional
 Architecture: Modular Monolith
@@ -12,7 +14,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 ## Delivery order
 
-**Self-service comes first.** Close routine tasks only when a trained employee can perform them through the workstation without a developer. Demonstrate creation, correction, reopening and recovery against a real backend. Measure progress by completed tasks. Keep approval and activation gates explicit. Finish the Test Master workflow before further authorization expansion or Phase 6.
+**Self-service comes first.** Close routine tasks only when a trained employee can perform them through the workstation without a developer. Demonstrate creation, correction, reopening and recovery against a real backend. Measure progress by completed tasks. Keep approval and activation gates explicit.
 
 **Current direction.** Deliver one secure laboratory workflow. The numbered phases below remain the detailed backlog and verification history. This delivery order takes precedence over earlier sequencing. Advanced ADR-32 work is frozen at V28 and excluded from MVP completion. The [simplified access model](ADR-34.md) is approved for implementation. Keep current live authorization until verification and separate switch approval. Continue approved core development now.
 
@@ -34,7 +36,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-**Current milestone.** **Phase 5 generic software engineering is COMPLETE (V38–V42 senior-accepted 25 December 2026 for continued synthetic development).** **Phase 6 — Reception and Orders is `IN_PROGRESS`.** Qualified validation (`Q05`, `Q15b`, `Q08`, `Q09`), `AuthorityUpgradeTest` under Docker Testcontainers, production authorization cutover, production activation, and deferred frontend visual redesign remain independently open/gated. The existing downstream rehearsal is historical evidence only.
+**Current milestone.** Phase 5 and Phase 6 generic engineering are **COMPLETE** for continued synthetic development. Phase 7 is **IN_PROGRESS** under approved Decisions A–G for isolated synthetic billing. Qualified validation, Q10 and Q22 document decisions, Docker Testcontainers `AuthorityUpgradeTest`, production authorization cutover and production activation remain open. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md).
 
 ## 1. Development Objective
 
@@ -700,24 +702,25 @@ Track generic capability completion independently of each lab’s onboarding. Th
 
 ## Phase 6 — Reception and Orders
 
-Status: **IN_PROGRESS**. Phase 5 generic engineering was accepted through V42. See the [Phase 6 decision and delivery record](PHASE_6_RECEPTION.md).
+Status: **COMPLETE** for generic engineering and continued synthetic development. Senior review accepted V43–V50 and scenarios A–K after inspecting native Maven and browser evidence and independently rerunning 52 frontend tests. Docker Testcontainers `AuthorityUpgradeTest` remains outstanding. See the [Phase 6 decision and delivery record](PHASE_6_RECEPTION.md).
 
 Priority: P0
 Dependencies: Phases 4 and 5
 
 ### Tasks
 
-- [ ] Test all Phase 6 order operations internally using rollback fixtures. No public partial booking.
+- [x] Verify the Phase 6 booking preview and internal status changes with staged rollback fixtures.
 - [x] Save and reopen contact-free estimate drafts, inspect immutable revisions and cancel with a reason.
 - [x] Prepare patient visits, laboratory orders and order items in one rollback-only transaction.
 - [x] Reuse patient registration and returning-patient confirmation inside Reception.
 - [x] Search and select synthetic test, package and profile revisions, and validate overlapping tests.
 - [x] Preserve optional referring doctor and urgent designation in booking preview.
 - [x] Verify that internal item history starts at BOOKED and rejects skipping IN_PROGRESS before COMPLETED.
-- [ ] Define order cancellation guards for integration in Phase 8.
-- [ ] Finish Phase 8 conversion preparation and permitted order inspection contracts.
+- [x] Define order cancellation eligibility guards for integration in Phase 8.
+- [x] Define Phase 8 estimate conversion preconditions and explicit revision confirmation.
 - [x] Expose the reception workspace and protected draft estimate settings.
-- [ ] Complete keyboard-only, conflict recovery and settings inheritance acceptance.
+- [x] Verify conflict recovery, saved-draft refresh and protected settings inheritance with the real backend.
+- [x] Verify keyboard focus and activation for the core estimate draft workflow.
 
 ### Acceptance Criteria
 
@@ -728,16 +731,22 @@ Dependencies: Phases 4 and 5
 - Unauthorized order modifications are prevented.
 - Order creation is transactional in rollback fixtures. Enquiries create no patient or debt.
 
+Phase 8 owns operational booking, scoped order inspection, estimate conversion and the committed invoice and specimen links. Phase 6 booking preview remains internal and rollback-only.
+
 ---
 
 ## Phase 7 — Billing and Payments
+
+**IN_PROGRESS.** The V53 senior correction review records the refund replay fix and synthetic acceptance evidence. Senior engineering acceptance, Docker Testcontainers verification and the applicable production gates remain open. Phase 8 implementation remains pending. [Phase 7 correction review](PHASE_7_BILLING.md#v53-senior-correction-review)
+
+Status: **IN_PROGRESS** pending senior acceptance. Decisions A–G authorize isolated synthetic development, including the existing D-7 permission mappings. See the [readiness inventory and decision checklist](PHASE_7_READINESS.md).
 
 Priority: P0
 Dependencies: Phase 6
 
 ### Tasks
 
-- [ ] Use synthetic orders until integrated booking. Implement shared pricing, discounts, tax, estimate validity, numbering, issue and private branded PDFs with no ledger impact.
+- [ ] Build the assigned billing components against synthetic orders. Keep pricing and document policy configurable and gated by Q08, Q09, Q10 and Q22. Estimate issue and private printing stay outside the ledger.
 - [ ] Create invoice schema.
 - [ ] Create invoice items.
 - [ ] Create payment records.
@@ -1219,8 +1228,8 @@ acceptance criteria and verification steps have passed.
 | 3.5 — Backend Architecture Standardization | COMPLETED |
 | 4 — Patients | COMPLETED |
 | 5 — Test Catalog | COMPLETED (generic engineering, V42 senior-accepted 25 Dec 2026 for continued synthetic development; Docker Testcontainers `AuthorityUpgradeTest`, Q05/Q15b/Q08/Q09, production cutover, production activation, and deferred visual redesign remain open/gated). |
-| 6 — Reception | IN_PROGRESS. Contact-free estimates, protected settings and rollback-only booking preview are available in isolated engineering. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
-| 7 — Billing | NOT_STARTED |
+| 6 — Reception | COMPLETE for generic engineering. Senior accepted V43–V50 and A–K. Booking preview remains rollback-only. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
+| 7 — Billing | IN_PROGRESS. Isolated synthetic billing engineering is authorized. Production financial activation remains gated. See the [Phase 7 readiness inventory](PHASE_7_READINESS.md). |
 | 8 — Samples | NOT_STARTED |
 | 9 — Results | NOT_STARTED |
 | 10 — Authorization | NOT_STARTED |

@@ -26,6 +26,15 @@ public class ReplayRepository {
                 """,UUID.class,scope.organization(),scope.branch(),scope.actor(),operation,key,digest);
     }
 
+    public List<String> operationsWithPrefix(Scope scope, String prefix, UUID key) {
+        return db.queryForList("""
+            SELECT operation FROM idempotency_records
+            WHERE organization_id=? AND branch_id=? AND actor_id=? AND request_key=?
+              AND starts_with(operation,?)
+            LIMIT 2
+            """,String.class,scope.organization(),scope.branch(),scope.actor(),key,prefix);
+    }
+
     public boolean seal(Scope scope, String operation, UUID key, UUID outcome) {
         return db.update("""
             update idempotency_records set result_id=? where organization_id=? and branch_id=? and actor_id=?

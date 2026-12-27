@@ -328,6 +328,17 @@ public class DiscountDraftMasterRepository {
             }, params.toArray());
     }
 
+    public Optional<UUID> currentFinancialRevision(UUID org, UUID definition, UUID branch, Instant now) {
+        var rows=db.queryForList("""
+            SELECT id FROM discount_draft_revisions
+            WHERE organization_id=? AND definition_id=? AND branch_id IS NOT DISTINCT FROM ?::uuid
+            AND active AND effective_from<=? AND (effective_until IS NULL OR effective_until>?)
+            ORDER BY revision DESC LIMIT 2
+            """,UUID.class,org,definition,branch,Timestamp.from(now),Timestamp.from(now));
+        if (rows.size()>1) throw new BillingConflict("DISCOUNT_AMBIGUOUS");
+        return rows.stream().findFirst();
+    }
+
     public EffectivePreview previewEffective(UUID org, UUID definitionId, UUID branchId,
                                              UUID orgRevisionId, UUID branchOverrideRevisionId,
                                              UUID membershipId, String operationCode,

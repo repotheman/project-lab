@@ -16,6 +16,14 @@ public class IdempotencyService {
     private final ReplayRepository db;
     public IdempotencyService(ReplayRepository db) { this.db = db; }
 
+    /** Includes expired reservations so a key cannot be reassigned during a namespace change. */
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public Optional<String> previousOperation(Scope scope, String prefix, UUID key) {
+        var operations = db.operationsWithPrefix(scope,prefix,key);
+        if (operations.size()>1) throw new ResponseStatusException(HttpStatus.CONFLICT);
+        return operations.stream().findFirst();
+    }
+
     /** Call only after live authorization. Bind canonical bytes including target and expected version. */
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID once(Scope scope, String operation, UUID key, byte[] canonical, Supplier<UUID> command) {

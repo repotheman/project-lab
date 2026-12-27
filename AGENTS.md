@@ -74,6 +74,11 @@ Retain live access checks and clinical, financial and release gates.
 
 ## 2.3 Self-service acceptance
 
+Develop the backend first. Prioritize business rules, database integrity,
+authorization, complete APIs and transactional tests. Keep the frontend
+functional and verify routine tasks through the workstation. Schedule the
+comprehensive visual redesign after the core backend workflows.
+
 After initial onboarding, authorized lab staff must be able to complete routine
 work from the application without developer help, CLI provisioning, manual SQL,
 source changes or a support ticket. Reserve operator tools for exceptional

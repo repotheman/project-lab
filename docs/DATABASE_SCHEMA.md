@@ -1,5 +1,9 @@
 # PostgreSQL design contract
 
+V51–V53 add isolated synthetic financial policies, scoped numbering, immutable documents and posting events, line and service references, archived PDF bytes and expiring correction evidence. Invoice version is the mutable concurrency marker. Forced ticket-bound RLS applies to these tables. V44 still rejects a committed preview visit. See the [Phase 7 engineering review](PHASE_7_BILLING.md).
+
+V49 indexes scoped history by creation time and original creator. V50 adds a forced-RLS synthetic withdrawal table with tenant-consistent foreign keys. Withdrawals block new selection while historical estimates retain their references.
+
 V43 adds branch estimate identities and append-only draft revisions and item pins. V44 adds visit, order, item and status tables and rejects committing a preview visit. V45 and V46 pin exact synthetic composition and price sources. V47 adds alias and department search snapshots. V48 retains older allowlisted revisions for saved drafts while new selections use the latest allowlisted revision. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
 V38 requires an active verified person binding for the last effective administrator of a bounded lab. V39 stores reusable parameter identities in `parameter_drafts` and append-only metadata in `parameter_draft_revisions`. Each Test Master snapshot keeps its resolved parameter content. Tenant-consistent foreign keys in `test_draft_parameter_pins` bind the snapshot to the precise reusable revision. A trigger records pins in the draft transaction, including copies made by test duplication.
@@ -354,3 +358,7 @@ Additive migration `V42__settings_current_org_parent.sql` preserves V1–V41 str
 - Organization rows (`branch_id IS NULL`) and inheritance-restoration rows (`inherited = true`) return immediately after locking; restore continues to succeed even when overrides are disabled.
 - Active branch overrides require an active branch (`*_BRANCH_INACTIVE`), an existing same-org parent row (`*_PARENT_NOT_FOUND` on absent/cross-tenant parent), `requested.branch_id IS NULL` (`*_PARENT_INVALID`), `current_org.branch_override_allowed = true` (`*_OVERRIDE_NOT_ALLOWED`), and `current_org.id = requested.id` (`*_PARENT_STALE`) where `current_org` is the latest `branch_id IS NULL` revision ordered by `revision DESC LIMIT 1`.
 - Historical rows remain immutable; read resolution is unchanged (disable falls back to `ORGANIZATION_DEFAULT`, re-enable resurfaces prior immutable branch revision until replaced or restored).
+
+## Phase 7 V53 senior correction review
+
+The V53 senior corrections preserve V1–V53. Refund replay continues using tenant, branch, actor and operation-scoped persistence. Historic reservations are read in that scope, and archived files retain their one-row-per-document constraint. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)

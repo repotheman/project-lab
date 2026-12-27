@@ -1,5 +1,9 @@
 # Security architecture and review gates
 
+V51 classifies and registers Finance operations using D-7. It adds no grants or assignment scopes. Scoped synthetic policy rows and an explicit server setting are needed for the isolated billing workflow. Collections authority is distinct from invoice read and PDF delivery. V53 requires fresh TOTP and invoice-specific expiring approval evidence for high-risk corrections. Finance reauthorizes before replay and document delivery. See the [Phase 7 engineering review](PHASE_7_BILLING.md).
+
+Reception compare requires estimate and catalog read. Adoption adds create authority, CSRF and a revision-bound idempotency key. History suppresses other employee account identifiers unless the reader has employee-management authority in the selected branch.
+
 Phase 6 synthetic Reception uses bounded D-7 branch permissions and live ticket checks. Permission catalog changes create no exercise grants or assignment scopes. A deferred database constraint rejects preview visit commits. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
 V38 excludes unresolved accounts from administrator continuity checks in bounded labs, even when they have MFA and all five branch administration permissions. Legacy labs retain the existing eligibility rules. V39 and V40 use both explicit organization catalog grants and ticket-bound RLS for reusable parameter and specimen reads and writes. A test draft cannot pin another tenant's revision. Profile usage follows existing package visibility. Reusable revisions and test pins commit with their respective draft and audit changes.
@@ -172,3 +176,7 @@ Approved by the product owner for implementation and isolated verification (prod
 - **Write-only `audit_events` preserved:** `turnaround_settings_audit()` and `billing_settings_audit()` (`SECURITY DEFINER`, `search_path = pg_catalog`) project scoped audit events without granting `lab_runtime` any direct `SELECT` privilege on `audit_events`.
 - **Immutable historical pins & explicit adoption:** Reference Range (`parameter_draft_reference_pins`, `test_draft_reference_pins`), Container (`specimen_draft_container_pins`, `test_draft_container_pins`), Parameter, Specimen, and Profile presentation pins never silently upgrade on newer revisions.
 - **V42 settings concurrency & parent-revision enforcement (SR-06):** `validate_turnaround_settings_revision()` and `validate_billing_settings_revision()` serialize mutations per organization/domain via `pg_advisory_xact_lock`, reject foreign/missing parents (`404`), branch-scoped parents (`422`), inactive branches (`422`), disabled override policies (`422`), and stale org parents (`409`), and map only known trigger tokens from `DataIntegrityViolationException` (re-throwing unrelated violations). Visible Manage Access acceptance (`settings-visible-access-live.spec.ts`, SR-07) confirms ordinary vs. protected assignment gating, fresh MFA, immediate revocation against active sessions, and `403` denial after fresh sign-in.
+
+## Phase 7 V53 senior correction review
+
+Refund authorization, invoice visibility and fresh MFA are evaluated before replay. Legacy replay reservations may return their original immutable refund only. Ambiguous, expired or mismatched historic reservations fail closed. PDF download continues to reauthorize the selected document and branch on each request. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
