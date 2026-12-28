@@ -1,6 +1,6 @@
 # Phase 7 engineering readiness
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started.
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **IN_PROGRESS** under the approved D1–D6 assignment. [Phase 8 engineering](PHASE_8_ENGINEERING.md)
 
 Senior review accepted SR-01 through SR-09 after inspecting refund replay, native Maven and A–S HTTP logs and browser evidence. The reviewer independently reran 52/52 frontend tests. The 149 native backend passes exclude Docker Testcontainers `AuthorityUpgradeTest`, which remains outstanding. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign. The following planning inventory is historical. See [accepted delivery](PHASE_7_BILLING.md).
 
@@ -73,4 +73,4 @@ After the assignment, synthetic fixtures can cover schema integrity, decimal rep
 
 ## Phase 7 V53 senior correction review
 
-Preserve rollback-only previews. Review the [Phase 8 decisions](PHASE_8_READINESS.md#decisions-for-senior-assignment) before implementation. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
+Preserve rollback-only previews. The [Phase 8 decisions](PHASE_8_READINESS.md#approved-decisions-for-isolated-implementation) authorize isolated implementation. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.

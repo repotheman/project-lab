@@ -96,6 +96,15 @@ handling an error. Record usable tasks separately from isolated previews,
 remaining engineering, qualified validation and production activation. Keep
 sections 2.1, 2.2, 12, 13 and 26 in force.
 
+## 2.4 Fast daily work and pragmatic MVP delivery
+
+Both agents should start with the employee's task. Identify the shortest safe path from the current workspace to a visible outcome. Deliver the smallest complete change that supports it. Reuse existing components, APIs, permissions and transactions. Defer speculative abstractions, extra approvals and cosmetic expansion. Fix routine friction as part of delivery.
+
+- Backend agent: support scoped lookup, reuse of saved data and actionable errors. Avoid repeated requests per row and repeated entry of information the server already has. Keep server-side checks authoritative.
+- Frontend agent: keep context visible, preserve keyboard flow and remove avoidable navigation. Own the scoped design pilot. Coordinate shared files with the backend agent before editing them.
+- Both agents: follow [daily tasks](docs/UI_UX_GUIDELINES.md) and [verification](docs/TESTING_STRATEGY.md). Report the path demonstrated, errors recovered from and remaining friction in existing delivery notes. Run focused checks while iterating and the required regression suites at closure.
+- Keep safety, privacy, explicit agreements, MFA, audit and irreversible-action safeguards intact. Never rush clinical judgment. Resolve routine choices independently and group consequential questions under sections 2 and 26.
+
 ## 3. Technology Stack
 
 ### Frontend

@@ -18,9 +18,12 @@ test('staff filter, reopen after refresh, compare and explicitly adopt a newer p
   const gateway=new URL(baseURL ?? 'http://invalid');
   const phase7=database==='phase7_sr_edge' && gateway.port==='19933';
   const phase6=Boolean(database && /^phase6_final_v\d+$/.test(database) && gateway.port==='19914');
-  if (!password || !psql || gateway.hostname!=='127.0.0.1' || (!phase6 && !phase7)) {
+  const phase8=(database==='phase8_sprint_reception' && gateway.port==='19961') ||
+    (database==='phase8_sprint_reception_edge' && gateway.port==='19970');
+  if (!password || !psql || gateway.hostname!=='127.0.0.1' || (!phase6 && !phase7 && !phase8)) {
     throw new Error('Use the isolated final Reception browser stack');
   }
+  const databasePort=phase8?'55489':phase7?'55487':'55482';
   await page.goto('/login');
   await tabTo(page,page.getByLabel('Username'));
   await page.keyboard.insertText('d7-staff-b');
@@ -42,7 +45,7 @@ test('staff filter, reopen after refresh, compare and explicitly adopt a newer p
   const id=(await title.innerText()).slice(9);
 
   // The fixture loader advances the approved synthetic proposal while the staff draft stays saved.
-  execFileSync(psql,['-h','127.0.0.1','-p',phase7?'55487':'55482','-U','postgres','-d',database!,'-v','ON_ERROR_STOP=1','-c',`
+  execFileSync(psql,['-h','127.0.0.1','-p',databasePort,'-U','postgres','-d',database!,'-v','ON_ERROR_STOP=1','-c',`
     INSERT INTO reception_fixture_prices(organization_id,branch_id,test_revision,price_revision,generation)
     SELECT f.organization_id,f.branch_id,f.test_revision,newer.id,2 FROM reception_fixture_prices f
     JOIN price_draft_revisions original ON (original.organization_id,original.id)=(f.organization_id,f.price_revision)

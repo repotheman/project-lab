@@ -180,3 +180,15 @@ Approved by the product owner for implementation and isolated verification (prod
 ## Phase 7 V53 senior correction review
 
 Refund authorization, invoice visibility and fresh MFA are evaluated before replay. Legacy replay reservations may return their original immutable refund only. Ambiguous, expired or mismatched historic reservations fail closed. PDF download continues to reauthorize the selected document and branch on each request. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+
+## Phase 8 synthetic engineering
+
+V68 classifies `invoice.cancel.approve` as protected, branch-scoped and explicitly assigned through D-7. Approval requires read access and fresh MFA. Execution keeps its own existing grants and fresh MFA. PostgreSQL checks both the intended executor and the issuer’s current effective approval authority before posting. V68 adds no assignment scopes or employee grants.
+
+V70 requires exact order and item binding for all new coordinated cancellations. Historical replay stays behind current execution authority and fresh MFA. V53 continues to govern Phase 7 financial corrections.
+
+Cancellation review uses live branch-scoped order and invoice read grants and the applicable approval or execution authority. Submission rechecks eligibility and fresh MFA. D-7 verifies distinct people across memberships, including alternate accounts. The named submitter must use the resulting evidence on the exact cancellation. The runtime role has no direct approval insert grant.
+
+V65 keeps the existing live scope resolver and grant predicates for specimen, order and lifecycle reads. Scope validity and permissions are evaluated per SQL statement. Every row still requires equality with the active organization and branch, and all mutation and replay authorization paths continue to recheck their own requirements.
+
+Phase 8 adds default-denied branch grants through the ADR-34 catalog. Booking reauthorizes all applicable permissions before replay. Collection and receipt verify the selected patient, order, sample and expected version. Rejection, processing, coordinated cancellation and repeat label printing use fresh TOTP. Labels contain branch branding and a specimen identifier. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

@@ -362,3 +362,15 @@ Additive migration `V42__settings_current_org_parent.sql` preserves V1–V41 str
 ## Phase 7 V53 senior correction review
 
 The V53 senior corrections preserve V1–V53. Refund replay continues using tenant, branch, actor and operation-scoped persistence. Historic reservations are read in that scope, and archived files retain their one-row-per-document constraint. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+
+## Phase 8 synthetic engineering
+
+V68 registers `invoice.cancel.approve` and rechecks the issuer’s effective branch grant on use. V69 stores append-only source and root links for synthetic replacement estimates. A unique conversion index covers the root of the lineage, including conversions saved before V69. The database derives the root and rejects reparenting an issued estimate.
+
+V64 adds validated composite foreign keys to bind each booked item to the invoice for its order, each cancelled item to its recorded order and each conversion patient to the patient on its booked order. The existing deferred financial evidence checks stay in force.
+
+V65 evaluates the existing scope and permission functions once per statement in the three specimen read policies touched by the queue. Row-level organization and branch checks still apply to each stored row.
+
+V66 adds optional order, item, issuer and submitter provenance to V53 financial approvals. A scoped issuance function derives and verifies the correction against the original invoice and current specimen state. Triggers bind use to the named submitter and the coordinated order cancellation. Existing operator evidence retains its original schema semantics.
+
+V54–V63 add isolated visit, order and item identities, relational financial coverage, versioned specimen requirements, plans, event and replacement history, private label archives, coordinated cancellation evidence and read-only readiness. Composite constraints bind organization, branch, patient, visit, order and item. Deferred triggers verify completeness and grouping, and seal booking and cancellation rows. Historical transaction identifiers survive restoration. Readiness uses the requirements recorded with the order. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

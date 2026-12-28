@@ -23,6 +23,17 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Repository
 public class FinancialRepository {
+    public boolean belongsToBooking(UUID invoice) {
+        return Boolean.TRUE.equals(db.queryForObject("SELECT synthetic_booking_owns_invoice(?)",Boolean.class,invoice));
+    }
+
+    public boolean convertedEstimate(Scope scope, UUID estimate) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS (SELECT FROM synthetic_booking_conversions
+                WHERE organization_id=? AND branch_id=? AND coalesce(lineage_root,estimate_id)=
+                    synthetic_estimate_root(?,?,?))
+            """,Boolean.class,scope.organization(),scope.branch(),scope.organization(),scope.branch(),estimate));
+    }
     private final JdbcTemplate db;
     private final JsonMapper json;
 

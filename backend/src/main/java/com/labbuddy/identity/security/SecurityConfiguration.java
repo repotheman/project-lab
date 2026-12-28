@@ -42,7 +42,24 @@ class SecurityConfiguration {
                     "/api/v1/reception/estimates/{id}/revisions","/api/v1/reception/estimates/{id}/changes").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/reception/estimates",
                     "/api/v1/reception/estimates/{id}/revisions","/api/v1/reception/estimates/{id}/cancel",
-                    "/api/v1/reception/booking-preview","/api/v1/reception/estimates/{id}/adopt").authenticated()
+                    "/api/v1/reception/booking-preview","/api/v1/reception/estimates/{id}/adopt",
+                    "/api/v1/reception/synthetic/bookings","/api/v1/reception/synthetic/bookings/quote",
+                    "/api/v1/reception/synthetic/estimates/{id}/successors").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/reception/synthetic/specimens",
+                    "/api/v1/reception/synthetic/specimens/{id}","/api/v1/reception/synthetic/specimens/{id}/events",
+                    "/api/v1/reception/synthetic/orders","/api/v1/reception/synthetic/orders/{id}",
+                    "/api/v1/reception/synthetic/orders/{id}/cancel",
+                    "/api/v1/reception/synthetic/orders/{id}/cancel/approval",
+                    "/api/v1/reception/synthetic/orders/{id}/items/{item}/readiness",
+                    "/api/v1/reception/synthetic/bookings/availability","/api/v1/reception/synthetic/specimens/scan",
+                    "/api/v1/reception/synthetic/specimens/rejection-reasons",
+                    "/api/v1/reception/synthetic/specimens/{id}/label-history",
+                    "/api/v1/reception/synthetic/patients/{id}/visits").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/reception/synthetic/specimens/{id}/events/{state}").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/reception/synthetic/orders/{id}/cancel",
+                    "/api/v1/reception/synthetic/orders/{id}/cancel/approval").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/reception/synthetic/specimens/{id}/recollect",
+                    "/api/v1/reception/synthetic/specimens/{id}/label").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/patients","/api/v1/patients/search","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/patients/{id}").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()

@@ -70,3 +70,7 @@ Read each row across. A customer choice never overrides a mandatory control. Thi
 | Q18 | Pilot monitoring and feedback | Pilot scope and training | No unapproved deployment | Pilot participants and schedule | Readiness review |
 | Q19 | Deferred integration design | Future supported protocols | Validated ingestion and authorization | Authorized devices | Future vendor and laboratory verification |
 | Q22 | Estimate versions, expiry and printing | Allowed validity and retention | Enquiry stays out of ledger and converts once | Terms, validity and wording | Finance and lab approval before issue |
+
+## Phase 8 synthetic engineering
+
+D1–D6 authorize isolated Phase 8 behavior. Production policy approval remains open under Q05 and Q15b for requirements, grouping, processing and eligibility, Q08 and Q09 for pricing and reversals, Q10 and Q22 for financial documents, and Q14 for physical label and scanner compatibility. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

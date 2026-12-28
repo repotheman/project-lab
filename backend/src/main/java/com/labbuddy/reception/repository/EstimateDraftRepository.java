@@ -299,6 +299,14 @@ public class EstimateDraftRepository {
             scope.organization()+"/"+scope.branch()+"/"+id);
     }
 
+    public boolean converted(Scope scope, UUID id) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS (SELECT FROM synthetic_booking_conversions
+                WHERE organization_id=? AND branch_id=? AND coalesce(lineage_root,estimate_id)=
+                    synthetic_estimate_root(?,?,?))
+            """,Boolean.class,scope.organization(),scope.branch(),scope.organization(),scope.branch(),id));
+    }
+
     public UUID append(Scope scope, UUID estimate, long revision, String state, String reason, List<Pin> selections) {
         UUID id=db.queryForObject("""
             INSERT INTO reception_estimate_revisions(organization_id,branch_id,estimate_id,revision,state,reason,created_by)

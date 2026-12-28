@@ -1,6 +1,8 @@
 # LabBuddy — Development Roadmap
 
-Senior review accepted V43–V50 and scenarios A–K. Phase 6 generic engineering is complete for continued synthetic development. The backend-first strategy continues, with frontend redesign deferred until the core workflows are in place. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
+**Delivery priority** — Complete the patient-to-printed-report workflow through Phase 11. In each phase demonstrate the shortest safe employee path, reuse existing infrastructure and defer optional enhancements. Apply the [task targets](PRD.md) and [measurement protocol](TESTING_STRATEGY.md) to affected workflows. The [limited frontend pilot](FRONTEND_DESIGN_PILOT.md) can proceed in parallel. Broader visual redesign remains deferred.
+
+Senior review accepted V43–V50 and scenarios A–K. Phase 6 generic engineering is complete for continued synthetic development. The backend-first strategy continues, with comprehensive frontend redesign deferred until the core workflows are in place. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
 Version: 0.2.0
 Status: Development baseline, delivery durations provisional
@@ -36,7 +38,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **READY FOR DEVELOPMENT**, with implementation awaiting the consolidated assignment. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md)
 
 ## 1. Development Objective
 
@@ -784,28 +786,33 @@ Dependencies: Phase 6
 
 ## Phase 8 — Sample Management
 
-**READY FOR DEVELOPMENT** — see [Phase 8 readiness](PHASE_8_READINESS.md). Implementation awaits senior assignment.
+**COMPLETE** for generic engineering under approved synthetic Decisions D1–D6. Senior review formally accepted Phase 8 through V70 and accepted SR-01 as resolved. V68 separates approval and execution authority. V69 links replacement estimates and limits each lineage to one conversion. V70 requires bound independent approval evidence for each new coordinated cancellation and preserves authorized historical replay. Docker Testcontainers `AuthorityUpgradeTest`, the exact Maven `clean` lifecycle, human workstation timings and physical printer and scanner checks remain outstanding. Qualified validation, per-lab configuration approval, production authorization cutover and activation remain gated. [Engineering closure](PHASE_8_ENGINEERING.md)
 
 Priority: P0
 Dependencies: Phases 6 and 7
 
 ### Tasks
 
-- [ ] Expose POST /bookings for direct and estimate booking. Integrate cross-module cancellation and history.
-- [ ] Connect the patient profile to selected-branch visit history with visit.read.
-- [ ] Create specimen records.
-- [ ] Create specimen-to-order-item relationships.
-- [ ] Create specimen event history.
-- [ ] Implement specimen identifier generation.
-- [ ] Implement barcode generation.
-- [ ] Implement label printing.
-- [ ] Implement sample collection queue.
-- [ ] Implement collection recording.
-- [ ] Implement laboratory receipt.
-- [ ] Implement sample rejection.
-- [ ] Implement rejection reasons.
-- [ ] Implement recollection workflow.
-- [ ] Implement specimen tracking screens.
+- [x] Expose isolated direct booking and conversion of issued estimates against the same eligible clinical selections.
+- [x] Support issuing and converting a separately reviewed and linked successor estimate when the original selection is unavailable (V69).
+- [x] Implement cancellation self-service with independent approval issuance and consumption.
+- [x] Connect the patient profile to selected-branch visit history with visit.read. Complete final browser regression separately.
+- [x] Create specimen records.
+- [x] Create specimen-to-order-item relationships.
+- [x] Create specimen event history.
+- [x] Implement specimen identifier generation.
+- [x] Implement barcode generation.
+- [x] Implement private label PDF issuance and reprinting. Q14 physical validation remains separate.
+- [x] Implement sample collection queue.
+- [x] Implement collection recording.
+- [x] Implement laboratory receipt.
+- [x] Implement sample rejection.
+- [x] Implement scoped synthetic rejection reasons.
+- [x] Implement linked recollection workflow.
+- [x] Implement specimen tracking screens.
+- [x] Preserve clinical profile review and exact composition references in draft history. Require the employee to select priced tests or packages before issuance.
+- [x] Record the A–Z engineering acceptance evidence.
+- [x] Record formal senior acceptance of Phase 8 through V70 and close SR-01.
 
 ### Acceptance Criteria
 
@@ -821,6 +828,8 @@ Dependencies: Phases 6 and 7
 ---
 
 ## Phase 9 — Laboratory Worklist and Results
+
+**READY FOR DEVELOPMENT**. Implementation awaits the consolidated Phase 9 assignment. [Phase 9 readiness inventory](PHASE_9_READINESS.md)
 
 Priority: P0
 Dependencies: Phases 5, 6 and 8
@@ -1232,8 +1241,8 @@ acceptance criteria and verification steps have passed.
 | 5 — Test Catalog | COMPLETED (generic engineering, V42 senior-accepted 25 Dec 2026 for continued synthetic development; Docker Testcontainers `AuthorityUpgradeTest`, Q05/Q15b/Q08/Q09, production cutover, production activation, and deferred visual redesign remain open/gated). |
 | 6 — Reception | COMPLETE for generic engineering. Senior accepted V43–V50 and A–K. Booking preview remains rollback-only. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
 | 7 — Billing | COMPLETE — V53 synthetic engineering |
-| 8 — Samples | READY FOR DEVELOPMENT — awaiting assignment |
-| 9 — Results | NOT_STARTED |
+| 8 — Atomic booking and specimens | COMPLETE for approved synthetic engineering. Senior accepted through V70, including SR-01. |
+| 9 — Results | READY FOR DEVELOPMENT. Awaiting consolidated assignment. |
 | 10 — Authorization | NOT_STARTED |
 | 11 — Reports | NOT_STARTED |
 | 12 — Dashboard | NOT_STARTED |

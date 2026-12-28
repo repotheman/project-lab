@@ -33,7 +33,11 @@ public record FinancialService(TenantTransactions tx, FinancialRepository reposi
     }
     public Quote quote(SessionAccess user, UUID rev, Selection request) {
         return tx.execute(user,rev,"price.read",false,
-            scope->quotation.calculate(user,rev,scope,policy(scope,null),request));
+            scope->quoteWithinBooking(scope,user,rev,request));
+    }
+
+    public Quote quoteWithinBooking(Scope scope, SessionAccess user, UUID rev, Selection request) {
+        return quotation.calculate(user,rev,scope,policy(scope,null),request);
     }
 
     public Quote estimateQuote(SessionAccess user, UUID rev, UUID estimate, Discount discount) {
@@ -77,10 +81,20 @@ public record FinancialService(TenantTransactions tx, FinancialRepository reposi
         return tx.execute(user,rev,"estimate.read",false,scope->issued(scope,estimate));
     }
 
+    public IssuedEstimate issuedWithinBooking(Scope scope, UUID estimate, boolean lock) {
+        return issued(scope,estimate,lock);
+    }
+
     private IssuedEstimate issued(Scope scope, UUID estimate) {
+        return issued(scope,estimate,false);
+    }
+
+    private IssuedEstimate issued(Scope scope, UUID estimate, boolean lock) {
+        var draft=reception.financeDraft(scope,estimate,lock);
         var entry=repository.issuedEstimate(scope,estimate).orElseThrow(FinancialService::missing);
-        var state=reception.financeDraft(scope,estimate,false).state();
-        if (!"CANCELLED".equals(state)) state=clock.instant().isBefore(entry.expiresAt()) ? "ISSUED" : "EXPIRED";
+        var state=draft.state();
+        if (repository.convertedEstimate(scope,estimate)) state="CONVERTED";
+        else if (!"CANCELLED".equals(state)) state=clock.instant().isBefore(entry.expiresAt()) ? "ISSUED" : "EXPIRED";
         return new IssuedEstimate(document(scope,entry.id()),estimate,entry.revision(),entry.expiresAt(),state);
     }
 
@@ -110,7 +124,7 @@ public record FinancialService(TenantTransactions tx, FinancialRepository reposi
         });
     }
 
-    /** Joins an ambient verified transaction. The order is an operator-provisioned synthetic fixture. */
+    /** Joins the scoped transaction using an operator fixture or a just-created synthetic booking identity. */
     public UUID issueWithinBooking(Scope scope, SessionAccess user, UUID rev, InvoiceIssue input) {
         if (!TransactionSynchronizationManager.isActualTransactionActive())
             throw new IllegalStateException("Invoice issuance requires the caller's scoped transaction");
@@ -242,6 +256,7 @@ public record FinancialService(TenantTransactions tx, FinancialRepository reposi
     public Event cancel(SessionAccess user, UUID rev, UUID invoice, UUID key, Cancellation input) {
         return tx.executeFreshTotp(user,rev,"invoice.cancel",false,scope->{
             require(user,rev,"invoice.read");
+            if (repository.belongsToBooking(invoice)) throw conflict("BOOKING_CANCELLATION_REQUIRES_COORDINATION");
             return correction(scope,invoice,"cancel",key,input,()->{
                 var target=lockInvoice(scope,invoice,input.expectedVersion());
                 var policy=policy(scope,target.document().policy());
@@ -252,6 +267,45 @@ public record FinancialService(TenantTransactions tx, FinancialRepository reposi
         });
     }
 
+    public void cancelWithinBooking(Scope scope, SessionAccess user, UUID rev, UUID invoice, UUID test,
+                                    long expectedVersion, String reason, UUID approval, Runnable recordCancellation) {
+        require(user,rev,"invoice.read");
+        String permission=test==null ? "invoice.cancel" : "invoice.correct";
+        if (!tx.hasFreshTotpPermission(user,rev,permission))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,"FRESH_MFA_REQUIRED");
+        var target=lockInvoice(scope,invoice,expectedVersion);
+        var correction=bookingCorrection(target,test);
+        postCorrection(scope,target,policy(scope,target.document().policy()),correction.kind(),
+            new BigDecimal(correction.amount()),reason,approval,null,correction.line(),null,recordCancellation);
+    }
+
+    public BookingCorrection reviewBookingCancellation(Scope scope, UUID invoice, UUID test) {
+        return bookingCorrection(invoice(scope,invoice),test);
+    }
+
+    public record BookingCorrection(long version, String kind, Integer line, String currency,
+                                    String amount, String outstandingAfter) {}
+
+    private BookingCorrection bookingCorrection(Invoice target, UUID test) {
+        if (target.version()!=1 || target.cancelled()) throw conflict("BOOKING_FINANCIAL_DEPENDENCIES");
+        var balance=target.balance();
+        var billed=new BigDecimal(balance.billed());
+        if (test==null)
+            return new BookingCorrection(target.version(),"CANCELLATION",null,target.document().currency(),
+                billed.negate().toPlainString(),billed.subtract(billed).toPlainString());
+        var lines=target.document().snapshot().path("quote").path("lines");
+        for (int index=0;index<lines.size();index++) {
+            var line=lines.get(index);
+            if ("TEST".equals(line.path("kind").asText()) && test.toString().equals(line.path("configuration").asText())) {
+                var amount=new BigDecimal(line.path("total").asText());
+                if (amount.signum()==0) throw invalid("BOOKING_ZERO_CHARGE_CANCELLATION");
+                return new BookingCorrection(target.version(),"ADJUSTMENT",index+1,target.document().currency(),
+                    amount.negate().toPlainString(),billed.subtract(amount).toPlainString());
+            }
+        }
+        throw conflict("BOOKING_CANCELLATION_LINE_UNAVAILABLE");
+    }
+
     private Event correction(Scope scope, UUID invoice, String action, UUID key, Object input, Supplier<UUID> command) {
         UUID id=once(scope,action+"/"+invoice,key,input,command);
         return repository.command(scope,id).getFirst();
@@ -259,8 +313,15 @@ public record FinancialService(TenantTransactions tx, FinancialRepository reposi
 
     private UUID postCorrection(Scope scope, Invoice invoice, Policy policy, String kind, BigDecimal amount,
                                 String reason, UUID approval, UUID payment, Integer line, String method) {
+        return postCorrection(scope,invoice,policy,kind,amount,reason,approval,payment,line,method,()->{});
+    }
+
+    private UUID postCorrection(Scope scope, Invoice invoice, Policy policy, String kind, BigDecimal amount,
+                                String reason, UUID approval, UUID payment, Integer line, String method,
+                                Runnable recordCancellation) {
         if (!repository.approved(scope,approval,invoice.document().id(),kind,invoice.version(),amount,payment,line))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,"FINANCE_APPROVAL_REQUIRED");
+        recordCancellation.run();
         var snapshot=new LinkedHashMap<String,Object>();
         snapshot.put("invoice",invoice.document().id());
         snapshot.put("invoiceNumber",invoice.document().number());

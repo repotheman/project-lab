@@ -15,3 +15,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## LabBuddy workstation work
+
+Follow [root instructions](../../AGENTS.md) sections 2.3–2.4 and 11. Apply the [workstation guidelines](../../docs/UI_UX_GUIDELINES.md) to functional changes and the [design pilot](../../docs/FRONTEND_DESIGN_PILOT.md). Demonstrate the routine keyboard path and recovery from an error. Preserve shared backend integration changes.

@@ -153,3 +153,7 @@ Use a disposable lab database only. The existing private Provisioning console ac
 2. Leave the scope list empty for identity only. For assignment authority add exact branch UUID or ORGANIZATION, code, action and ENABLE or DISABLE. Enter only the reviewed changes. Confirm the full list. No wildcard or implied site inheritance.
 3. For a newly created site first establish the authorized administrator's access using existing branch administration. Check all active branches. Explicitly enable only the approved actions for that site. Disabling a scope stops future assignment. Revoke existing operational grants separately when required.
 4. Obtain a new session context and inspect the changes in the isolated verification harness. The operator action does not give anyone live permission. No module-specific commands or changes to the production deployment are required.
+
+## Phase 8 synthetic engineering
+
+For disposable Phase 8 verification, restore a synthetic V53 fixture, run Flyway, then apply the isolated booking fixture. Start the loopback API with `labbuddy.booking.synthetic-enabled`, `labbuddy.billing.synthetic-enabled` and `labbuddy.reception.synthetic-enabled` explicitly enabled. The application additionally requires an independently provisioned synthetic site. [Workstation and verification guide](PHASE_8_WORKSTATION.md)

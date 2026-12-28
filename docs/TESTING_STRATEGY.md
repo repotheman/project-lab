@@ -1,5 +1,13 @@
 # Verification plan
 
+## Measuring everyday work
+
+Use the [PRD task boundaries](PRD.md). During development run focused tests for the changed path. At closure run the required regression suites and demonstrate affected tasks keyboard-first against the real backend using synthetic records. Include a validation error, recovery without unnecessary re-entry, and reopening saved work where applicable.
+
+For timing, start signed in with the correct branch and permissions, a ready screen and synthetic inputs at hand. Include typing, required checks and application waits. Record external delays separately. Capture the task, setup, run count, elapsed times, avoidable clicks, screen changes, repeated inputs and mistakes. Compare the same scenario before and after where possible. Distinguish human timings from automated checks and API latency. Mark unmeasured goals explicitly.
+
+Record findings in the existing phase evidence. Fix incorrect outcomes, lost work, unsafe shortcuts and broken routine paths before acceptance. Investigate missed timing goals and prioritize the largest avoidable delay. A provisional timing miss alone does not create a new release gate.
+
 For Phase 7, initialize a disposable native PostgreSQL D-7 fixture and run `infrastructure/docker/phase7-finance-check.mjs` against the loopback backend. It uses ordinary application commands for financial postings and synthetic operator inputs for configuration and corrections. `FinancialPdfTest` checks extracted Unicode names, rupees, wrapping and pagination. Run `financial-workspace-live.spec.ts` against the isolated browser gateway. Keep the evidence for each A–S scenario in the [Phase 7 engineering review](PHASE_7_BILLING.md).
 
 The V50 Reception suite exercises bound date filters, creator authority, revision comparison and adoption, catalog and pricing denials, and rollback at successive writes using disposable database faults. Testcontainers and native results are tracked separately in [Phase 6 Reception](PHASE_6_RECEPTION.md).
@@ -203,3 +211,11 @@ Use the disposable browser fixture from README. Run `pnpm --dir apps/web exec pl
 ## Phase 7 V53 senior correction review
 
 The V53 senior review distinguishes clean native PostgreSQL Maven verification, the separate Docker Testcontainers attempt, native financial probes and real browser acceptance. The live financial test requires an isolated phase7 database and loopback gateway, plus Java and the existing PDFBox test dependency classpath in `FINANCE_TEST_PDF_CLASSPATH` for extracting private downloads. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+
+## Phase 8 synthetic engineering
+
+Run `phase8-booking-check.mjs --successor` on the isolated sprint fixture to race the original and two issued replacements. Add `--successor-expiry` to verify separate expiry acknowledgment and `--measure-review-reads` for elapsed HTTP lookup times. Run `--approval` and `--approval-item` to verify independent authority and single posting. Use `--approval` with `--approval-revoked`, `--approval-executor-revoked` and `--approval-revocation-race` for both sides of authorization revocation. The browser flow supports the named disposable sprint and restored fixtures. Seed a fresh employee for the specimen access case. Keep automated measurements separate from human workstation targets.
+
+Restore a populated fixture to a disposable database and migrate it to the verification head. Run [the direct foreign-key matrix](../infrastructure/docker/phase8-booking-foreign-keys.sql) as the fixture owner. Each probe requires PostgreSQL SQLSTATE 23503 and checks the affected relationship. V69 adds two successor and two approval probes. The role check switches to the restricted application role with no tenant context. Verify HTTP branch and organization scope and confirm that a reused physical runtime connection carries no tenant settings after either commit or rollback.
+
+Phase 8 uses a PostgreSQL test runner for same-key retries, conflicting payload, competing conversion and recollection, shared grouping, full and partial cancellation, document delivery and audit rollback. Browser acceptance uses a separate loopback gateway and a synthetic fixture. Read outcomes under the same workstation session. Q14 hardware tests remain separate. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

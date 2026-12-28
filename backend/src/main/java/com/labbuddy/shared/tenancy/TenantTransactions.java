@@ -100,6 +100,12 @@ public class TenantTransactions {
             orgScope ? "verify_organization_scope" : "verify_scope", permission, false).size() == 1;
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean hasFreshTotpPermission(SessionAccess actor, UUID revision, String permission) {
+        return !db.queryForList("select * from verify_fresh_totp_scope(?,?,?,?,?)",
+            actor.ticket(),revision,permission,policy.freshSeconds(),false).isEmpty();
+    }
+
     /** Checks inside an active scoped transaction whether the ticket user has MFA enrolled. */
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean hasEnrolledMfa() {

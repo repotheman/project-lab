@@ -1,6 +1,14 @@
 # LabBuddy development handover
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 is **READY FOR DEVELOPMENT** and awaits the [consolidated senior assignment](PHASE_8_READINESS.md). Implementation has not started.
+**For both agents** — Follow [AGENTS.md §§2.3–2.4](../AGENTS.md). Agree on ownership of shared screens, preserve each other's edits and verify the integrated employee task. Record keyboard steps, recovery and remaining friction alongside existing phase results. Keep optional refinements off the critical path.
+
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70 for the approved synthetic scope. Phase 9 is **READY FOR DEVELOPMENT**, with implementation awaiting the consolidated assignment. [Phase 8 closure](PHASE_8_ENGINEERING.md) · [Phase 9 readiness](PHASE_9_READINESS.md)
+
+V68 adds the protected `invoice.cancel.approve` grant and checks current issuer authority at consumption. V69 links an issued estimate to its replacement drafts and enforces one conversion across the lineage. Clinical profiles remain in draft review. Staff explicitly choose eligible priced tests or packages before issuing an estimate. [Verification and acceptance checklist](PHASE_8_ENGINEERING.md)
+
+Senior review accepted SR-01 as resolved. V70 makes independent bound evidence mandatory for each new booking cancellation and preserves cancellation and invoice history and authorized exact replays. The Phase 8 positive tests obtain new evidence through the application. The Phase 7 financial evidence contract still applies to its own workflows. [Senior correction SR-01](PHASE_8_ENGINEERING.md#v70-senior-correction-sr-01)
+
+Docker Testcontainers `AuthorityUpgradeTest`, the exact Maven `clean` lifecycle, human workstation timings and physical printer and scanner checks remain outstanding. Qualified clinical and financial validation, document decisions, per-lab configuration approval, production authorization cutover and activation remain gated.
 
 Senior review accepted SR-01 through SR-09 after inspecting refund replay, native Maven and A–S HTTP logs and browser evidence. The reviewer independently reran 52/52 frontend tests. The 149 native backend passes exclude Docker Testcontainers `AuthorityUpgradeTest`, which remains outstanding. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
 
@@ -68,13 +76,14 @@ Private draft development is permitted. The following gates still apply to clini
 | 5 (generic engineering) | **COMPLETED (V38–V42 senior-accepted 25 Dec 2026 for continued synthetic development)** — Departments, Parameters, Reference Ranges, Tests (pins/diffs/adoption/formulas), Containers, Specimens, Packages, Clinical Profiles, Rates, Discounts & MFA restrictions, Turnaround Settings, Generic Billing Settings, D-7 Option C (`V36–V38`), SR-06 (`V42`), SR-07, SR-08. Testcontainers `AuthorityUpgradeTest`, Q05/Q15b/Q08/Q09, cutover, activation & deferred visual redesign remain open/gated. |
 | 6 | **COMPLETE** for generic engineering — Senior accepted V43–V50, including estimates and internal rollback-only booking. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
 | 7 | **COMPLETE** — isolated financial engineering through V53 |
-| 8 | **READY FOR DEVELOPMENT** — awaiting senior assignment |
-| 9–15 | NOT_STARTED |
+| 8 | **COMPLETE** for approved synthetic engineering. Senior accepted through V70, including SR-01. |
+| 9 | **READY FOR DEVELOPMENT**. Implementation awaits the consolidated assignment. |
+| 10–15 | NOT_STARTED |
 
 ## Decisions to preserve
 
 - ADR-17 and ADR-20 resolve Q16 and Q20. Deliver sequentially, expose atomic booking in Phase 8 and verify the complete clinical workflow in Phase 11. Preserve requirement groups and child acceptance identifiers.
-- ADR-21 makes estimates P0. Allow pre-registration enquiries outside the ledger. Conversion requires explicit acceptance, price and validity checks and atomic booking. This remains pending.
+- ADR-21 makes estimates P0. Allow pre-registration enquiries outside the ledger. The accepted Phase 8 synthetic workflow requires explicit acceptance, price and validity checks and atomic booking.
 - ADR-22–25 resolve Q01–03 and Q21 for implementation. Resolve scope from authenticated membership, verify current branch permissions on the scoped database connection, enforce RLS, use server sessions and branch role unions, and reauthorize scoped idempotent retries. Keep permanent business uniqueness constraints.
 - ADR-26–27 require management authority across active branches, delegation limits, last-admin protection and independently verified offline identity binding with single-use proofs. Initial owners have administrative rights only.
 - ADR-28 keeps one modular monolith for cloud and local. Use JPA for ordinary entities and JDBC for specialized SQL and atomic commands inside the same verified transaction. Keep HTTP DTOs separate from entities.
@@ -213,4 +222,4 @@ V29 verification passed Java 21 offline Maven verify with PostgreSQL 18 Testcont
 
 ## Phase 7 V53 senior correction review
 
-Preserve rollback-only previews. Review the [Phase 8 decisions](PHASE_8_READINESS.md#decisions-for-senior-assignment) before implementation. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.
+Preserve rollback-only previews. The [Phase 8 decisions](PHASE_8_READINESS.md#approved-decisions-for-isolated-implementation) authorize isolated implementation. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer visual redesign.

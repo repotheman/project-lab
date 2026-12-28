@@ -593,11 +593,16 @@ const range='collections?from=2000-01-01&through=2001-01-01';
 expect(await request(range),200);
 const postingDate=sql(`SELECT business_date FROM synthetic_financial_documents WHERE id='${id}'`);
 const daily=expect(await request('collections?from='+postingDate+'&through='+postingDate),200);
-const summary=sql(`SELECT sum(CASE WHEN kind='RECEIPT' THEN amount WHEN kind='REFUND' THEN -amount END)
-  FROM synthetic_financial_documents WHERE business_date='${postingDate}'`);
+const summary=sql(`SELECT sum(CASE WHEN d.kind='RECEIPT' THEN d.amount WHEN d.kind='REFUND' THEN -d.amount END)
+  FROM synthetic_financial_documents d JOIN synthetic_invoices i ON
+    (i.organization_id,i.branch_id)=(d.organization_id,d.branch_id)
+  WHERE i.id='${id}' AND d.business_date='${postingDate}'`);
 assert.equal(daily[0].net,summary);
-const upi=sql(`SELECT sum(CASE WHEN kind='RECEIPT' THEN amount ELSE -amount END)
-  FROM synthetic_invoice_events WHERE method='UPI'`);
+const upi=sql(`SELECT sum(CASE WHEN e.kind='RECEIPT' THEN e.amount ELSE -e.amount END)
+  FROM synthetic_invoice_events e JOIN synthetic_financial_documents d ON
+    (d.organization_id,d.branch_id,d.id)=(e.organization_id,e.branch_id,e.document_id)
+  JOIN synthetic_invoices i ON (i.organization_id,i.branch_id)=(e.organization_id,e.branch_id)
+  WHERE i.id='${id}' AND d.business_date='${postingDate}' AND e.method='UPI'`);
 assert.equal(daily[0].netByMethod.UPI,upi);
 console.log('N reconciled gross collections, refunds and tender breakdown against PostgreSQL');
 

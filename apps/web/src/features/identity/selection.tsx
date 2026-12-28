@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { PilotButton } from '@/components/pilot/primitives';
+import { BuildingIcon } from '@/components/pilot/icons';
 import type { Session } from '@/lib/api/session';
 
 export function Selection({ session, select, busy }: {
@@ -13,22 +14,47 @@ export function Selection({ session, select, busy }: {
   const [site, setSite] = useState(session.branchId ?? '');
   const branches = session.scopes.filter(s => s.membershipId === member);
   const selected = branches.length === 1 ? branches[0].branchId : site;
-  return <form className="grid gap-5" onSubmit={event => {
-    event.preventDefault();
-    if (selected && member) select(member, selected);
-  }}>
-    <label>Laboratory
-      <select value={member} onChange={e => { setMember(e.target.value); setSite(''); }}>
-        <option value="" disabled>Choose laboratory</option>
-        {[...choices].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select>
-    </label>
-    <label>Branch
-      <select value={selected} disabled={!member} onChange={e => setSite(e.target.value)}>
-        <option value="" disabled>Choose branch</option>
-        {branches.map(s => <option key={s.branchId} value={s.branchId}>{s.branchName}</option>)}
-      </select>
-    </label>
-    <Button type="submit" disabled={busy || !selected}>Open workspace</Button>
-  </form>;
+  return (
+    <form
+      className="grid gap-4"
+      onSubmit={event => {
+        event.preventDefault();
+        if (selected && member) select(member, selected);
+      }}
+    >
+      <div className="grid gap-1.5">
+        <label htmlFor="lb-select-lab" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[#1a1a1a]">
+          <BuildingIcon size={14} className="text-[#59606a]" />
+          Laboratory
+        </label>
+        <select
+          id="lb-select-lab"
+          value={member}
+          onChange={e => { setMember(e.target.value); setSite(''); }}
+          className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a]"
+        >
+          <option value="" disabled>Choose laboratory</option>
+          {[...choices].map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select>
+      </div>
+      <div className="grid gap-1.5">
+        <label htmlFor="lb-select-branch" className="text-[13px] font-medium text-[#1a1a1a]">
+          Branch
+        </label>
+        <select
+          id="lb-select-branch"
+          value={selected}
+          disabled={!member}
+          onChange={e => setSite(e.target.value)}
+          className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a]"
+        >
+          <option value="" disabled>Choose branch</option>
+          {branches.map(s => <option key={s.branchId} value={s.branchId}>{s.branchName}</option>)}
+        </select>
+      </div>
+      <PilotButton type="submit" variant="primary" size="lg" disabled={busy || !selected} className="mt-1 w-full font-semibold">
+        {busy ? 'Opening…' : 'Open workspace'}
+      </PilotButton>
+    </form>
+  );
 }

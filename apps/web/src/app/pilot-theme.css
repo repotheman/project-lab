@@ -1,0 +1,153 @@
+/* LabBuddy Frontend Redesign Pilot — Scoped Design System Tokens & Utilities
+ * Inspired by Shopify editorial clarity, Linear operational precision,
+ * Stripe information hierarchy, and Airtable data usability.
+ *
+ * Scoped deliberately to .lb-pilot / .lb-login-shell / .lb-reception / .lb-patients
+ * so unrelated screens retain their existing styling until pilot approval.
+ */
+
+@reference "./globals.css";
+
+.lb-pilot,
+.lb-login-shell,
+.lb-reception,
+.lb-patients {
+  /* Approved foundational palette */
+  --lb-ink: #000000;
+  --lb-charcoal: #1a1a1a;
+  --lb-white: #ffffff;
+  --lb-soft-grey: #f5f5f5;
+  --lb-surface-subtle: #fafafa;
+  --lb-divider: #e6e6e6;
+  --lb-divider-strong: #d0d0d0;
+  --lb-muted: #59606a; /* darkened slightly from #6F7680 for >= 4.5:1 on #FFFFFF and #F5F5F5 */
+  --lb-muted-subtle: #6f7680;
+  --lb-mint: #6bff91;
+  --lb-mint-hover: #52f07b;
+  --lb-mint-soft: #ebfff0;
+  --lb-mint-border: #36c95d;
+  --lb-forest: #1c3b36;
+  --lb-forest-soft: #eaf2f0;
+  --lb-acid: #bfff04;
+  --lb-stone: #dfd5cb;
+  --lb-stone-soft: #f6f2ee;
+  --lb-vermilion: #fe432a;
+  --lb-vermilion-text: #b8220d; /* >= 5.5:1 contrast on white */
+  --lb-vermilion-soft: #fff1ee;
+  --lb-vermilion-border: #f5b4aa;
+  --lb-amber-bg: #fff9e6;
+  --lb-amber-border: #e5c65c;
+  --lb-amber-text: #6e5000;
+
+  /* Typography (100% offline-safe local system fallbacks) */
+  --lb-font-sans: "Geist", "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --lb-font-mono: "Geist Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii */
+  --lb-radius-control: 8px;
+  --lb-radius-panel: 12px;
+  --lb-radius-pill: 9999px;
+
+  font-family: var(--lb-font-sans);
+  color: var(--lb-charcoal);
+}
+
+.lb-mono {
+  font-family: var(--lb-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Override legacy .workstation base styling cleanly inside pilot screens only */
+:where(.lb-pilot, .lb-login-shell, .lb-reception, .lb-patients) :where(button, a) {
+  text-decoration: none;
+}
+
+:where(.lb-pilot, .lb-login-shell, .lb-reception, .lb-patients)
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea) {
+  margin-top: 0;
+  min-height: 0;
+  border-color: var(--lb-divider-strong);
+  border-radius: var(--lb-radius-control);
+  background-color: var(--lb-white);
+  color: var(--lb-charcoal);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+:where(.lb-pilot, .lb-login-shell, .lb-reception, .lb-patients)
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), select, textarea):focus-visible {
+  outline: 2px solid var(--lb-ink);
+  outline-offset: 1px;
+  border-color: var(--lb-ink);
+}
+
+:where(.lb-pilot, .lb-login-shell, .lb-reception, .lb-patients)
+  :where(input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"]) {
+  border-color: var(--lb-vermilion);
+}
+
+:where(.lb-pilot, .lb-login-shell, .lb-reception, .lb-patients)
+  :where(input, select, textarea):disabled {
+  background-color: var(--lb-soft-grey);
+  color: var(--lb-muted);
+  cursor: not-allowed;
+}
+
+.workstation .lb-reception input[type="checkbox"],
+.workstation .lb-patients input[type="checkbox"] {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  min-height: 0;
+  margin-top: 0;
+  accent-color: var(--lb-ink);
+  flex-shrink: 0;
+}
+
+.workstation .lb-reception button:focus-visible,
+.workstation .lb-patients button:focus-visible,
+.workstation .lb-login-shell button:focus-visible,
+.workstation .lb-pilot button:focus-visible {
+  outline: 2px solid var(--lb-ink);
+  outline-offset: 2px;
+}
+
+/* Override global [role="alert"] inside pilot screens so our alert banners control color cleanly */
+.workstation .lb-reception [role="alert"],
+.workstation .lb-patients [role="alert"],
+.workstation .lb-login-shell [role="alert"] {
+  color: var(--lb-vermilion-text);
+}
+
+/* Subtle editorial grid backdrop for the left panel of the Login split screen */
+.lb-auth-grid-bg {
+  background-color: var(--lb-ink);
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Scrollable region focus indicator */
+.lb-scroll-region:focus-visible {
+  outline: 2px solid var(--lb-ink);
+  outline-offset: 2px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .lb-pilot *,
+  .lb-login-shell *,
+  .lb-reception *,
+  .lb-patients * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

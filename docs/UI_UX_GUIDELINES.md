@@ -1,6 +1,16 @@
 # Laboratory workstation design
 
-The backend-first milestone limits Reception changes to history filters, review and explicit adoption controls, and verified recovery. Comprehensive layout and visual redesign follow completion of core backend workflows.
+## Everyday task design
+
+Use the [PRD task targets](PRD.md) and [verification plan](TESTING_STRATEGY.md). Give the most common permitted action a clear label and predictable position. Keep less frequent options available on demand. Avoid extra screens to view or re-enter information already available.
+
+- Reception: start with search or a registration-free enquiry. Support name, mobile and patient ID, then test name, code and configured aliases. Register inline or return to the same selection after authorized doctor creation. Keep selections, overlap warnings, total and next action visible. Continue from confirmed booking to payment and labels without reselecting the patient. Keep payment separate from booking.
+- Keyboard and scanner: use logical Tab order, visible focus and predictable Enter selection. A scan or repeated Enter must never silently commit a charge, collect the wrong specimen or release a report. Keep pointer alternatives. Restore focus after an inline action or error.
+- Worklists: show patient identifiers, specimen and test together. Preserve filters when returning to the queue. Move between result fields by keyboard. Show pinned units, applicable validated ranges and calculated values alongside inputs. Flag exceptions with text as well as color. Keep saving, submitting, reviewing and authorizing distinct.
+- Reports: make the release state and revision explicit. Let authorized staff retrieve, print or download the correct released document without regenerating it.
+- Recovery: use plain language to say what failed and what to do next. Preserve safe inputs on validation errors. Clear sensitive state on context loss. Avoid success dialogs for routine saves. Keep required confirmations, identity checks and explicit review of changed terms.
+
+Keep core work backend-first. Improve routine usability now. The [scoped frontend pilot](FRONTEND_DESIGN_PILOT.md) runs separately from comprehensive redesign.
 
 Reception reuses patient search and registration. Staff confirm the patient before booking preview, review ordered synthetic tests and reopen drafts by visible identifier. See the [Reception staff guide](RECEPTION_STAFF_GUIDE.md).
 

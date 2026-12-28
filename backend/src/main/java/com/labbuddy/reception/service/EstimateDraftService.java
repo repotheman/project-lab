@@ -34,6 +34,14 @@ public record EstimateDraftService(TenantTransactions tx, EstimateDraftRepositor
         return drafts.revision(scope,head.id());
     }
 
+    public EstimateResponse createSuccessor(TenantTransactions.Scope scope, List<UUID> selections) {
+        if (new HashSet<>(selections).size()!=selections.size())
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,"RECEPTION_DUPLICATE_SELECTION");
+        UUID estimate=drafts.create(scope);
+        UUID revision=drafts.append(scope,estimate,1,"DRAFT","",resolve(scope,selections,List.of()));
+        return drafts.revision(scope,revision);
+    }
+
     public List<ReceptionSelection> financeSelections(TenantTransactions.Scope scope, List<UUID> ids, java.time.Instant at) {
         var options=drafts.selections(scope,ids,false);
         var effective=drafts.effectiveFinancialRates(scope,options.stream().map(ReceptionSelection::price)
@@ -263,7 +271,7 @@ public record EstimateDraftService(TenantTransactions tx, EstimateDraftRepositor
         drafts.serialize(scope,id);
         var current=drafts.head(scope,id)
             .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
-        if (current.revision()!=expected || !"DRAFT".equals(current.state())) throw conflict();
+        if (current.revision()!=expected || !"DRAFT".equals(current.state()) || drafts.converted(scope,id)) throw conflict();
         return current;
     }
 

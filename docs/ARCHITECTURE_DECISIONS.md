@@ -103,3 +103,7 @@ ADR-32 employee restriction addendum accepted. See [the governing decision](ADR-
 ## ADR-34 — MVP access and laboratory delivery
 
 [ADR-34](ADR-34.md) approved for MVP implementation and isolated verification. The owner has already frozen advanced ADR-32 development at V28. Preserve staged code and migrations without enabling them. The [delivery order](DEVELOPMENT_ROADMAP.md#delivery-order) takes priority over older governance sequencing. Existing operational controls stay in place.
+
+## Phase 8 synthetic engineering
+
+The product owner approved D1–D6 for isolated Phase 8 engineering. ADR-17, ADR-21, ADR-25, ADR-33 and ADR-34 govern atomic booking, estimate agreement, replay, qualified policy boundaries and scoped authorization. V44 remains the separate rollback-only preview path. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

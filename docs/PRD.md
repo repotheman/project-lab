@@ -14,6 +14,27 @@ Measure completion by tasks demonstrated against a real backend. For Test Master
 **Deployment:** Cloud and on-premises, single codebase  
 **Scope:** Manual result entry with no machine interfacing
 
+
+## Everyday work should be fast and easy
+
+After onboarding, authorized employees should complete routine tasks without developer help, retyping saved information or learning internal identifiers. Keep the current patient, branch and next action clear. Let staff correct mistakes in place and return to their work without losing authorized context. Use laboratory-configured defaults only where valid. Preserve patient confirmation, changed-term review, clinical judgment and financial controls.
+
+### Initial usability targets
+
+These are design goals for representative synthetic tasks. The upper end of a range is the target ceiling. Faster accurate completion is welcome. See the [measurement protocol](TESTING_STRATEGY.md).
+
+| Routine task | Start and finish | Target |
+|---|---|---|
+| Returning patient booking | Ready Reception to confirmed booking, including patient lookup and selection of one test | 20–30 s |
+| New patient booking | Ready Reception through registration and confirmed one-test booking | 45–60 s |
+| Enquiry | Blank enquiry to saved one-test draft estimate without registration | 10–20 s |
+| Find patient | First search input to correct patient identified | Under 5 s |
+| Record collection | Ready queue with specimen in hand to saved collection, including identity checks | 5–10 s |
+| Open result entry | Ready worklist to correct editable draft loaded | Under 5 s |
+| Retrieve report | Ready search to correct existing authorized released document displayed | Under 5 s |
+
+Measure returning booking **through payment** separately against the existing under-60-second goal. Retrieval and new report generation are separate measures. Never time-box clinical review, authorization or actual specimen collection. Targets describe intended workflows and do not establish feature availability or measured performance.
+
 ### Product and configuration ownership
 
 LabBuddy is a commercial multi-tenant platform for independent laboratories and branches. The vendor provides configurable capabilities, safe operating boundaries, validation tools and version history. Authorized customer staff create and maintain their own masters. No laboratory's ranges, formulas, specimen rules, packages, rate schedules, tax settings or discounts are universal defaults or prerequisites for writing generic software.
@@ -295,3 +316,7 @@ Laboratories own custom roles and employee exceptions within the system permissi
 ## Phase 5 Masters & Settings self-service milestone (V36–V41)
 
 Authorized laboratory staff can maintain Departments, Parameters, Reference Ranges, Tests (with pinned reusable revisions, diff comparison, and explicit adoption), Containers, Specimens, Commercial Packages, Clinical Profiles (with independent reusable parameters and report sections), Rates, Discounts, Turnaround Settings (org default → branch override → test-specific hierarchy), Generic Billing Settings (metadata drafts and non-operational simulations), and centralized bounded employee access (D-7 Option C) through the workstation. Clinical approval/publication, Q05/Q15b/Q08/Q09 validation, operational billing, and global authorization cutover remain separately gated. Comprehensive visual redesign is deferred until core laboratory workflows are complete.
+
+## Phase 8 synthetic engineering
+
+Decisions D1–D6 authorize isolated committed booking, estimate conversion, specimen planning and tracking. Booking binds the patient, exact configuration, reviewed terms, financial snapshot and planned specimens in one transaction. Specimen readiness assesses synthetic evidence for future Phase 9 work. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

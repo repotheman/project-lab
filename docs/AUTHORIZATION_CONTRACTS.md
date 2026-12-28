@@ -179,3 +179,9 @@ For organizations explicitly opted into D-7 (`access_org_config.bounded_assignme
 - **Replay safety:** `check_access_replay_scope()` revalidates current bounded scope, fresh TOTP (`<= 300s`), and same-person rules before `replay.onceOrganization()` serves any cached receipt.
 - **Legacy path alignment:** `delegable_codes()` and `change_administration()` enforce D-7 bounded scopes and fresh TOTP whenever `bounded_assignment_active(org)` is true. Un-enrolled labs retain V8 compatibility.
 - **Cutover gate:** Global production authorization cutover remains separately gated pending parity review, operator drill, and Docker Testcontainers `AuthorityUpgradeTest` execution.
+
+## Synthetic order and item cancellation
+
+V68 registers `invoice.cancel.approve` as PROTECTED at BRANCH scope in D-7. It creates no grants or assignment scopes. Explicit bounded assignment, effective access inspection, restrictions, revocation and authorization invalidation use the existing administration workflow.
+
+Issuance requires the new permission, both scoped reads, an active verified person and fresh MFA. Execution requires `order.cancel`, the applicable `invoice.cancel` or `invoice.correct`, scoped reads and fresh MFA. Evidence binds the exact cancellation terms and intended executor, expires in five minutes and is consumed atomically. Consumption of workstation evidence rechecks the issuer’s current effective approval authority. The issuer and executor must resolve to different verified people. [Security architecture](SECURITY_ARCHITECTURE.md)

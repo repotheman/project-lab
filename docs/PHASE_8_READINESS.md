@@ -1,6 +1,8 @@
 # Phase 8 readiness inventory
 
-**READY FOR DEVELOPMENT** following [Phase 7 synthetic engineering acceptance](PHASE_7_BILLING.md#v53-senior-correction-review) through V53. Implementation awaits consolidated senior assignment. This document proposes integration choices only. No migration, permission or route is enabled by this review.
+**ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V70 under approved synthetic Decisions D1–D6. Phase 7 engineering is accepted through V53. [Phase 8 engineering checkpoint](PHASE_8_ENGINEERING.md)
+
+V64 adds composite foreign keys for same-order invoice and cancellation-item ownership and conversion-to-order patient identity. V65 optimizes the specimen read policies. V68 gives approval-only employees a protected branch grant and rechecks it at consumption. V69 adds scoped estimate lineage. Product review approved clinical profiles for draft review. Employees explicitly replace profiles with eligible priced selections before issuance, and the saved draft history preserves the original profile.
 
 The first demonstration should take an authorized receptionist from an issued synthetic estimate to one booking, then let a collector scan its label and another authorized employee inspect the specimen history. Repeating the booking must return the original authorized outcome. A failed booking must leave the estimate available.
 
@@ -40,7 +42,7 @@ Each row maps reusable work to proposed additions. Routes are relative to /api/v
 | 21 | History · patient profile and order status | GET /patients/{id}/visits, /orders and /orders/{id}. Scope to selected branch, paginate and separate financial and result visibility. Test denied branch and stale session. | D5 |
 | 22 | Phase 9 handoff · pinned parameters and report eligibility | Define read-only readiness evidence per item linking patient, visit, order, active replacement and every required accepted specimen. Block missing, rejected or unresolved links. No result writes. | D4 |
 
-## Decisions for senior assignment
+## Approved decisions for isolated implementation
 
 1. **D1 — Commit boundary.** Approve the isolated storage and invoice identity proposal above, with no independent public visit or invoice creation path. Confirm direct and estimate confirmation UX including changed terms. Exercise both entry paths with synthetic signed-in staff.
 2. **D2 — Planning.** Confirm lab-owned, versioned requirement and grouping configuration and which staff may maintain it. Ask qualified reviewers under Q05/Q15b to define supported sharing, routing, material, quantity and container compatibility. Use explicit synthetic fixtures only. Fail closed on unknown requirements.
@@ -49,9 +51,9 @@ Each row maps reusable work to proposed additions. Routes are relative to /api/v
 5. **D5 — Branch permissions.** Confirm the mappings below, minimal history visibility, queue filters and any cross-location routing. Start with the selected branch and no automatic cross-branch access. Keep urgency informational unless a separate policy is validated.
 6. **D6 — Cancellation.** Confirm full versus partial cancellation, shared specimen handling, approval evidence, affected lines and allowed downstream states. Q09 and Q15b govern financial and clinical dependencies. Use synthetic eligibility examples only. Unknown evidence blocks cancellation. Preserve originals and require separate authorized corrections.
 
-## Branch permission proposal
+## Approved branch permissions
 
-Use the [matrix](PERMISSION_MATRIX.csv) and D-7. All additions default denied, with no automatic role or assignment-scope expansion. Classifications proposed here do not enable routes.
+V54 registers the approved permissions through D-7. They default to denied and require explicit assignment scope. Synthetic routes and branch fixtures have separate enablement. [Permission matrix](PERMISSION_MATRIX.csv)
 
 | Operations | Branch checks |
 |---|---|
@@ -62,12 +64,12 @@ Use the [matrix](PERMISSION_MATRIX.csv) and D-7. All additions default denied, w
 | 19 and 21 history | Ordinary order.read and visit.read for their respective views, plus patient.read for the patient profile. No implied result or billing visibility. |
 | 20 cancellation | Protected order.cancel with fresh MFA and applicable approval evidence. Financial changes require separate invoice authority. |
 
-V36 reserves sample.collect. Other sample codes in the API contract require registry and assignment review. V43/V44 groundwork and synthetic preview access do not authorize committed booking. Verify applicable V51 changes and align the API, matrix, registry and workstation before enabling any operation.
+V54 activates the Phase 8 catalog entries for explicit bounded assignment. V43 and V44 retain the rollback-only path. The committed synthetic routes apply their own branch, booking and financial checks.
 
 ## Sequence and release checks
 
-1. Settle D1–D6 and capture approved mappings. Verify a populated V53 upgrade, repeat migration and preview isolation.
-2. Implement direct booking, estimate agreement and invoice participation with a minimal complete synthetic specimen plan. Prove concurrent retries, authorization revocation and failure rollback before exposing a confirmation control.
+1. D1–D6 are approved. Populated V53→V63, repeat migration and native preview isolation are recorded in the engineering checkpoint.
+2. Direct booking and eligible estimate conversion use the existing invoice writer and commit with the specimen plan. The checkpoint records concurrent retries, permission withdrawal and rollback evidence.
 3. Add identifier, label, collection, receipt, rejection and replacement history. Demonstrate scans and errors through the workstation.
 4. Add scoped queues, history, cancellation and the Phase 9 readiness check. Reconcile restored invoices and specimen links after backup recovery. Run native PostgreSQL, Testcontainers and live browser regressions, distinguishing unavailable checks.
 5. Keep Q05/Q15b, Q08/Q09, Q10/Q22, Q14 hardware validation, each lab's configuration approval, authorization cutover and production activation separate. Docker Testcontainers AuthorityUpgradeTest is outstanding from Phase 7. Retain backend-first delivery and defer visual redesign.

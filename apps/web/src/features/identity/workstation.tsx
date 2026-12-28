@@ -5,7 +5,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AccessError, command, current, workspace, type Command, type Session } from '@/lib/api/session';
 import { Credentials, Reset } from './credentials';
 import { Selection } from './selection';
-import { Button } from '@/components/ui/button';
+import { AuthSplitLayout } from './auth-layout';
+import { PilotAlert, PilotButton } from '@/components/pilot/primitives';
+import { AlertTriangleIcon, LabBuddyMark, LockIcon } from '@/components/pilot/icons';
 import { Patients } from '../patient/patients';
 import { Reception } from '../reception/reception';
 import { Catalog } from '../catalog/catalog';
@@ -22,6 +24,8 @@ import { ClinicalProfileMaster } from '../package-draft-preview/clinical-profile
 import { LiveDiscountMaster } from '../discount-draft-preview/live-discount-master';
 import { BillingSettings } from '../billing-settings/billing-settings';
 import { FinancialWorkspace } from '../billing/financial-workspace';
+import { SyntheticSpecimens } from '../reception/synthetic-specimens';
+import { SyntheticOrders } from '../reception/synthetic-orders';
 import { getJson } from '../price-draft-preview/api';
 import { z } from 'zod';
 import { Administration } from '../organization/administration';
@@ -55,6 +59,8 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   const [patients,setPatients]=useState(false);
   const [reception,setReception]=useState(false);
   const [financial,setFinancial]=useState(false);
+  const [specimenQueue,setSpecimenQueue]=useState(false);
+  const [orderTracking,setOrderTracking]=useState(false);
   const [receptionSettings,setReceptionSettings]=useState(false);
   const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'|'parameters'|'references'|'specimens'|'containers'|'turnaround-time'|'settings-hub'|'billing-config'>();
   const [packageTab,setPackageTab]=useState<'packages'|'profiles'>('packages');
@@ -109,13 +115,36 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
       <button onClick={onLogout}>Sign out</button>
     </section>;
   }
-  return <section className="space-y-6">
-    <header>
-      <p className="text-sm font-semibold text-primary">{scope.organizationName}</p>
-      <h1>{result.data.branchName}</h1>
-      <p className="text-muted-foreground">Signed in as {scope.displayName}</p>
+  return <section className="lb-pilot mx-auto min-h-screen w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
+    <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e6e6e6] bg-white px-4 py-3 rounded-[12px] border">
+      <div className="flex min-w-0 items-center gap-3">
+        <LabBuddyMark size={30} className="shrink-0 text-black" />
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-semibold uppercase tracking-[0.06em] text-[#59606a]">{scope.organizationName}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-lg font-semibold tracking-[-0.02em] text-[#1a1a1a]">{result.data.branchName}</h1>
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#36c95d] bg-[#ebfff0] px-2 py-0.5 text-[11px] font-medium text-[#14472a]">
+              <span className="size-1.5 rounded-full bg-[#36c95d]" aria-hidden="true" />
+              Active branch
+            </span>
+          </div>
+          <p className="truncate text-xs text-[#59606a]">Signed in as {scope.displayName}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <PilotButton variant="secondary" size="sm" onClick={onLock}>
+          <LockIcon size={13} />
+          Lock workstation
+        </PilotButton>
+        <PilotButton variant="ghost" size="sm" onClick={onLogout}>Switch employee</PilotButton>
+        <PilotButton variant="ghost" size="sm" onClick={onLogout}>Sign out</PilotButton>
+      </div>
     </header>
-    {financial ? <FinancialWorkspace key={scope.branchId} revision={session.contextRevision}
+    {orderTracking ? <SyntheticOrders key={scope.branchId} revision={session.contextRevision}
+      permissions={scope.permissions} close={()=>setOrderTracking(false)} onSessionUpdate={onSessionUpdate}/>
+    : specimenQueue ? <SyntheticSpecimens key={scope.branchId} revision={session.contextRevision}
+      permissions={scope.permissions} close={()=>setSpecimenQueue(false)} onSessionUpdate={onSessionUpdate}/>
+    : financial ? <FinancialWorkspace key={scope.branchId} revision={session.contextRevision}
       permissions={scope.permissions} close={()=>setFinancial(false)} onSessionUpdate={onSessionUpdate}/>
     : reception && receptionSettings && canReadBillingSettings ? <>
       <button onClick={()=>setReceptionSettings(false)}>Back to Reception</button>
@@ -232,30 +261,27 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
       organizationPermissions={scope.organizationPermissions ?? []} revision={session.contextRevision}
       close={()=>setCatalog(undefined)}/> : patients ? <Patients key={session.contextRevision} permissions={scope.permissions} revision={session.contextRevision} close={()=>setPatients(false)}/> : admin ? <Administration scope={scope} revision={session.contextRevision} selected={section}
       setSection={setSection} onSessionUpdate={onSessionUpdate} close={()=>setAdmin(false)}/> :
-    <nav aria-label="Workstation" className="flex flex-wrap items-center gap-4 border-y border-border py-4">
+    <nav aria-label="Workstation" className="flex flex-wrap items-center gap-2 rounded-[12px] border border-[#e6e6e6] bg-white p-3">
       {scope.permissions.some(code=>['organization.read','employee.manage','role.manage','branch.read'].includes(code)) &&
-        <button onClick={()=>setAdmin(true)}>Administration</button>}
+        <PilotButton variant="secondary" size="sm" onClick={()=>setAdmin(true)}>Administration</PilotButton>}
       {scope.permissions.some(code=>['patient.read','patient.create','doctor.manage'].includes(code)) &&
-        <button onClick={()=>setPatients(true)}>Patients</button>}
+        <PilotButton variant="secondary" size="sm" onClick={()=>setPatients(true)}>Patients</PilotButton>}
       {['estimate.create','estimate.read','order.create'].some(hasBranch) &&
-        <button onClick={()=>setReception(true)}>Reception</button>}
+        <PilotButton variant="primary" size="sm" onClick={()=>setReception(true)}>Reception</PilotButton>}
       {(canViewFinance || financeAvailability.data) &&
-        <button onClick={()=>setFinancial(true)}>Billing</button>}
+        <PilotButton variant="secondary" size="sm" onClick={()=>setFinancial(true)}>Billing</PilotButton>}
+      {hasBranch('sample.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setSpecimenQueue(true)}>Specimen tracking</PilotButton>}
+      {hasBranch('order.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setOrderTracking(true)}>Order history</PilotButton>}
       {(scope.permissions.includes('catalog.read') ||
         (scope.organizationPermissions ?? []).some(code=>['catalog.read','catalog.manage'].includes(code))) &&
-        <button onClick={()=>setCatalog('departments')}>Catalog</button>}
+        <PilotButton variant="secondary" size="sm" onClick={()=>setCatalog('departments')}>Catalog</PilotButton>}
       {allowedMasterAreas.length > 0 &&
-        <button onClick={()=>setCatalog('masters')}>Masters</button>}
+        <PilotButton variant="secondary" size="sm" onClick={()=>setCatalog('masters')}>Masters</PilotButton>}
       {(hasBranch('organization.read') || hasBranch('branch.read') || canReadTurnaround || canReadBillingSettings) &&
-        <button onClick={()=>setCatalog('settings-hub')}>Settings</button>}
-      <a href="/">System status</a>
-      {session.scopes.length > 1 && <button onClick={onChange}>Change location</button>}
+        <PilotButton variant="secondary" size="sm" onClick={()=>setCatalog('settings-hub')}>Settings</PilotButton>}
+      <a href="/" className="inline-flex min-h-8 items-center rounded-[8px] px-2.5 text-xs font-medium text-[#59606a] hover:bg-[#f5f5f5] hover:text-black">System status</a>
+      {session.scopes.length > 1 && <PilotButton variant="ghost" size="sm" onClick={onChange}>Change location</PilotButton>}
     </nav>}
-    <div className="flex flex-wrap items-center gap-5">
-      <Button onClick={onLock}>Lock workstation</Button>
-      <button onClick={onLogout}>Switch employee</button>
-      <button onClick={onLogout}>Sign out</button>
-    </div>
   </section>;
 }
 
@@ -329,36 +355,144 @@ export function Workstation() {
     if(window.dispatchEvent(new Event('staff-exit',{cancelable:true}))) void run('auth/logout');
   };
   const busy = action.isPending;
-  if (screen === 'auto' && query.isPending) return <p role="status">Checking session…</p>;
+  if (screen === 'auto' && query.isPending) {
+    return (
+      <AuthSplitLayout>
+        <div className="space-y-2 py-8 text-center">
+          <p role="status" className="text-sm font-medium text-[#59606a]">Checking session…</p>
+        </div>
+      </AuthSplitLayout>
+    );
+  }
   if (screen === 'auto' && !locked && query.error &&
       (!(query.error instanceof AccessError) || query.error.status !== 401)) {
-    return <><p role="alert">Cannot verify your session.</p>
-      <button onClick={() => location.reload()}>Retry</button></>;
+    return (
+      <AuthSplitLayout>
+        <div className="space-y-4">
+          <PilotAlert tone="danger" role="alert" icon={<AlertTriangleIcon size={15} />}>
+            Cannot verify your session.
+          </PilotAlert>
+          <PilotButton variant="primary" size="lg" className="w-full" onClick={() => location.reload()}>
+            Retry
+          </PilotButton>
+        </div>
+      </AuthSplitLayout>
+    );
   }
 
-  return <div className="space-y-5">
-    {notice && <p role="status" className="rounded-md bg-background p-3 text-sm">{notice}</p>}
-    {screen === 'reset' ? <>
-      <h1>Reset password</h1>
-      <Reset busy={busy} submit={input => run('auth/reset',input)} />
-      <button disabled={busy} onClick={() => setScreen('login')}>Back to sign in</button>
-    </> : locked ? <>
-      <h1>Workstation locked</h1>
-      <Credentials key="unlock" locked busy={busy} submit={input => run('auth/unlock',input)} />
-      <button disabled={busy} onClick={logout}>Switch employee</button>
-    </> : session && screen !== 'login' ? (
-      screen === 'choose' || !session.branchId ? <>
-        <h1>Choose your location</h1>
-        <Selection session={session} busy={busy} select={(membershipId,branchId) =>
-          void run('context',{ membershipId, branchId })} />
-        <button disabled={busy} onClick={logout}>Sign out</button>
-      </> : <Branch session={session} onLock={() => void run('auth/lock')}
-        onLogout={logout} onChange={() => setScreen('choose')}
-        onSessionUpdate={next => client.setQueryData(key, next)} />
-    ) : <>
-      <h1>Staff sign in</h1>
-      <Credentials key="login" locked={false} busy={busy} submit={input => run('auth/login',input)} />
-      <button disabled={busy} onClick={() => setScreen('reset')}>Forgot password?</button>
-    </>}
-  </div>;
+  if (session && screen === 'auto' && !locked && session.branchId) {
+    return (
+      <div className="space-y-4">
+        {notice && (
+          <div className="mx-auto max-w-[1440px] px-4 pt-4 sm:px-6 lg:px-8">
+            <PilotAlert tone="info" role="status">{notice}</PilotAlert>
+          </div>
+        )}
+        <Branch session={session} onLock={() => void run('auth/lock')}
+          onLogout={logout} onChange={() => setScreen('choose')}
+          onSessionUpdate={next => client.setQueryData(key, next)} />
+      </div>
+    );
+  }
+
+  return (
+    <AuthSplitLayout>
+      <div className="space-y-6">
+        {notice && (
+          <PilotAlert tone="warning" role="status" icon={<AlertTriangleIcon size={15} />}>
+            {notice}
+          </PilotAlert>
+        )}
+        {screen === 'reset' ? (
+          <div className="space-y-5">
+            <header className="space-y-1.5">
+              <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-black">
+                Reset password
+              </h1>
+              <p className="text-sm text-[#59606a]">Recover access with your private recovery code.</p>
+            </header>
+            <Reset busy={busy} submit={input => run('auth/reset', input)} />
+            <div className="border-t border-[#e6e6e6] pt-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setScreen('login')}
+                className="cursor-pointer text-sm font-medium text-[#1a1a1a] hover:underline disabled:opacity-50"
+              >
+                Back to sign in
+              </button>
+            </div>
+          </div>
+        ) : locked ? (
+          <div className="space-y-5">
+            <header className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e5c65c] bg-[#fff9e6] px-2.5 py-0.5 text-[11px] font-medium text-[#6e5000]">
+                <LockIcon size={12} />
+                Session paused
+              </span>
+              <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-black">
+                Workstation locked
+              </h1>
+              <p className="text-sm text-[#59606a]">Re-enter your password to resume work.</p>
+            </header>
+            <Credentials key="unlock" locked busy={busy} submit={input => run('auth/unlock', input)} />
+            <div className="border-t border-[#e6e6e6] pt-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={logout}
+                className="cursor-pointer text-sm font-medium text-[#59606a] hover:text-black hover:underline disabled:opacity-50"
+              >
+                Switch employee
+              </button>
+            </div>
+          </div>
+        ) : session && screen !== 'login' ? (
+          <div className="space-y-5">
+            <header className="space-y-1.5">
+              <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-black">
+                Choose your location
+              </h1>
+              <p className="text-sm text-[#59606a]">Select the laboratory and branch for this session.</p>
+            </header>
+            <Selection session={session} busy={busy} select={(membershipId, branchId) =>
+              void run('context', { membershipId, branchId })} />
+            <div className="border-t border-[#e6e6e6] pt-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={logout}
+                className="cursor-pointer text-sm font-medium text-[#59606a] hover:text-black hover:underline disabled:opacity-50"
+              >
+                Sign out
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-5">
+            <header className="space-y-1.5">
+              <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.03em] text-black">
+                Staff sign in
+              </h1>
+              <p className="text-sm text-[#59606a]">Sign in with your assigned laboratory credentials.</p>
+            </header>
+            <Credentials key="login" locked={false} busy={busy} submit={input => run('auth/login', input)} />
+            <div className="flex items-center justify-between border-t border-[#e6e6e6] pt-4">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setScreen('reset')}
+                className="cursor-pointer text-sm font-medium text-[#59606a] hover:text-black hover:underline disabled:opacity-50"
+              >
+                Forgot password?
+              </button>
+              <a href="/" className="text-xs font-medium text-[#59606a] hover:text-black hover:underline">
+                System status
+              </a>
+            </div>
+          </div>
+        )}
+      </div>
+    </AuthSplitLayout>
+  );
 }

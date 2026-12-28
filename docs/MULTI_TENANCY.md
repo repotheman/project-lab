@@ -88,3 +88,7 @@ V14 restricts shadow comparisons to the current ticket's own active membership a
 Each lab owns its codes, configuration values, schedules and revisions. A matching display code in another lab carries no identity or authority. Scope all reads, references, locks, history, previews, exports and cache keys by the verified tenant and applicable branch and revision. An allowed branch override may refer only to an exact parent in the same organization. Never copy another tenant's masters into onboarding defaults. See [ADR-33](ADR-33.md).
 
 Under V41, standalone Reference Range and Container Masters, Parameter/Specimen/Test revision pins, and Profile presentation metadata are organization-owned (`catalog.read` + `catalog.manage` org; `package.read` SELECT-only on reusable parameters for clinical profiles). Turnaround Settings and Generic Billing Settings enforce tenant- and branch-scoped forced ticket-bound RLS where `branch_id IS NULL` denotes organization defaults and non-null `branch_id` binds overrides to an exact parent revision in the same organization (`turnaround_scope_guard`, `billing_settings_scope_guard`). Sibling branches retain inherited defaults independently.
+
+## Phase 8 synthetic engineering
+
+Synthetic booking requires a separately provisioned organization and branch record. Forced RLS checks live ticket scope. Composite foreign keys bind the booking, invoice, planned specimens and all requirements to the same order context. Barcode lookup resolves only within the employee’s active scope. [Phase 8 engineering](PHASE_8_ENGINEERING.md)

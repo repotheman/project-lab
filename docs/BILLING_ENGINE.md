@@ -96,3 +96,13 @@ Approved Decision A adds `billing.settings.read` (`ORDINARY`) and `billing.setti
 ## Phase 7 V53 senior correction review
 
 Refund retries bind the invoice, original payment and complete correction payload to the same replay key within tenant, branch and actor scope. The quote digest includes applicable employee restriction IDs. For fixed discounts, the effective discount policy currency must match the quoted currency. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+
+## Phase 8 synthetic engineering
+
+Synthetic booking creates its own scoped financial identity. The existing invoice writer verifies the reviewed digest in the caller’s transaction and writes one original invoice. Direct financial cancellation of a booked invoice is denied. For a full unpaid order or a standalone unpaid invoice line, V70 requires independent approval evidence bound to the exact booking target and executor. Payments and standalone Phase 7 financial corrections keep their existing workflows. [Phase 8 engineering](PHASE_8_ENGINEERING.md)
+
+Clinical profiles may be saved, compared and reopened in Reception drafts. Before issuance, the employee explicitly removes the profile and selects eligible priced tests or packages. Issuance rejects a draft that still contains an unpriced profile. Earlier draft revisions retain their original profile and component references.
+
+When selections need replacement, Reception records a linked draft and Billing reviews and issues it under the normal quotation contract. Booking compares the root issued estimate and the issued replacement with current terms, requires changed-terms agreement and acknowledges applicable expiry. Conversion and the single lineage claim commit with the visit, order and invoice.
+
+Cancellation review calculates the signed correction and projected outstanding amount from the issued invoice using the same calculation as the commit path. In the synthetic workstation, an authorized employee with fresh MFA can issue five-minute V53 evidence for a distinct verified employee. The exact order, item, version and amount are required at consumption. Package component allocation and subsequent partial cancellations remain outside the approved scenarios.

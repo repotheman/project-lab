@@ -365,3 +365,25 @@ Reception patient confirmation uses `GET /api/v1/patients/{id}?receptionSelectio
 ## Phase 7 V53 senior correction review
 
 For a synthetic refund POST, an identical authorized retry returns the original immutable event. Reusing the key with a changed invoice, payment, amount or approval within the same tenant, branch and actor scope returns HTTP 409. The quote response includes the applied restriction IDs so that a restriction change can invalidate a reviewed quote even if the amount is unchanged. [Correction evidence](PHASE_7_BILLING.md#v53-senior-correction-review)
+
+## Phase 8 synthetic engineering
+
+The actual routes use `/api/v1/reception/synthetic`. They require the synthetic server settings, an explicitly provisioned branch and active branch permissions.
+
+The Billing workstation uses `GET /api/v1/reception/estimates?id={id}` to read the current draft revision during review. Estimate issuance still validates the expected revision and quote digest. Only eligible priced tests and packages may be issued. A saved clinical profile remains in the draft history when the employee replaces it with priced selections.
+
+| Method and route suffix | Contract |
+| --- | --- |
+| GET `/bookings/availability` | Report whether the scoped employee can review a synthetic booking. |
+| GET `/orders/{id}/cancel?item={id}` | Review current cancellation eligibility and return the exact invoice version, correction amount, optional financial line and projected outstanding balance. Omit the item for full cancellation. |
+| POST `/orders/{id}/cancel/approval` | Issue five-minute V53 evidence for the reviewed amount, current invoice version, selected order or item and named submitter. Requires fresh MFA, order and invoice read access and `invoice.cancel.approve`. Distinct verified people are required. |
+| GET `/orders/{id}/cancel/approval?item={id}` | Find current evidence addressed to the signed-in executor for the reviewed scope. Requires fresh MFA and current execution authority. |
+| POST `/estimates/{id}/successors` | Create a linked draft with the source revision and explicitly reviewed selection IDs. Requires estimate create and read access and applicable catalog and pricing grants. Issue and book the replacement through the existing routes. |
+| POST `/bookings/quote`, `/bookings` | Review exact selection, patient, optional doctor, urgency and optional issued estimate revision. Confirm the digest with idempotency and estimate agreement. Return visit, order and invoice IDs. |
+| GET `/orders`, `/orders/{id}`, `/patients/{id}/visits` | Scoped history. Invoice references require invoice read. Lists use zero-based paging. |
+| POST `/orders/{id}/cancel` | Full or standalone-item cancellation against an unpaid original invoice. New requests require the expected invoice version, reason, protected execution authority and independent evidence bound to the exact order, item and executor. V70 rejects unbound evidence. Authorized exact historical replays may return the stored outcome within the existing replay window. |
+| GET `/specimens`, `/specimens/{id}`, `/specimens/scan`, `/specimens/{id}/events` | Scoped queue filters for state, sample number, order, patient, urgency and planning timestamps. `from` is inclusive and `before` is exclusive. Exact barcode lookup and immutable event history use distinct routes. |
+| POST `/specimens/{id}/events/{state}`, `/specimens/{id}/recollect` | Confirm patient, order, sample number and expected version. Rejection references a configured reason. Recollection seals one successor. |
+| GET `/specimens/rejection-reasons`, `/specimens/{id}/label-history` | Configured synthetic reasons and paged label delivery history under their respective permissions. |
+| POST `/specimens/{id}/label` | Deliver private versioned PDF. Reprint uses the archived bytes and requires fresh MFA and reason. |
+| GET `/orders/{id}/items/{item}/readiness` | Synthetic specimen blockers and pinned configuration identity. |

@@ -104,7 +104,13 @@ export function FinancialWorkspace({revision,permissions,close,onSessionUpdate}:
     await run(async()=>{
       setReview(undefined);
       const target=isEstimate ? uuid.parse(estimate) : uuid.parse(order);
-      const draft=drafts.data?.find(value=>value.estimateId===target);
+      const draft=isEstimate ? z.array(draftSchema).parse(
+        await getJson('reception/estimates?id='+target,revision)).find(candidate=>candidate.estimateId===target)
+        : undefined;
+      if (isEstimate && !draft) {
+        setError('This estimate draft is unavailable. Reopen it in Reception and review the latest revision.');
+        return;
+      }
       const body=isEstimate ? {} : {selections};
       const path=isEstimate ? 'estimates/'+target+'/quote' : 'quote';
       const quotation=quoteSchema.parse(await mutateJson('POST',root+path,revision,body));

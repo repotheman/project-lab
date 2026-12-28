@@ -87,3 +87,7 @@ The future clinical publication record retains approval_ref separately from appr
 ## Master revision boundary
 
 Under [approved ADR-33](ADR-33.md), the laboratory defines parameter order, display units, labels and permitted report layouts. Use the exact approved definition, selected reference context, authorized result revision and template retained for that report. A current master edit cannot regenerate a released artifact in place. Keep synthetic previews visibly separate from reports. Template permissions confer no clinical authority.
+
+## Phase 8 synthetic engineering
+
+The isolated specimen label is a private PDF with a versioned template, a human-readable sample number and a Code 39 UUID payload. Reprinting uses the archived bytes, rechecks the specimen and authorization, and records a reason after fresh TOTP. Label events describe PDF issuance or reprinting. Q14 governs physical printers, media and scanners. [Phase 8 engineering](PHASE_8_ENGINEERING.md)
