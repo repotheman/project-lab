@@ -2,9 +2,9 @@
 
 **Usability requirement for planning** — Follow the [worklist guidance](UI_UX_GUIDELINES.md). Plan for search or scan to the correct draft, visible patient and specimen context, keyboard entry, error recovery and return to the filtered queue. Measure opening the draft separately from clinical work. This adds no implementation or activation approval.
 
-Phase 8 owns specimen readiness evidence. Phase 9 requires a separate engineering assignment.
+Phase 8 owns specimen readiness evidence. The consolidated Phase 9 assignment authorizes isolated synthetic engineering, now **ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V76. [Implementation and acceptance](PHASE_9_ENGINEERING.md)
 
-The smallest Phase 9 workflow is a branch worklist that opens the exact eligible specimen by queue selection or barcode, displays patient and order context, and lets the employee enter and reopen a manual draft with keyboard navigation. Store result revisions against the exact booked item and pinned parameter and reference definitions. Validate supported result types, configured units and qualified typed calculations server-side, then submit for clinical verification. The permission registry, endpoint contracts and qualified reference and calculation decisions need review in that assignment.
+The branch worklist opens an exact item by queue selection or barcode, displays patient and specimen context, and supports keyboard entry, reopening and submission. Result revisions bind the booked item and its pinned configuration. D-7 classifications and the synthetic API contract are recorded. Qualified validation and the remaining acceptance cases are tracked in the engineering record.
 
 | Area | Reusable infrastructure | Phase 9 dependency |
 | --- | --- | --- |

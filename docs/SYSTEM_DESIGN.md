@@ -396,3 +396,7 @@ For organizations opted in via `access_org_config.bounded_assignment = true`, th
 ## Phase 8 synthetic engineering
 
 The synthetic booking coordinator owns the visit and order transaction. It validates patient and doctor references, obtains quote and estimate evidence through existing module services, calls the ambient V51–V53 invoice writer, and pins specimen requirements before commit. Specimen lifecycle mutations serialize on the order before the specimen. Coordinated cancellation observes that lock order and obtains the financial lock before posting the reversal. [Phase 8 engineering](PHASE_8_ENGINEERING.md)
+
+## Synthetic laboratory worklist and manual results
+
+The laboratory module consumes the scoped Phase 8 booked item, specimen requirements and active replacement evidence. The same order lock coordinates specimen lifecycle mutations and append-only result revisions. The service evaluates configured values in the tenant transaction and commits the revision, audit and replay evidence together. Clinical verification is a separate Phase 10 assignment. [Phase 9 engineering and acceptance](PHASE_9_ENGINEERING.md)

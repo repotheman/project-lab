@@ -31,11 +31,13 @@ public final class DraftData {
                             @JsonInclude(JsonInclude.Include.NON_NULL) String shortName,
                             @JsonInclude(JsonInclude.Include.NON_NULL) String reportLabel,
                             @JsonInclude(JsonInclude.Include.NON_NULL) Integer decimalPlaces,
-                            @JsonInclude(JsonInclude.Include.NON_NULL) UUID referenceSourceRevision) {
+                            @JsonInclude(JsonInclude.Include.NON_NULL) UUID referenceSourceRevision,
+                            @JsonInclude(JsonInclude.Include.NON_NULL) Boolean required) {
         public Parameter(String code, String label, String kind, Unit unit, List<String> options,
                          List<Range> ranges, String formula, UUID sourceRevision,
                          String shortName, String reportLabel, Integer decimalPlaces) {
-            this(code, label, kind, unit, options, ranges, formula, sourceRevision, shortName, reportLabel, decimalPlaces, null);
+            this(code, label, kind, unit, options, ranges, formula, sourceRevision, shortName, reportLabel,
+                decimalPlaces, null, null);
         }
     }
     public record Specimen(String material, String instructions,

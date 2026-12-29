@@ -9,12 +9,17 @@ const pgport=process.env.BOOKING_TEST_PGPORT;
 const disabled=process.argv.includes('--disabled');
 const foreign=process.argv.includes('--foreign-scope');
 const seniorReview=database==='phase8_sr01_v70';
+const closure=database==='phase9_synthetic_v76';
+const phase9Modern=closure || database==='phase9_synthetic_v75';
+const phase9=(['phase9_synthetic_verify','phase9_synthetic_final','phase9_synthetic_v73'].includes(database)
+    && pgport==='55489' || phase9Modern && pgport==='55493')
+  && process.argv.includes('--phase9-results');
 const finalReview=['phase8_final_review_v63','phase8_final_review_backup67','phase8_sprint_verify',
   'phase8_sprint_restored','phase8_sr01_v70'].includes(database);
 const historicalReview=['phase8_final_review_v63','phase8_sprint_verify'].includes(database);
 const disposable=(database==='phase8_booking_verify' && pgport==='55487')
   || ((finalReview || ['phase8_booking_restored_v62','phase8_booking_restored_labels'].includes(database))
-    && pgport==='55489');
+    && pgport==='55489') || phase9;
 if (!disposable || !password || !psql)
   throw new Error('Use the disposable Phase 8 fixture');
 function sql(statement) {
@@ -53,7 +58,7 @@ function otp(step,suffix=':d7owner') {
 const cookies=new Map();
 let revision;
 let csrf;
-async function request(path,body,key=randomUUID()) {
+async function request(path,body,key=randomUUID(),method=body?'POST':'GET') {
   const headers=new Headers();
   if (cookies.size) headers.set('Cookie',[...cookies.values()].join('; '));
   if (revision) headers.set('X-Context-Revision',revision);
@@ -62,12 +67,12 @@ async function request(path,body,key=randomUUID()) {
     headers.set('Idempotency-Key',key);
     headers.set('X-CSRF-TOKEN',csrf);
   }
-  const endpoint=finalReview
+  const endpoint=phase9?`http://${foreign?'localhost':'127.0.0.1'}:${(phase9Modern || database==='phase9_synthetic_v73')?19984:19981}/api/v1/`:finalReview
     ? `http://${foreign?'localhost':'127.0.0.1'}:${database==='phase8_final_review_backup67'?19959:
       database==='phase8_sprint_restored'?19965:seniorReview?19979:19949}/api/v1/` :
     disabled?'http://127.0.0.1:19944/api/v1/':
     foreign?'http://localhost:19940/api/v1/':'http://127.0.0.1:19940/api/v1/';
-  const response=await fetch(endpoint+path,{headers,method:body?'POST':'GET',
+  const response=await fetch(endpoint+path,{headers,method,
     body:body && JSON.stringify(body),signal:AbortSignal.timeout(15000)});
   for (const cookie of response.headers.getSetCookie()) cookies.set(cookie.split('=')[0],cookie.split(';')[0]);
   return [response.status,response.headers.get('content-type')?.includes('application/pdf')
@@ -90,6 +95,23 @@ if (foreign) {
   await resetCsrf();
   const session=expect(await request('auth/login',{login:'reception-isolate',password}),200);
   revision=session.contextRevision;
+  if (phase9) {
+    await resetCsrf();
+    const scope=session.scopes[0];
+    assert(scope,'Foreign fixture must have an active branch');
+    revision=expect(await request('context',{membershipId:scope.membershipId,branchId:scope.branchId}),200).contextRevision;
+    await resetCsrf();
+    expect(await request('me'),200);
+    const item=sql("SELECT item_id FROM synthetic_result_revisions WHERE state='SUBMITTED' ORDER BY recorded_at DESC LIMIT 1");
+    assert.match(item,/^[a-f0-9-]{36}$/);
+    for(const suffix of ['result-draft','results'])
+      assert([403,404].includes((await request('order-items/'+item+'/'+suffix))[0]));
+    assert([403,404].includes((await request('order-items/'+item+'/result-draft',{
+      expectedRevision:0,values:{},specimens:[],
+    },randomUUID(),'PUT'))[0]));
+    console.log('Authenticated foreign organization could not open, read or modify another organization’s result.');
+    process.exit(0);
+  }
   await resetCsrf();
   const [order,sample,patient,test,estimate,invoice]=sql(`
     SELECT o.id||'|'||s.id||'|'||o.patient_id||'|'||b.test_revision||'|'||c.estimate_id||'|'||i.id
@@ -110,6 +132,38 @@ if (foreign) {
   console.log('An authenticated foreign organization could not inspect order, patient history, specimen, label, invoice or conversion');
   process.exit(0);
 }
+const browserAccess=phase9 && closure && process.argv.includes('--phase9-browser-access-seed');
+const malformed=phase9 && closure && process.argv.includes('--phase9-malformed');
+const phase9Access=phase9 && phase9Modern && (browserAccess || process.argv.includes('--phase9-access'));
+const demographicHistory=phase9 && phase9Modern && process.argv.includes('--phase9-demographic-history');
+if(demographicHistory) {
+  sql(`INSERT INTO role_permissions
+    SELECT r.organization_id,r.id,p.id FROM roles r CROSS JOIN permissions p
+    WHERE r.name='Synthetic finance verifier' AND p.code='patient.update' ON CONFLICT DO NOTHING`);
+}
+if(malformed) {
+  sql(`INSERT INTO roles(organization_id,name)
+    SELECT organization_id,'Phase 9 synthetic configuration verifier' FROM memberships WHERE login='d7-owner'
+    ON CONFLICT DO NOTHING;
+    INSERT INTO role_permissions SELECT r.organization_id,r.id,p.id FROM roles r CROSS JOIN permissions p
+    WHERE r.name='Phase 9 synthetic configuration verifier' AND p.code IN ('catalog.read','catalog.manage')
+    ON CONFLICT DO NOTHING;
+    INSERT INTO organization_role_grants(organization_id,membership_id,role_id)
+    SELECT m.organization_id,m.id,r.id FROM memberships m JOIN roles r ON r.organization_id=m.organization_id
+    WHERE m.login='d7-owner' AND r.name='Phase 9 synthetic configuration verifier' ON CONFLICT DO NOTHING`);
+}
+if (phase9Access) {
+  sql(`INSERT INTO access_assignment_scopes
+    (organization_id,id,administrator_id,branch_id,code,action,enabled,operator_ref,evidence_ref,reason)
+    SELECT m.organization_id,gen_random_uuid(),m.id,b.id,authority.code,authority.action,true,
+      gen_random_uuid(),gen_random_uuid(),'Isolated Phase 9 D-7 acceptance fixture'
+    FROM memberships m JOIN branches b ON b.organization_id=m.organization_id
+    CROSS JOIN (VALUES ('worklist.read','GRANT'),('worklist.read','REVOKE'),('result.read','GRANT'),
+      ('result.read','REVOKE'),('patient.read','GRANT'),
+      ('order.read','GRANT'),('sample.read','GRANT'),('result.enter','GRANT'),
+      ('result.enter','REVOKE'),('result.enter','RESTRICT'),('result.enter','RELAX')) authority(code,action)
+    WHERE m.login='d7-owner' AND b.name='Branch A'`);
+}
 await resetCsrf();
 let step=Math.floor(Date.now()/30000);
 const last=Number(sql("SELECT coalesce(u.last_step,-1) FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.login='d7-owner'"));
@@ -122,6 +176,321 @@ const branch=session.scopes.find(scope=>scope.branchName==='Branch A');
 revision=expect(await request('context',{membershipId:branch.membershipId,branchId:branch.branchId}),200).contextRevision;
 await resetCsrf();
 const root='reception/synthetic/';
+if (phase9) {
+  const timings={};
+  const timed=async (label, operation)=>{
+    const started=performance.now();
+    const result=await operation();
+    timings[label]=Math.round(performance.now()-started);
+    return result;
+  };
+  const queue=expect(await timed('firstPageMs',()=>request('worklist')),200);
+  assert(queue.length<=25);
+  assert.deepEqual(expect(await request('worklist'),200).map(item=>item.item),queue.map(item=>item.item));
+  const label='Synthetic Phase 9 '+randomUUID();
+  const patient=expect(await request('patients',{fullName:label,birthDate:'1990-01-01',contacts:[]}),201);
+  const catalog=expect(await request('reception/catalog'),200);
+  const test=catalog.find(entry=>entry.code==='FIXTURE_RESULT');
+  assert(test,'Phase 9 synthetic catalog fixture is required');
+  const booking={patient:patient.id,urgent:true,selection:{selections:[test.configurationRevision]}};
+  async function bookAndPay(input) {
+    const quote=expect(await request(root+'bookings/quote',input),200);
+    const committed=expect(await request(root+'bookings',{booking:input,digest:quote.digest,agreement:false,
+      acceptedExpiry:false,acceptedChangedTerms:false}),201);
+    const invoicePath='billing/synthetic/invoices/'+committed.invoice;
+    const invoice=expect(await request(invoicePath),200);
+    expect(await request(invoicePath+'/payments',{expectedVersion:invoice.version,
+      tenders:[{tenderId:randomUUID(),method:'CASH',amount:invoice.balance.due}]}),201);
+    return committed;
+  }
+  if(malformed) {
+    const {verifyMalformedResults}=await import('./phase9-malformed-check.mjs');
+    await verifyMalformedResults({sql,request,expect,bookAndPay,booking,source:test.configurationRevision,patient,root});
+    process.exit(0);
+  }
+  const committed=await bookAndPay(booking);
+  const [specimen]=expect(await request(root+'specimens?order='+committed.order),200);
+  const [row]=expect(await timed('patientLookupMs',()=>request('worklist?'+new URLSearchParams({q:label,urgent:'true'}))),200);
+  const queued=async order=>expect(await request('worklist?q='+order),200);
+  assert.equal(row.patient,patient.id);
+  assert.equal(row.order,committed.order);
+  assert.equal(row.testRevision,test.configurationRevision);
+  if(closure) assert.equal(row.requirements[0].state,'PENDING_COLLECTION');
+  if (phase9Modern || process.argv.includes('--verify-worklist-departments'))
+    assert(expect(await request('worklist/departments'),200).some(department=>department.id===row.department));
+  const barcode=specimen.id.replaceAll('-','');
+  assert(expect(await timed('barcodeLookupMs',()=>request('worklist?q='+barcode)),200).some(item=>item.item===row.item));
+  const bookedDate=row.bookedAt.substring(0,10);
+  const filters=new URLSearchParams({q:patient.patientNo,urgent:'true',from:bookedDate,through:bookedDate});
+  if(row.department) filters.set('departmentId',row.department);
+  assert(expect(await request('worklist?'+filters),200).some(item=>item.item===row.item));
+  if ((phase9Modern || database==='phase9_synthetic_v73'))
+    assert.equal(Date.parse(row.dueAt)-Date.parse(row.bookedAt),3600000);
+  const base='order-items/'+row.item+'/';
+  const draft={expectedRevision:0,specimens:[specimen.id],values:{VALUE:'0.00'}};
+  expect(await request(base+'result-draft',draft,randomUUID(),'PUT'),409);
+  for (const [index,state] of ['COLLECTED','RECEIVED'].entries()) {
+    expect(await request(root+'specimens/'+specimen.id+'/events/'+state,{
+      expectedVersion:specimen.version+index,patient:patient.id,order:committed.order,sampleNumber:specimen.sampleNumber,
+    }),201);
+    if(closure) assert.equal((await queued(committed.order))[0].requirements[0].state,state);
+  }
+  const opened=expect(await timed('openResultMs',()=>request(base+'result-draft')),200);
+  assert(opened.task.entryAllowed && opened.task.submitAllowed);
+  if (process.argv.includes('--phase9-workstation-seed')) {
+    console.log(JSON.stringify({barcode,order:committed.order,sample:specimen.sampleNumber}));
+    process.exit(0);
+  }
+  if (phase9Access) {
+    const staffName='d7-staff-b';
+    const employee=sql("SELECT id FROM memberships WHERE login='d7-staff-b'");
+    assert.match(employee,/^[a-f0-9-]{36}$/);
+    const snapshot=()=>({cookies:[...cookies],revision,csrf});
+    function use(client) {
+      cookies.clear();
+      for (const [name,value] of client.cookies) cookies.set(name,value);
+      ({revision,csrf}=client);
+    }
+    let owner=snapshot();
+    async function administer(path,input,status) {
+      use(owner);
+      revision=expect(await request('me'),200).contextRevision;
+      await resetCsrf();
+      const body={...input,reason:'Synthetic result access acceptance'};
+      let response=await request('access/'+path,body);
+      if(response[0]===403 && response[1].code==='FRESH_MFA_REQUIRED') {
+        while (step>=Math.floor(Date.now()/30000)+1) await new Promise(resolve=>setTimeout(resolve,500));
+        step=Math.max(step+1,Math.floor(Date.now()/30000));
+        revision=expect(await request('auth/reauth',{password,otp:otp(step)}),200).contextRevision;
+        await resetCsrf();
+        response=await request('access/'+path,body);
+      }
+      const result=expect(response,status);
+      owner=snapshot();
+      return result;
+    }
+    async function effective() {
+      use(owner);
+      revision=expect(await request('me'),200).contextRevision;
+      const detail=expect(await request('access/employees/'+employee+'/effective?branchId='+branch.branchId),200);
+      owner=snapshot();
+      return detail;
+    }
+    async function staff() {
+      use({cookies:[]});
+      await resetCsrf();
+      const employeeSession=expect(await request('auth/login',{login:staffName,password}),200);
+      revision=employeeSession.contextRevision;
+      await resetCsrf();
+      const employeeBranch=employeeSession.scopes.find(scope=>scope.branchId===branch.branchId);
+      revision=expect(await request('context',{membershipId:employeeBranch.membershipId,branchId:employeeBranch.branchId}),200).contextRevision;
+      await resetCsrf();
+      return snapshot();
+    }
+    const grantPath='employees/'+employee+'/grants';
+    for (const code of ['worklist.read','result.read','patient.read','order.read','sample.read']) {
+      if (!(await effective()).individualGrants.some(grant=>grant.active&&grant.code===code&&grant.branchId===branch.branchId))
+        await administer(grantPath,{branchId:branch.branchId,code,protectedMode:false},201);
+    }
+    if(browserAccess) {
+      const enter=(await effective()).individualGrants.some(grant=>grant.active&&grant.code==='result.enter'&&grant.branchId===branch.branchId);
+      if(!enter) await administer(grantPath,{branchId:branch.branchId,code:'result.enter',protectedMode:false},201);
+      use(owner);
+      revision=expect(await request('me'),200).contextRevision;
+      await resetCsrf();
+      const saved=expect(await request(base+'result-draft',draft,randomUUID(),'PUT'),200);
+      console.log(JSON.stringify({barcode,item:row.item,employee,branchId:branch.branchId,
+        specimen:specimen.id,saved:saved.current.id}));
+      process.exit(0);
+    }
+    await staff();
+    expect(await request(base+'result-draft'),200);
+    expect(await request(base+'result-draft',draft,randomUUID(),'PUT'),403);
+    const scope={branchId:branch.branchId,code:'result.enter',protectedMode:false};
+    const grant=await administer(grantPath,scope,201);
+    const editing=await staff();
+    expect(await request(base+'result-draft',draft,randomUUID(),'PUT'),200);
+    const restriction=await administer('employees/'+employee+'/restrictions',scope,201);
+    use(editing);
+    const change={...draft,expectedRevision:1};
+    assert([401,403,409].includes((await request(base+'result-draft',change,randomUUID(),'PUT'))[0]));
+    await staff();
+    expect(await request(base+'result-draft'),200);
+    expect(await request(base+'result-draft',change,randomUUID(),'PUT'),403);
+    const restrictionVersion=(await effective()).restrictions.find(item=>item.id===restriction.id).version;
+    await administer('restrictions/'+restriction.id+'/remove',{expectedVersion:restrictionVersion,protectedMode:false},200);
+    const restored=await staff();
+    expect(await request(base+'result-draft',change,randomUUID(),'PUT'),200);
+    const grantVersion=(await effective()).individualGrants.find(item=>item.id===grant.id).version;
+    await administer('grants/'+grant.id+'/revoke',{expectedVersion:grantVersion,protectedMode:false},200);
+    use(restored);
+    assert([401,403,409].includes((await request(base+'result-draft',{...draft,expectedRevision:2},randomUUID(),'PUT'))[0]));
+    await staff();
+    expect(await request(base+'result-draft'),200);
+    expect(await request(base+'result-draft',{...draft,expectedRevision:2},randomUUID(),'PUT'),403);
+    console.log('D-7 preserved separate result read access and rejected writes after restriction and revocation, including stale editing contexts.');
+    process.exit(0);
+  }
+  if (demographicHistory) {
+    const updated=expect(await request('patients/'+patient.id,{fullName:label,birthDate:'1991-01-01',contacts:[],
+      expectedVersion:patient.version},randomUUID(),'PATCH'),200);
+    assert.equal(updated.birthDate,'1991-01-01');
+  }
+  const revisionKey=randomUUID();
+  if (phase9Modern && process.argv.includes('--phase9-audit-rollback')) {
+    assert.match(row.item,/^[a-f0-9-]{36}$/);
+    sql(`CREATE FUNCTION phase9_fixture_fail_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+      BEGIN
+        IF NEW.action='SYNTHETIC_RESULT_SAVED' AND EXISTS (
+          SELECT FROM synthetic_result_revisions WHERE id=NEW.entity_id AND item_id='${row.item}') THEN
+            RAISE EXCEPTION 'Synthetic audit write failure';
+        END IF;
+        RETURN NEW;
+      END $$;
+      CREATE TRIGGER phase9_fixture_fail_audit BEFORE INSERT ON audit_events
+      FOR EACH ROW EXECUTE FUNCTION phase9_fixture_fail_audit()`);
+    try {
+      expect(await request(base+'result-draft',draft,revisionKey,'PUT'),500);
+      assert.equal(sql(`SELECT count(*) FROM synthetic_result_revisions WHERE item_id='${row.item}'`),'0');
+      assert.equal(sql(`SELECT count(*) FROM idempotency_records WHERE request_key='${revisionKey}'`),'0');
+    } finally {
+      sql('DROP TRIGGER phase9_fixture_fail_audit ON audit_events; DROP FUNCTION phase9_fixture_fail_audit()');
+    }
+    console.log('An injected audit write failure rolled back the result and replay reservation.');
+  }
+  const initial=expect(await timed('saveDraftMs',()=>request(base+'result-draft',draft,revisionKey,'PUT')),200);
+  if(closure) assert.equal((await queued(committed.order))[0].state,'DRAFT');
+  if (demographicHistory) {
+    assert.equal(initial.current.evidence.configuration.birthDate,'1990-01-01');
+    console.log('The result retained booking-time demographics after a real patient correction.');
+  }
+  assert.equal(initial.current.evidence.values.VALUE.value,'0.00');
+  assert.equal(initial.current.evidence.values.VALUE.flag,'BELOW');
+  assert.equal(initial.current.evidence.values.DOUBLE.value,'0.00');
+  assert.equal(expect(await request(base+'result-draft'),200).current.id,initial.current.id);
+  expect(await request(base+'submit',{expectedRevision:1,specimens:[specimen.id]}),422);
+  expect(await request(base+'result-draft',{...draft,expectedRevision:1,values:{VALUE:'1.001'}},randomUUID(),'PUT'),422);
+  const edited={...draft,expectedRevision:1,observations:'Synthetic first line\nSynthetic second line',
+    values:{VALUE:'25.00',CHOICE:'A',NOTE:'Synthetic text'}};
+  const raceKeys=[randomUUID(),randomUUID()];
+  const race=await Promise.all([request(base+'result-draft',edited,raceKeys[0],'PUT'),
+    request(base+'result-draft',{...edited,values:{...edited.values,CHOICE:'B'}},raceKeys[1],'PUT')]);
+  assert.deepEqual(race.map(([status])=>status).sort(),[200,409]);
+  assert.equal(sql(`SELECT count(*) FROM idempotency_records
+    WHERE operation='synthetic-result/save/${row.item}' AND request_key IN ('${raceKeys[0]}','${raceKeys[1]}')`),'1');
+  const submission={expectedRevision:2,specimens:[specimen.id]};
+  const submitKey=randomUUID();
+  const submitted=expect(await timed('submitResultMs',()=>request(base+'submit',submission,submitKey)),200);
+  assert.equal(submitted.current.state,'SUBMITTED');
+  if(closure) assert.equal((await queued(committed.order))[0].state,'SUBMITTED');
+  assert.equal(submitted.current.evidence.values.VALUE.flag,'CRITICAL');
+  assert.equal(submitted.current.evidence.values.DOUBLE.value,'50.00');
+  assert.equal(submitted.current.evidence.observations,edited.observations);
+  assert.equal(expect(await request(base+'submit',submission,submitKey),200).current.id,submitted.current.id);
+  expect(await request(base+'result-draft',{...edited,expectedRevision:3},randomUUID(),'PUT'),409);
+  const history=expect(await request(base+'results'),200);
+  assert.deepEqual(history.map(entry=>entry.revision),[3,2,1]);
+  assert.equal(history[2].id,initial.current.id);
+  const recollection=await bookAndPay(booking);
+  const replacementItem=expect(await request('worklist?q='+recollection.order),200)
+    .find(item=>item.order===recollection.order);
+  const replacementResult='order-items/'+replacementItem.item+'/';
+  const [original]=expect(await request(root+'specimens?order='+recollection.order),200);
+  const samplePath=root+'specimens/'+original.id;
+  const identity={patient:patient.id,order:recollection.order,sampleNumber:original.sampleNumber};
+  for (const [index,state] of ['COLLECTED','RECEIVED'].entries())
+    expect(await request(samplePath+'/events/'+state,{...identity,expectedVersion:original.version+index}),201);
+  const firstDraft={...edited,expectedRevision:0,specimens:[original.id]};
+  const firstSaved=expect(await request(replacementResult+'result-draft',firstDraft,randomUUID(),'PUT'),200);
+  while (step>=Math.floor(Date.now()/30000)+1) await new Promise(resolve=>setTimeout(resolve,500));
+  step=Math.max(step+1,Math.floor(Date.now()/30000));
+  revision=expect(await request('auth/reauth',{password,otp:otp(step)}),200).contextRevision;
+  await resetCsrf();
+  const rejectionReason=expect(await request(root+'specimens/rejection-reasons'),200)[0];
+  const rejected=expect(await request(samplePath+'/events/REJECTED',{
+    ...identity,expectedVersion:original.version+2,rejectionCode:rejectionReason.code,reason:'Synthetic result evidence rejection',
+  }),201);
+  if(closure) assert.equal((await queued(recollection.order))[0].requirements[0].state,'REJECTED');
+  expect(await request(replacementResult+'submit',{expectedRevision:1,specimens:[original.id]}),409);
+  const replacement=expect(await request(samplePath+'/recollect',{
+    ...identity,expectedVersion:rejected.version,reason:'Synthetic result evidence replacement',
+  }),201);
+  assert.equal(replacement.replaces,original.id);
+  if(closure) assert.equal((await queued(recollection.order))[0].requirements[0].state,'REPLACEMENT_PENDING');
+  expect(await request(replacementResult+'submit',{expectedRevision:1,specimens:[replacement.id]}),409);
+  const newIdentity={...identity,sampleNumber:replacement.sampleNumber};
+  const newSample=root+'specimens/'+replacement.id;
+  for (const [index,state] of ['COLLECTED','RECEIVED','PROCESSING','PROCESSED'].entries()) {
+    expect(await request(newSample+'/events/'+state,{...newIdentity,expectedVersion:replacement.version+index}),201);
+    if(state==='PROCESSING')
+      expect(await request(replacementResult+'submit',{expectedRevision:1,specimens:[replacement.id]}),409);
+    if(closure) assert.equal((await queued(recollection.order))[0].requirements[0].state,state);
+  }
+  expect(await request(replacementResult+'submit',{expectedRevision:1,specimens:[replacement.id]}),409);
+  expect(await request(replacementResult+'result-draft',{...firstDraft,expectedRevision:1},randomUUID(),'PUT'),409);
+  expect(await request(replacementResult+'result-draft',{
+    ...firstDraft,expectedRevision:1,specimens:[replacement.id],
+  },randomUUID(),'PUT'),200);
+  expect(await request(replacementResult+'submit',{expectedRevision:2,specimens:[replacement.id]}),200);
+  const recollectionHistory=expect(await request(replacementResult+'results'),200);
+  assert.equal(recollectionHistory[2].id,firstSaved.current.id);
+  assert.equal(recollectionHistory[2].evidence.specimens[0].specimen,original.id);
+  console.log('Rejected, pending replacement and processing evidence blocked submission. Reviewed processed replacement preserved the original draft.');
+
+  const groupedTests=['FIXTURE_ASSAY','FIXTURE_SECOND'].map(code=>catalog.find(entry=>entry.code===code).configurationRevision);
+  const grouped=await bookAndPay({...booking,selection:{selections:groupedTests}});
+  const groupedItems=expect(await request('worklist?q='+grouped.order),200);
+  assert.equal(groupedItems.length,2);
+  const groupedResults=await Promise.all(groupedItems.map(item=>request('order-items/'+item.item+'/result-draft')
+    .then(response=>expect(response,200))));
+  assert.deepEqual(groupedResults.map(result=>result.specimens.length).sort(),[1,2]);
+  const single=groupedResults.find(result=>result.specimens.length===1);
+  const multiple=groupedResults.find(result=>result.specimens.length===2);
+  const shared=single.specimens[0].specimen;
+  assert(multiple.specimens.some(evidence=>evidence.specimen===shared));
+  const candidates=expect(await request('worklist?q='+shared.replaceAll('-','')),200);
+  assert.deepEqual(candidates.map(item=>item.item).sort(),groupedItems.map(item=>item.item).sort());
+  const groups=expect(await request(root+'specimens?order='+grouped.order),200);
+  for (const sample of [...groups.filter(group=>group.id===shared),...groups.filter(group=>group.id!==shared)]) {
+    for (const [index,state] of ['COLLECTED','RECEIVED','PROCESSING','PROCESSED'].entries())
+      expect(await request(root+'specimens/'+sample.id+'/events/'+state,{
+        expectedVersion:sample.version+index,patient:patient.id,order:grouped.order,sampleNumber:sample.sampleNumber,
+      }),201);
+    if(sample.id===shared) {
+      assert(expect(await request('order-items/'+single.task.item+'/result-draft'),200).task.submitAllowed);
+      assert(!expect(await request('order-items/'+multiple.task.item+'/result-draft'),200).task.entryAllowed);
+      if(closure) {
+        const outstanding=(await queued(grouped.order)).find(item=>item.item===multiple.task.item).requirements;
+        assert.deepEqual(outstanding.map(detail=>detail.state).sort(),['PENDING_COLLECTION','PROCESSED']);
+        assert(outstanding.every(detail=>detail.material && detail.sampleNumber));
+        assert.equal(outstanding.filter(detail=>!detail.submitAllowed).length,1);
+      }
+    }
+  }
+  assert(expect(await request('order-items/'+multiple.task.item+'/result-draft'),200).task.submitAllowed);
+  console.log('One shared barcode returned both items. The item with an additional requirement stayed blocked until its second specimen was processed.');
+  if(phase9Modern) {
+    const cancelledItem=sql(`SELECT b.id FROM synthetic_booking_cancellations c JOIN synthetic_booked_items b
+      ON (b.organization_id,b.branch_id,b.order_id)=(c.organization_id,c.branch_id,c.order_id)
+      WHERE c.branch_id='${branch.branchId}' AND (c.item_id IS NULL OR c.item_id=b.id) LIMIT 1`);
+    assert.match(cancelledItem,/^[a-f0-9-]{36}$/);
+    const cancelledPath='order-items/'+cancelledItem+'/result-draft';
+    const cancelled=expect(await request(cancelledPath),200);
+    assert(cancelled.task.cancelled && !cancelled.task.entryAllowed);
+    expect(await request(cancelledPath,{expectedRevision:0,specimens:[],values:{}},randomUUID(),'PUT'),409);
+    console.log('A cancelled order item remained visible for context and denied result entry.');
+  }
+  const sibling=session.scopes.find(scope=>scope.branchName==='Branch B');
+  const previousContext=revision;
+  revision=expect(await request('context',{membershipId:sibling.membershipId,branchId:sibling.branchId}),200).contextRevision;
+  await resetCsrf();
+  assert([403,404].includes((await request(base+'result-draft'))[0]));
+  revision=previousContext;
+  assert([401,403,409].includes((await request(base+'result-draft'))[0]));
+  console.log('Phase 9 live HTTP verified patient and barcode lookup, receipt gating, drafts, values, flags, exact calculation, concurrent edit, submission, history and sibling denial.');
+  console.log(JSON.stringify(timings));
+  process.exit(0);
+}
 if (process.argv.includes('--historical-cancellation-replay')) {
   assert(seniorReview,'Use the populated V70 senior review fixture');
   const [previous]=JSON.parse(sql(`

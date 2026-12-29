@@ -26,6 +26,7 @@ import { BillingSettings } from '../billing-settings/billing-settings';
 import { FinancialWorkspace } from '../billing/financial-workspace';
 import { SyntheticSpecimens } from '../reception/synthetic-specimens';
 import { SyntheticOrders } from '../reception/synthetic-orders';
+import { ManualResults } from '../laboratory/manual-results';
 import { getJson } from '../price-draft-preview/api';
 import { z } from 'zod';
 import { Administration } from '../organization/administration';
@@ -61,6 +62,7 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   const [financial,setFinancial]=useState(false);
   const [specimenQueue,setSpecimenQueue]=useState(false);
   const [orderTracking,setOrderTracking]=useState(false);
+  const [laboratory,setLaboratory]=useState(false);
   const [receptionSettings,setReceptionSettings]=useState(false);
   const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'|'parameters'|'references'|'specimens'|'containers'|'turnaround-time'|'settings-hub'|'billing-config'>();
   const [packageTab,setPackageTab]=useState<'packages'|'profiles'>('packages');
@@ -257,7 +259,9 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
             branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
             canManageOrg={hasOrg('discount.manage')} canManageBranch={hasBranch('discount.manage')}
             onAccessLoss={()=>location.reload()} />}
-    </> : catalog ? <Catalog key={session.contextRevision} initialTab={catalog} permissions={scope.permissions}
+    </> : laboratory ? <ManualResults key={session.contextRevision} context={session.contextRevision}
+      canRead={hasBranch('result.read')} canEnter={hasBranch('result.enter')} close={()=>setLaboratory(false)} />
+      : catalog ? <Catalog key={session.contextRevision} initialTab={catalog} permissions={scope.permissions}
       organizationPermissions={scope.organizationPermissions ?? []} revision={session.contextRevision}
       close={()=>setCatalog(undefined)}/> : patients ? <Patients key={session.contextRevision} permissions={scope.permissions} revision={session.contextRevision} close={()=>setPatients(false)}/> : admin ? <Administration scope={scope} revision={session.contextRevision} selected={section}
       setSection={setSection} onSessionUpdate={onSessionUpdate} close={()=>setAdmin(false)}/> :
@@ -271,6 +275,8 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
       {(canViewFinance || financeAvailability.data) &&
         <PilotButton variant="secondary" size="sm" onClick={()=>setFinancial(true)}>Billing</PilotButton>}
       {hasBranch('sample.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setSpecimenQueue(true)}>Specimen tracking</PilotButton>}
+      {['worklist.read','patient.read','order.read','sample.read'].every(hasBranch) &&
+        <PilotButton variant="secondary" size="sm" onClick={()=>setLaboratory(true)}>Laboratory worklist</PilotButton>}
       {hasBranch('order.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setOrderTracking(true)}>Order history</PilotButton>}
       {(scope.permissions.includes('catalog.read') ||
         (scope.organizationPermissions ?? []).some(code=>['catalog.read','catalog.manage'].includes(code))) &&

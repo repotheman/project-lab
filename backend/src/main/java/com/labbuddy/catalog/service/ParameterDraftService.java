@@ -117,7 +117,7 @@ public record ParameterDraftService(TenantTransactions tx, ParameterDraftReposit
         }
         return new DraftData.Parameter(req.code(),req.label(),req.kind(),req.unit(),req.options(),
             saved.ranges(),req.formula(),req.sourceRevision(),req.shortName(),req.reportLabel(),
-            req.decimalPlaces(),req.referenceSourceRevision());
+            req.decimalPlaces(),req.referenceSourceRevision(),req.required());
     }
 
     static List<FieldChange> diff(DraftData.Parameter prev, DraftData.Parameter next) {
@@ -126,6 +126,8 @@ public record ParameterDraftService(TenantTransactions tx, ParameterDraftReposit
         cmp(out,"shortName",prev.shortName(),next.shortName());
         cmp(out,"reportLabel",prev.reportLabel(),next.reportLabel());
         cmp(out,"kind",prev.kind(),next.kind());
+        cmp(out,"required",Boolean.toString(!Boolean.FALSE.equals(prev.required())),
+            Boolean.toString(!Boolean.FALSE.equals(next.required())));
         cmp(out,"unit",unitStr(prev.unit()),unitStr(next.unit()));
         cmp(out,"decimalPlaces",prev.decimalPlaces()==null?null:prev.decimalPlaces().toString(),
             next.decimalPlaces()==null?null:next.decimalPlaces().toString());

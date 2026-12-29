@@ -83,7 +83,7 @@ public record ClinicalDraftService(TenantTransactions tx, ClinicalDraftRepositor
             .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND)).definition();
         return new DraftData.Parameter(saved.code(),saved.label(),saved.kind(),saved.unit(),saved.options(),
             saved.ranges(),requested.formula(),requested.sourceRevision(),saved.shortName(),saved.reportLabel(),
-            saved.decimalPlaces(),saved.referenceSourceRevision());
+            saved.decimalPlaces(),saved.referenceSourceRevision(),saved.required());
     }
 
     public CatalogPageResponse<ClinicalDraftResponse> history(SessionAccess user,UUID revision,UUID test,int page,int size) {

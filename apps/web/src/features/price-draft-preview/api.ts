@@ -60,7 +60,7 @@ export async function getJson(path: string, revision: string, signal?: AbortSign
 }
 
 export async function mutateJson(
-  method: 'POST' | 'PATCH',
+  method: 'POST' | 'PATCH' | 'PUT',
   path: string,
   revision: string,
   body: unknown,

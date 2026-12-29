@@ -2,7 +2,7 @@
 
 **For both agents** — Follow [AGENTS.md §§2.3–2.4](../AGENTS.md). Agree on ownership of shared screens, preserve each other's edits and verify the integrated employee task. Record keyboard steps, recovery and remaining friction alongside existing phase results. Keep optional refinements off the critical path.
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70 for the approved synthetic scope. Phase 9 is **READY FOR DEVELOPMENT**, with implementation awaiting the consolidated assignment. [Phase 8 closure](PHASE_8_ENGINEERING.md) · [Phase 9 readiness](PHASE_9_READINESS.md)
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70 for the approved synthetic scope. Phase 9 is **ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V76. The report records requirement-level queue status, permission recovery in Chromium and Edge, malformed configuration and corrected Masters verification. Q05, Q06 and Q15b, production activation, Docker Testcontainers and the Maven clean lifecycle remain separate gates or verification dependencies. [Phase 8 closure](PHASE_8_ENGINEERING.md) · [Phase 9 engineering and acceptance](PHASE_9_ENGINEERING.md)
 
 V68 adds the protected `invoice.cancel.approve` grant and checks current issuer authority at consumption. V69 links an issued estimate to its replacement drafts and enforces one conversion across the lineage. Clinical profiles remain in draft review. Staff explicitly choose eligible priced tests or packages before issuing an estimate. [Verification and acceptance checklist](PHASE_8_ENGINEERING.md)
 
@@ -77,7 +77,7 @@ Private draft development is permitted. The following gates still apply to clini
 | 6 | **COMPLETE** for generic engineering — Senior accepted V43–V50, including estimates and internal rollback-only booking. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
 | 7 | **COMPLETE** — isolated financial engineering through V53 |
 | 8 | **COMPLETE** for approved synthetic engineering. Senior accepted through V70, including SR-01. |
-| 9 | **READY FOR DEVELOPMENT**. Implementation awaits the consolidated assignment. |
+| 9 | **IN_PROGRESS** for the approved isolated synthetic scope. |
 | 10–15 | NOT_STARTED |
 
 ## Decisions to preserve

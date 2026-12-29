@@ -47,6 +47,7 @@ export const draftParameterFormSchema = z.object({
   shortName: z.string().max(64).optional(),
   reportLabel: z.string().max(160).optional(),
   decimalPlaces: z.string().regex(/^(?:[0-9]|1[0-8])?$/, 'Use a whole number from 0 to 18.').optional(),
+  required: z.boolean().optional(),
   options: z.array(draftOptionFormSchema),
   ranges: z.array(draftRangeFormSchema),
 });
@@ -359,6 +360,7 @@ export function parameterForm(p: DraftParameter): DraftParameterFormValue {
     shortName: p.shortName ?? '',
     reportLabel: p.reportLabel ?? '',
     decimalPlaces: p.decimalPlaces?.toString() ?? '',
+    required: p.required ?? true,
     options: p.options.map(value => ({ value })),
     ranges: p.ranges.map(r => ({
       criteria: r.criteria,
@@ -423,6 +425,7 @@ export function parameterPayload(p: DraftParameterFormValue): DraftParameter {
     ...(p.shortName?.trim() ? { shortName: p.shortName.trim() } : {}),
     ...(p.reportLabel?.trim() ? { reportLabel: p.reportLabel.trim() } : {}),
     ...(p.kind === 'NUMERIC' && p.decimalPlaces ? { decimalPlaces: Number(p.decimalPlaces) } : {}),
+    ...(p.required === false ? { required: false } : {}),
     options: p.kind === 'QUALITATIVE' ? p.options.map(o => o.value.trim()) : [],
     ranges: p.ranges.map(r => {
       const lower = p.kind === 'NUMERIC' ? optionalText(r.lower) : null;
@@ -493,6 +496,7 @@ export const draftParameterResponseSchema = z.object({
   shortName: z.string().nullish(),
   reportLabel: z.string().nullish(),
   decimalPlaces: z.number().int().nullish(),
+  required: z.boolean().nullish(),
   options: z.array(z.string()),
   ranges: z.array(
     z.object({

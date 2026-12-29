@@ -45,6 +45,7 @@ export function ParameterEditor({
   const kind = useWatch({ control, name: `parameters.${index}.kind` });
   const unitEnabled = useWatch({ control, name: `parameters.${index}.unitEnabled` });
   const sourceRevision = useWatch({ control, name: `parameters.${index}.sourceRevision` });
+  const required = useWatch({ control, name: `parameters.${index}.required` });
   const parameterLabel = useWatch({ control, name: `parameters.${index}.label` });
   const options = useWatch({ control, name: `parameters.${index}.options` });
 
@@ -120,6 +121,11 @@ export function ParameterEditor({
       </label>}
 
       <fieldset disabled={!!sourceRevision} hidden={!!sourceRevision} className="space-y-4">
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={required !== false}
+          onChange={event => setValue(`parameters.${index}.required`, event.target.checked, { shouldDirty: true })} />
+        Required for result submission
+      </label>
       <div className="grid gap-3 md:grid-cols-3">
         <label htmlFor={codeId} className="grid gap-1 text-sm">
           <span>Parameter code</span>

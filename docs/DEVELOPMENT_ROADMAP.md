@@ -38,7 +38,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **READY FOR DEVELOPMENT**, with implementation awaiting the consolidated assignment. Q05, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md)
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V76 for the approved synthetic scope. Q05, Q06, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md) · [Phase 9 engineering](PHASE_9_ENGINEERING.md)
 
 ## 1. Development Objective
 
@@ -829,34 +829,31 @@ Dependencies: Phases 6 and 7
 
 ## Phase 9 — Laboratory Worklist and Results
 
-**READY FOR DEVELOPMENT**. Implementation awaits the consolidated Phase 9 assignment. [Phase 9 readiness inventory](PHASE_9_READINESS.md)
+**ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** for the approved isolated synthetic scope through V76. The A–Z acceptance record includes both browser runs and separate external verification and activation gates. [Phase 9 engineering and acceptance](PHASE_9_ENGINEERING.md)
 
 Priority: P0
 Dependencies: Phases 5, 6 and 8
 
 ### Tasks
 
-- [ ] Implement department-specific worklists.
-- [ ] Implement pending test queues.
-- [ ] Implement sample barcode search.
-- [ ] Implement urgent test prioritization.
-- [ ] Implement turnaround deadline tracking.
-- [ ] Create result records.
-- [ ] Create result versions.
-- [ ] Implement numeric result entry.
-- [ ] Implement qualitative result entry.
-- [ ] Implement descriptive result entry.
-- [ ] Implement draft result saving.
-- [ ] Implement unit validation.
-- [ ] Implement reference range resolution.
-- [ ] Implement abnormal result flags.
-- [ ] Implement critical result flags.
-- [ ] Implement critical-result acknowledgment.
-- [ ] Implement validated calculated parameters.
-- [ ] Implement clinical observations.
-- [ ] Implement result submission.
-- [ ] Implement result correction history.
-- [ ] Implement result source field.
+- [x] Implement department-specific worklists.
+- [x] Implement pending test queues.
+- [x] Distinguish specimen requirements, actionable blockers and result status in the queue.
+- [x] Implement sample barcode search.
+- [x] Implement urgent test prioritization.
+- [x] Track deadlines for explicitly configured, supported synthetic turnaround targets.
+- [x] Create result records and immutable revisions.
+- [x] Implement numeric, qualitative and descriptive result entry.
+- [x] Save and reopen incomplete drafts.
+- [x] Bind values to the configured units and validate numeric precision.
+- [x] Resolve supported reference criteria and flag abnormal and critical synthetic values.
+- [ ] Implement critical-result acknowledgment after Q06 approval.
+- [x] Validate and evaluate supported calculated parameters.
+- [x] Record multiline clinical observations.
+- [x] Submit a saved draft for verification.
+- [x] Preserve manual draft revision history and MANUAL provenance.
+- [x] Verify independent worklist, result-read and result-entry revocation and recovery in Chromium and Edge.
+- [x] Verify malformed pinned configuration, incomplete drafts and recovery through a corrected Masters revision.
 
 ### Result Sources
 
@@ -1242,7 +1239,7 @@ acceptance criteria and verification steps have passed.
 | 6 — Reception | COMPLETE for generic engineering. Senior accepted V43–V50 and A–K. Booking preview remains rollback-only. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
 | 7 — Billing | COMPLETE — V53 synthetic engineering |
 | 8 — Atomic booking and specimens | COMPLETE for approved synthetic engineering. Senior accepted through V70, including SR-01. |
-| 9 — Results | READY FOR DEVELOPMENT. Awaiting consolidated assignment. |
+| 9 — Results | ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE through V76 for the approved synthetic scope. |
 | 10 — Authorization | NOT_STARTED |
 | 11 — Reports | NOT_STARTED |
 | 12 — Dashboard | NOT_STARTED |

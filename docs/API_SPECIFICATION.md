@@ -140,10 +140,13 @@ POST /specimens/{id}/receive|B sample.receive|Scan|Specimen|Require collected id
 POST /specimens/{id}/reject|B sample.reject|Scan,reason|Specimen|Require eligible state, stop dependent work
 POST /specimens/{id}/recollect|B sample.collect|reason|201 Specimen|Create single linked replacement for rejected sample
 POST /specimens/{id}/events|B sample.process|Scan,state,reason?|Specimen|Advance processing or approved cancellation/disposal only
-GET /worklist|B worklist.read|departmentId?,date?,priority?,barcode?,overdue?|Task[]|List pending items with identity and deadlines
-GET /order-items/{id}/results|B result.read|revision?|Result[]|Read exact item history and flags
-PUT /order-items/{id}/result-draft|B result.enter|specimenIds,values,observations?,reason?|Result|Append manual revision, validate links and types, reject submitted edits
-POST /order-items/{id}/submit|B result.enter|revision|Result|Require complete current draft and approved interpretation
+GET /worklist|B worklist.read|q?,departmentId?,from?,through?,urgent?,page?|Task[]|List scoped synthetic items, active samples and configured deadlines
+GET /worklist/departments|B worklist.read|—|Department[]|List departments represented across the scoped synthetic worklist
+GET /order-items/{id}/result-draft|B result.read|—|ResultView|Read current draft, configuration and specimen evidence
+GET /order-items/{id}/results|B result.read|page?|ResultRevision[]|Read exact item history and flags
+POST /order-items/{id}/result-preview|B result.enter|Draft, submission?|Evaluation|Validate candidate values and compute configured flags and outputs without saving
+PUT /order-items/{id}/result-draft|B result.enter|expectedRevision,specimens,values,observations?|ResultView|Append a validated manual revision with an idempotency key
+POST /order-items/{id}/submit|B result.enter|expectedRevision,specimens|ResultView|Submit the exact complete saved draft with an idempotency key
 POST /order-items/{id}/critical-events|B result.acknowledge|revision,valueId,action,recipient,occurredAt,details|201 CriticalEvent|Record communication or acknowledgment against flagged value
 GET /reviews|B result.read|state,departmentId?|Review[]|Queue submitted or verified versions within review authority
 POST /order-items/{id}/return|B result.verify|revision,reason|Result|Return submitted version for new draft with reason
@@ -387,3 +390,18 @@ The Billing workstation uses `GET /api/v1/reception/estimates?id={id}` to read t
 | GET `/specimens/rejection-reasons`, `/specimens/{id}/label-history` | Configured synthetic reasons and paged label delivery history under their respective permissions. |
 | POST `/specimens/{id}/label` | Deliver private versioned PDF. Reprint uses the archived bytes and requires fresh MFA and reason. |
 | GET `/orders/{id}/items/{item}/readiness` | Synthetic specimen blockers and pinned configuration identity. |
+
+## Isolated synthetic Phase 9 routes
+
+| Route | Behavior |
+| --- | --- |
+| GET `/api/v1/worklist` | Scoped queue. Accepts `q`, `departmentId`, UTC `from` and `through`, `urgent` and zero-based `page`. Returns at most 25 rows with a separate result lifecycle and pinned `requirements` array. Each requirement includes material, sample number, custody state, and entry and submission eligibility. `REPLACEMENT_PENDING` distinguishes a replacement awaiting collection. |
+| GET `/api/v1/order-items/{id}/result-draft` | Current item context, applicable specimen evidence, field metadata and saved revision. |
+| GET `/api/v1/order-items/{id}/results` | Descending immutable revision history with zero-based pagination. |
+| POST `/api/v1/order-items/{id}/result-preview` | Validate supplied values and evaluate restricted calculations. Optional `submission=true` checks required values and applicable references. |
+| PUT `/api/v1/order-items/{id}/result-draft` | Save eligible manual values and observations using the expected revision, reviewed specimen identifiers and idempotency key. |
+| POST `/api/v1/order-items/{id}/submit` | Submit the exact saved draft after checking current eligibility, revision and values. Requires the expected revision, reviewed specimen identifiers and idempotency key. |
+
+Enable the synthetic results and booking settings on the isolated stack. Each request uses the active branch context revision. Worklist, result read and result mutation require their corresponding D-7 codes and permitted patient, order and specimen context.
+
+The preview response includes field and configuration errors alongside any safely interpretable values. An applicable critical warning remains explicit when reference configuration is unresolved. Save and submit return `422` for invalid values or required configuration, with the rejected operation leaving its revision and replay reservation unchanged.

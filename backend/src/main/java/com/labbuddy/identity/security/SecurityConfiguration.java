@@ -168,6 +168,11 @@ class SecurityConfiguration {
                     "/api/v1/access/roles/{roleId}",
                     "/api/v1/access/employees/{employeeId}/branch-roles",
                     "/api/v1/access/employees/{employeeId}/org-roles").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/worklist","/api/v1/worklist/departments","/api/v1/order-items/{id}/results",
+                    "/api/v1/order-items/{id}/result-draft").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/v1/order-items/{id}/result-draft").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/order-items/{id}/result-preview",
+                    "/api/v1/order-items/{id}/submit").authenticated()
                 .anyRequest().denyAll())
             .addFilterBefore(new OriginCheck(errors),CsrfFilter.class)
             .addFilterBefore(new TicketFilter(sessions,errors),AnonymousAuthenticationFilter.class)

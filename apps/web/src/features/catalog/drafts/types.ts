@@ -40,6 +40,7 @@ export interface DraftParameter {
   shortName?: string | null;
   reportLabel?: string | null;
   decimalPlaces?: number | null;
+  required?: boolean | null;
   options: string[];
   ranges: DraftRange[];
 }

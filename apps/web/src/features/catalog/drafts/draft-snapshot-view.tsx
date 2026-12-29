@@ -40,6 +40,7 @@ function changesSince(previous: ClinicalDraftRecord, current: ClinicalDraftRecor
     if ((p.shortName ?? null) !== (old.shortName ?? null)) fields.push('short name');
     if ((p.reportLabel ?? null) !== (old.reportLabel ?? null)) fields.push('report display name');
     if ((p.decimalPlaces ?? null) !== (old.decimalPlaces ?? null)) fields.push('display precision');
+    if ((p.required ?? true) !== (old.required ?? true)) fields.push('required for submission');
     if ((p.sourceRevision ?? null) !== (old.sourceRevision ?? null)) fields.push('reusable parameter revision');
     if (p.kind !== old.kind) fields.push('result type');
     if (JSON.stringify(p.unit) !== JSON.stringify(old.unit)) fields.push('unit');
@@ -210,6 +211,7 @@ export function DraftSnapshotView({
                 {param.shortName && <p>Short name {param.shortName}</p>}
                 {param.reportLabel && <p>Report display name {param.reportLabel}</p>}
                 {param.decimalPlaces != null && <p>Decimal display precision {param.decimalPlaces}</p>}
+                {param.required === false && <p>Optional for result submission</p>}
                 {param.options.length > 0 && (
                   <p className="mt-1 text-xs text-muted-foreground">
                     Qualitative options: <span className="text-foreground">{param.options.join(', ')}</span>
