@@ -122,3 +122,7 @@ See [ACCESS_MANAGEMENT.md](ACCESS_MANAGEMENT.md) for the staff guide.
 - **Settings hub:** Top-level **Settings** navigation groups **Laboratory settings**, **Branch settings**, **Turnaround settings**, and **Billing settings**, gated independently by server-authorized capabilities.
 - **MFA-safe state persistence:** `<BillingSettings>` keys on `${scope.membershipId}:${scope.branchId}` so inline fresh-TOTP verification (`AccessReauthPrompt`) preserves unsaved metadata edits and confirmation notices across `contextRevision` rotation while still clearing state on branch or user switch.
 - **Visual redesign status:** Comprehensive frontend visual redesign remains explicitly deferred until the core laboratory workflows are complete.
+
+### Synthetic clinical review
+
+Keep the active patient, order, specimen and exact revision visible while reviewing values. Enter opens a focused queue row. Back restores the queue filters and selected control. A recorded action stays associated with the revision the reviewer examined. Returning or amending requires a reason and routes the technician through the existing laboratory worklist for an explicit new draft and submission. Display any unresolved prerequisite and prompt for TOTP only when the protected request needs it. [Phase 10 workstation steps](PHASE_10_ENGINEERING.md)

@@ -400,3 +400,6 @@ The synthetic booking coordinator owns the visit and order transaction. It valid
 ## Synthetic laboratory worklist and manual results
 
 The laboratory module consumes the scoped Phase 8 booked item, specimen requirements and active replacement evidence. The same order lock coordinates specimen lifecycle mutations and append-only result revisions. The service evaluates configured values in the tenant transaction and commits the revision, audit and replay evidence together. Clinical verification is a separate Phase 10 assignment. [Phase 9 engineering and acceptance](PHASE_9_ENGINEERING.md)
+## Laboratory clinical review boundary
+
+The laboratory module owns the synthetic settings, queue, exact clinical decisions, corrective links and read-only eligibility assessment. It uses the same transaction-local scope and order lock as result entry and specimen custody. Reporting will consume the exact scoped decision and eligibility contract after Phase 11 assignment. [Phase 10 engineering](PHASE_10_ENGINEERING.md)

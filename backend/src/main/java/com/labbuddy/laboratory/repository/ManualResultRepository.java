@@ -24,8 +24,27 @@ public class ManualResultRepository {
     public List<Task> worklist(UUID item, String search, UUID department, LocalDate from, LocalDate through,
                                Boolean urgent, int offset) {
         return db.query("""
-            SELECT task.*,synthetic_result_due_at(task.item_id) AS due_at
+            SELECT task.*,synthetic_result_due_at(task.item_id) AS due_at,clinical.stage
             FROM synthetic_laboratory_worklist_with_requirements(?,?,?,?,?,?,?) task
+            LEFT JOIN LATERAL (
+                SELECT CASE
+                    WHEN r.state='DRAFT' AND r.correction_decision_id IS NOT NULL THEN 'CORRECTIVE_DRAFT'
+                    WHEN d.action='RETURN' THEN 'RETURNED'
+                    WHEN d.action='AMEND' THEN 'AMENDMENT_REQUESTED'
+                    WHEN d.action='AUTHORIZE' THEN 'AUTHORIZED'
+                    WHEN d.action='VERIFY' THEN 'VERIFIED'
+                END AS stage
+                FROM (
+                    SELECT id,state,correction_decision_id FROM synthetic_result_revisions
+                    WHERE organization_id=nullif(current_setting('lab.org',true),'')::uuid
+                      AND branch_id=nullif(current_setting('lab.branch',true),'')::uuid AND item_id=task.item_id
+                    ORDER BY revision DESC LIMIT 1
+                ) r LEFT JOIN LATERAL (
+                    SELECT action FROM synthetic_clinical_decisions
+                    WHERE result_id=r.id AND action IN ('RETURN','AMEND','AUTHORIZE','VERIFY')
+                    ORDER BY recorded_at DESC,id DESC LIMIT 1
+                ) d ON true
+            ) clinical ON true
             """,(row,index)->
             new Task(row.getObject("item_id",UUID.class),row.getObject("order_id",UUID.class),
                 row.getObject("patient_id",UUID.class),row.getString("patient_no"),row.getString("patient_name"),
@@ -34,7 +53,8 @@ public class ManualResultRepository {
                 row.getTimestamp("booked_at").toInstant(),Optional.ofNullable(row.getTimestamp("due_at"))
                     .map(java.sql.Timestamp::toInstant).orElse(null),row.getString("result_state"),
                 List.of((String[])row.getArray("samples").getArray()),row.getBoolean("entry_allowed"),
-                row.getBoolean("submit_allowed"),row.getBoolean("cancelled"),evidence.readTree(row.getString("requirements"))),item,search,department,from,through,urgent,offset);
+                row.getBoolean("submit_allowed"),row.getBoolean("cancelled"),evidence.readTree(row.getString("requirements")),
+                row.getString("stage")),item,search,department,from,through,urgent,offset);
     }
 
     public List<Specimen> specimens(Task task) {
@@ -68,13 +88,26 @@ public class ManualResultRepository {
                 evidence.readTree(row.getString("evidence"))),scope.organization(),scope.branch(),item,offset);
     }
 
-    public UUID append(Scope scope, Task task, int revision, String state, JsonNode evidence) {
+    public Correction correction(Scope scope, UUID item, UUID result) {
+        return db.query("""
+            SELECT d.id,d.action,d.reason
+            FROM synthetic_result_revisions r JOIN synthetic_clinical_decisions d
+              ON (d.organization_id,d.branch_id,d.item_id)=(r.organization_id,r.branch_id,r.item_id)
+            WHERE (r.organization_id,r.branch_id,r.item_id,r.id)=(?,?,?,?)
+              AND ((r.state='DRAFT' AND d.id=r.correction_decision_id)
+                  OR (r.state='SUBMITTED' AND d.result_id=r.id AND d.action IN ('RETURN','AMEND')))
+            ORDER BY d.recorded_at DESC LIMIT 1
+            """,(row,index)->new Correction(row.getObject("id",UUID.class),row.getString("action"),row.getString("reason")),
+            scope.organization(),scope.branch(),item,result).stream().findFirst().orElse(null);
+    }
+
+    public UUID append(Scope scope, Task task, int revision, String state, UUID correction, JsonNode evidence) {
         return db.queryForObject("""
             INSERT INTO synthetic_result_revisions
-                (organization_id,branch_id,item_id,test_revision,revision,state,actor,evidence)
-            VALUES (?,?,?,?,?,?,?,?::jsonb) RETURNING id
+                (organization_id,branch_id,item_id,test_revision,revision,state,actor,correction_decision_id,evidence)
+            VALUES (?,?,?,?,?,?,?,?,?::jsonb) RETURNING id
             """,UUID.class,scope.organization(),scope.branch(),task.item(),task.testRevision(),revision,state,
-            scope.actor(),evidence.toString());
+            scope.actor(),correction,evidence.toString());
     }
 
     public Revision find(Scope scope, UUID item, UUID id) {

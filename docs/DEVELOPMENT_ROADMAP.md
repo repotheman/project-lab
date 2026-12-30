@@ -38,7 +38,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V76 for the approved synthetic scope. Q05, Q06, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md) · [Phase 9 engineering](PHASE_9_ENGINEERING.md)
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **COMPLETE** with formal senior acceptance through V76 for the approved synthetic scope. Phase 10 is **ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V83. Q04, Q05, Q06, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md) · [Phase 9 engineering](PHASE_9_ENGINEERING.md) · [Phase 10 engineering](PHASE_10_ENGINEERING.md)
 
 ## 1. Development Objective
 
@@ -829,7 +829,7 @@ Dependencies: Phases 6 and 7
 
 ## Phase 9 — Laboratory Worklist and Results
 
-**ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** for the approved isolated synthetic scope through V76. The A–Z acceptance record includes both browser runs and separate external verification and activation gates. [Phase 9 engineering and acceptance](PHASE_9_ENGINEERING.md)
+**COMPLETE** with formal senior acceptance through V76 for the approved isolated synthetic scope. The A–Z acceptance record includes both browser runs and separate external verification and activation gates. [Phase 9 engineering and acceptance](PHASE_9_ENGINEERING.md)
 
 Priority: P0
 Dependencies: Phases 5, 6 and 8
@@ -881,23 +881,24 @@ Reserved for future integration:
 
 ## Phase 10 — Clinical Authorization
 
+**ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V83 for the approved isolated synthetic scope. [Phase 10 engineering and acceptance](PHASE_10_ENGINEERING.md)
+
 Priority: P0
 Dependencies: Phase 9
 
 ### Tasks
 
-- [ ] Implement verification queue.
-- [ ] Implement clinical authorization permissions.
-- [ ] Implement result review screen.
-- [ ] Implement correction requests.
-- [ ] Implement verification workflow.
-- [ ] Implement authorization workflow.
-- [ ] Record responsible clinical personnel.
-- [ ] Record authorization timestamps.
-- [ ] Implement release eligibility rules.
-- [ ] Implement amendment intent and reauthorization. Test retained bytes in Phase 11.
-- [ ] Prevent unauthorized result modification.
-- [ ] Implement clinical audit events.
+- [x] Implement the scoped synthetic verification queue.
+- [x] Enforce protected clinical permissions, verified person identity, fresh MFA and separate synthetic qualification.
+- [x] Implement the exact-revision clinical review workstation.
+- [x] Implement correction requests and linked resubmission through the laboratory worklist.
+- [x] Implement verification and authorization in the three approved synthetic models.
+- [x] Record responsible clinical personnel and decision timestamps.
+- [x] Assess exact synthetic eligibility with blocker reasons.
+- [x] Record amendment intent and require renewed review of corrective revisions. Persisted report bytes are Phase 11 scope.
+- [x] Block direct changes to authorized result revisions and retain clinical audit events.
+- [x] Record the A–Z evidence for synthetic engineering.
+- [ ] Obtain formal senior acceptance.
 
 ### Acceptance Criteria
 
@@ -911,6 +912,8 @@ Dependencies: Phase 9
 ---
 
 ## Phase 11 — Reporting Engine
+
+Readiness inventory prepared. Assignment and Phase 10 acceptance are pending. [Phase 11 readiness](PHASE_11_READINESS.md)
 
 Priority: P0
 Dependencies: Phases 7 and 10
@@ -1239,9 +1242,9 @@ acceptance criteria and verification steps have passed.
 | 6 — Reception | COMPLETE for generic engineering. Senior accepted V43–V50 and A–K. Booking preview remains rollback-only. See the [Phase 6 delivery record](PHASE_6_RECEPTION.md). |
 | 7 — Billing | COMPLETE — V53 synthetic engineering |
 | 8 — Atomic booking and specimens | COMPLETE for approved synthetic engineering. Senior accepted through V70, including SR-01. |
-| 9 — Results | ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE through V76 for the approved synthetic scope. |
-| 10 — Authorization | NOT_STARTED |
-| 11 — Reports | NOT_STARTED |
+| 9 — Results | COMPLETE with formal senior acceptance through V76 for the approved synthetic scope. |
+| 10 — Authorization | ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE through V83 for the approved synthetic scope. |
+| 11 — Reports | NOT_STARTED. Readiness inventory prepared. |
 | 12 — Dashboard | NOT_STARTED |
 | 13 — Testing | NOT_STARTED |
 | 14 — Deployment | NOT_STARTED |

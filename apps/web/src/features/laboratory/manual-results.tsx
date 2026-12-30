@@ -4,22 +4,26 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query';
 import { CommercialApiError, getJson, mutateJson } from '../price-draft-preview/api';
 
-type Task = {
+export type Task = {
   item: string; order: string; patientNumber: string; patientName: string; testCode: string; testName: string;
   department: string; departmentName: string; urgent: boolean; bookedAt: string; dueAt: string | null; state: string;
   samples: string[]; entryAllowed: boolean; submitAllowed: boolean; cancelled: boolean;
+  clinicalState?: string;
   requirements: { id: string | null; material: string | null; sampleNumber: string | null;
     state: string; entryAllowed: boolean; submitAllowed: boolean }[];
 };
-type Value = { value: string; flag: string; reference?: string; calculated: boolean };
+type Value = { value: string; flag: string; unit?: string; reference?: string; calculated: boolean };
 type Evaluation = { values: Record<string, Value>; errors: Record<string, string> };
-type Revision = {
-  revision: number; state: string; recordedAt: string;
+export type Revision = {
+  id:string; actor:string; revision: number; state: string; recordedAt: string;
   evidence: { manual: Record<string, string>; observations?: string; values: Record<string, Value>;
-    specimens: { specimen: string }[] };
+    specimens: { specimen: string }[];
+    configuration?: {birthDate?:string|null;sex?:string|null;definition?:{parameters?:{code:string;formula?:string}[]}};
+    formulaGrammar?:string };
 };
-type View = {
+export type View = {
   task: Task; current: Revision | null;
+  correction?: { id:string; action:string; reason:string };
   specimens: { requirement: string; specimen: string | null; state: string | null; sampleNumber: string | null }[];
   parameters: { code: string; label: string; kind: string; unit: string | null;
     options: string[]; required: boolean; references: string[] }[];
@@ -116,8 +120,10 @@ function Worklist({context,canRead,canEnter,close,onAccessLost}:WorklistProps & 
             <li key={requirement.id??'unresolved'}>
               {[requirement.material,requirement.sampleNumber,specimenProgress(requirement)].filter(Boolean).join(' · ')}
             </li>)}</ul>}</td><td>{row.testCode} · {row.testName}</td><td>{row.departmentName}</td>
-          <td>{row.cancelled?'Cancelled':row.state==='SUBMITTED'?'Submitted for verification':row.state==='DRAFT'?
-            (row.entryAllowed?'Draft saved':'Draft saved · entry blocked'):(row.entryAllowed?'Ready for result entry':'Entry blocked')}</td>
+          <td>{row.cancelled?'Cancelled':({RETURNED:'Returned for correction',AMENDMENT_REQUESTED:'Amendment requested',
+            CORRECTIVE_DRAFT:'Corrective draft',VERIFIED:'Verified',AUTHORIZED:'Authorized'} as Record<string,string>)[row.clinicalState??''] ??
+            (row.state==='SUBMITTED'?'Submitted for verification':row.state==='DRAFT'?
+            (row.entryAllowed?'Draft saved':'Draft saved · entry blocked'):(row.entryAllowed?'Ready for result entry':'Entry blocked'))}</td>
           <td>{new Date(row.bookedAt).toLocaleString()}</td>
           <td>{row.dueAt ? <><time dateTime={row.dueAt}>{new Date(row.dueAt).toLocaleString()}</time>
             {row.state==='PENDING'&&!row.cancelled&&Date.parse(row.dueAt)<Date.now()&&' · Overdue'}</> : 'Unconfigured'}</td>
@@ -168,7 +174,7 @@ function DraftForm({view,path,context,canEnter,back,reload,onAccessLost}:{
   const fields=useRef<HTMLFormElement>(null);
   const attempt=useRef<{fingerprint:string;key:string}>(null);
   const active=useRef(false);
-  const editable=canEnter && view.task.entryAllowed && view.current?.state!=='SUBMITTED';
+  const editable=canEnter && view.task.entryAllowed && (view.current?.state!=='SUBMITTED'||!!view.correction);
   const specimens=[...new Set(view.specimens.flatMap(s=>s.specimen?[s.specimen]:[]))];
   const previous=new Set(view.current?.evidence.specimens.map(s=>s.specimen)??[]);
   const needsReview=!!view.current&&(specimens.length!==previous.size||specimens.some(id=>!previous.has(id)));
@@ -205,7 +211,7 @@ function DraftForm({view,path,context,canEnter,back,reload,onAccessLost}:{
 
   async function write(submit:boolean) {
     if(active.current||!editable||(needsReview&&!reviewed)) return;
-    if(submit && (dirty||!view.current||!view.task.submitAllowed)) return;
+    if(submit && (dirty||view.current?.state!=='DRAFT'||!view.task.submitAllowed)) return;
     const operation=submit?'submit':'result-draft';
     const body=submit?{expectedRevision:payload.expectedRevision,specimens}:payload;
     const fingerprint=operation+JSON.stringify(body);
@@ -250,6 +256,9 @@ function DraftForm({view,path,context,canEnter,back,reload,onAccessLost}:{
     <p>{view.task.patientName} · {view.task.patientNumber} · Order {view.task.order} · {view.task.urgent?'Urgent':'Routine'}</p>
     <p>{view.specimens.map(s=>(s.sampleNumber??'Missing specimen')+' · '+(s.state??'Unknown')).join(' / ')}</p>
     <p role="status">{dirty?'Unsaved changes':view.current?view.current.state+' revision '+view.current.revision:'No saved draft'}</p>
+    {view.correction&&<p role="status">
+      {view.correction.action==='AMEND'?'Amendment reason':'Correction reason'} {view.correction.reason}
+    </p>}
     {!view.task.entryAllowed&&<p>Result entry is blocked by current specimen evidence.</p>}
     {needsReview&&<label><input type="checkbox" checked={reviewed} onChange={event=>setReviewed(event.target.checked)}/>
       {' '}I reviewed the changed specimen evidence and the values for this draft.</label>}
@@ -284,7 +293,7 @@ function DraftForm({view,path,context,canEnter,back,reload,onAccessLost}:{
       {editable&&<div className="flex gap-3">
         <button type="button" className={control} disabled={pending||(needsReview&&!reviewed)}
           onClick={()=>void write(false)}>Save draft</button>
-        <button type="button" className={control} disabled={pending||dirty||!view.current||!view.task.submitAllowed||needsReview}
+        <button type="button" className={control} disabled={pending||dirty||view.current?.state!=='DRAFT'||!view.task.submitAllowed||needsReview}
           onClick={()=>void write(true)}>Submit for verification</button>
       </div>}
     </form>

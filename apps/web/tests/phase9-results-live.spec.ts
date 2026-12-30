@@ -1,6 +1,9 @@
-import { createHash, createHmac } from 'node:crypto';
+import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { expect, test, type Page } from '@playwright/test';
+import { expect as playwrightExpect, test, type Page } from '@playwright/test';
+
+const expect=playwrightExpect.configure({timeout:25000});
+test.use({actionTimeout:25000,navigationTimeout:25000});
 
 async function prepareSpecimen(page:Page,reauthenticate:()=>Promise<void>) {
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -80,16 +83,20 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   const password=process.env.LAB_TEST_PASSWORD;
   const psql=process.env.BOOKING_TEST_PSQL;
   const database=process.env.BOOKING_TEST_DB;
+  const clinical=database==='phase10_final'&&baseURL==='http://127.0.0.1:19991' ||
+    database==='phase10_v83_final'&&baseURL==='http://127.0.0.1:19997' ||
+    database==='phase10_delivery'&&baseURL==='http://127.0.0.1:19998';
+  if (clinical) test.setTimeout(480_000);
   const seededBarcode=process.env.PHASE9_TEST_BARCODE;
   const isolatedGateway=database==='phase9_synthetic_final' && baseURL==='http://127.0.0.1:19983' ||
-    ['phase9_synthetic_v73','phase9_synthetic_v75','phase9_synthetic_v76'].includes(database??'') && baseURL==='http://127.0.0.1:19985';
-  const pgPort=database==='phase9_synthetic_v75' || database==='phase9_synthetic_v76'?'55493':'55489';
+    ['phase9_synthetic_v73','phase9_synthetic_v75','phase9_synthetic_v76'].includes(database??'') && baseURL==='http://127.0.0.1:19985' || clinical;
+  const pgPort=clinical || database==='phase9_synthetic_v75' || database==='phase9_synthetic_v76'?'55493':'55489';
   if (!isolatedGateway || !password || !psql)
     throw new Error('Use the isolated Phase 9 browser gateway');
-  const key=createHash('sha256').update(password+':d7owner').digest();
-  async function otp() {
+  async function otp(login='d7-owner') {
+    const key=createHash('sha256').update(password+':'+login.replace('-','')).digest();
     const previous=Number(execFileSync(psql!,['-XAt','-h','127.0.0.1','-p',pgPort,'-U','postgres',
-      '-d',database!,'-c',"SELECT u.last_step FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.login='d7-owner'"],
+      '-d',database!,'-c',"SELECT u.last_step FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.login='"+login+"'"],
     {encoding:'utf8'}).trim());
     while(previous>=Math.floor(Date.now()/30_000)+1) await new Promise(resolve=>setTimeout(resolve,400));
     const counter=Buffer.alloc(8);
@@ -171,5 +178,180 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   if(database==='phase9_synthetic_v76') {
     await form.getByRole('button',{name:'Return to worklist'}).click();
     await expect(page.getByRole('row').filter({has:open})).toContainText('Submitted for verification');
+  }
+  if(clinical) {
+    const combined=process.env.PHASE10_BROWSER_MODEL==='COMBINED';
+    const reviewerLogin=combined?'d7-staff-b':'d7-limited';
+    const extra=await page.context().browser()!.newContext({baseURL});
+    const signatoryContext=await page.context().browser()!.newContext({baseURL});
+    async function openReview(tab:Page,login:string,stage:string,revision:number) {
+      tab.once('pageerror',error=>console.log('Clinical browser error: '+error.message));
+      await tab.goto('/login');
+      await tab.getByLabel('Username').fill(login);
+      await tab.getByLabel('Password',{exact:true}).fill(password!);
+      await tab.getByLabel('Authenticator code').fill(await otp(login));
+      await tab.getByRole('button',{name:'Sign in',exact:true}).click();
+      const picker=tab.getByRole('combobox',{name:'Branch',exact:true});
+      await expect(picker.or(tab.getByRole('heading',{name:'Branch A',exact:true}))).toBeVisible();
+      if(await picker.isVisible()) {
+        await picker.selectOption({label:'Branch A'});
+        await tab.getByRole('button',{name:'Open workspace'}).click();
+      }
+      await tab.getByRole('button',{name:'Clinical review',exact:true}).click();
+      const queue=tab.getByRole('region',{name:'Synthetic clinical review',exact:true});
+      try {
+        await expect(queue).toBeVisible();
+        await queue.getByRole('combobox',{name:/^Queue/}).selectOption(stage);
+      } catch(error) {
+        console.log('Clinical workspace headings: '+(await tab.getByRole('heading').allTextContents()).join(' | '));
+        console.log('Clinical workspace alerts: '+(await tab.getByRole('alert').allTextContents()).join(' | '));
+        throw error;
+      }
+      await tab.getByLabel('Patient, test, order or barcode').fill(barcode);
+      await tab.getByRole('button',{name:'Find results'}).click();
+      const result=tab.getByRole('button',{name:'Review FIXTURE_RESULT',exact:true});
+      await expect(result).toBeVisible();
+      await result.focus();
+      await result.press('Enter');
+      const review=tab.getByRole('region',{name:'Review result'});
+      await expect(review.getByRole('heading',{name:/FIXTURE_RESULT/})).toBeFocused();
+      await expect(review).toContainText('SUBMITTED revision '+revision);
+      await expect(review).toContainText('CRITICAL');
+      await expect(review).toContainText(/50(?:\.00)? · Calculated/);
+      if(process.env.PHASE10_FORMULA_CHECK==='true') {
+        await review.getByText('Calculation evidence',{exact:true}).click();
+        await expect(review.getByText('[VALUE] * 2',{exact:true})).toBeVisible();
+        await expect(review.getByText(/Grammar draft-arithmetic-v1/)).toBeVisible();
+      }
+      return review;
+    }
+    async function decide(tab:Page,login:string,label:string) {
+      const button=tab.getByRole('button',{name:label,exact:true});
+      const click=async()=>{
+        const response=tab.waitForResponse(entry=>new URL(entry.url()).pathname.endsWith('/clinical-decisions')
+          &&entry.request().method()==='POST',{timeout:30_000});
+        await button.click({timeout:15_000});
+        return await response;
+      };
+      let result=await click();
+      if(result.status()===403) {
+        expect((await result.json()).code).toBe('FRESH_MFA_REQUIRED');
+        await tab.getByLabel('Password',{exact:true}).fill(password!);
+        await tab.getByLabel('Authenticator code').fill(await otp(login));
+        await tab.getByRole('button',{name:'Verify MFA',exact:true}).click();
+        await expect(tab.getByRole('button',{name:'Verify MFA',exact:true})).toHaveCount(0);
+        result=await click();
+      }
+      expect(result.status()).toBe(200);
+    }
+    try {
+      const reviewer=await extra.newPage();
+      const review=await openReview(reviewer,reviewerLogin,'PENDING_VERIFICATION',3);
+      console.log('Reviewer opened exact submitted revision in the workstation');
+      await review.getByLabel('Decision reason').fill('Synthetic browser correction');
+      await decide(reviewer,reviewerLogin,'Return for correction');
+      await expect(review.getByRole('status')).toContainText('Return for correction recorded for revision 3');
+      await form.getByRole('button',{name:'Return to worklist'}).click();
+      await expect(page.getByRole('row').filter({has:open})).toContainText('Returned for correction');
+      await open.click();
+      await expect(form).toContainText('Synthetic browser correction');
+      await expect(form.getByLabel('Synthetic numeric value')).toHaveValue('25.00');
+      await form.getByLabel('Synthetic description').fill('Corrected synthetic description');
+      await form.getByRole('button',{name:'Save draft'}).click();
+      await expect(form.getByRole('status').filter({hasText:'DRAFT revision 4'})).toBeVisible();
+      page.once('dialog',dialog=>dialog.accept());
+      await form.getByRole('button',{name:'Submit for verification'}).click();
+      await expect(form.getByRole('status').filter({hasText:'SUBMITTED revision 5'})).toBeVisible();
+      console.log('Technician saved and resubmitted the linked corrective revision');
+      await review.getByRole('button',{name:'Back to queue',exact:true}).click();
+      await expect(reviewer.getByLabel('Patient, test, order or barcode')).toHaveValue(barcode);
+      await reviewer.getByRole('button',{name:'Review FIXTURE_RESULT',exact:true}).click();
+      await expect(review).toContainText('SUBMITTED revision 5');
+      await review.getByRole('button',{name:'Load previous result revisions',exact:true}).click();
+      await expect(review.getByRole('row').filter({hasText:'Synthetic description'}))
+        .toContainText('Corrected synthetic description');
+      if(combined) {
+        await decide(reviewer,reviewerLogin,'Verify and authorize');
+        await expect(review.getByRole('status')).toContainText('Verify and authorize recorded for revision 5');
+        await expect(review.getByText('Synthetic report eligibility satisfied.')).toBeVisible();
+        return;
+      }
+      await decide(reviewer,reviewerLogin,'Verify');
+      await expect(review.getByRole('status')).toContainText('Verify recorded for revision 5');
+      console.log('Reviewer verified the corrected revision');
+      const signatory=await signatoryContext.newPage();
+      const signing=await openReview(signatory,'d7-staff-a','PENDING_AUTHORIZATION',5);
+      console.log('Independent signatory opened the verified revision');
+      await decide(signatory,'d7-staff-a','Authorize');
+      await expect(signing.getByText('Synthetic report eligibility satisfied.')).toBeVisible();
+      console.log('Independent authorization satisfied exact synthetic report eligibility');
+      if (process.env.PHASE10_BROWSER_ACCESS==='true') {
+        const identity=async(tab:Page)=>(await (await tab.request.get('/api/v1/me')).json()) as {
+          contextRevision:string;branchId:string;membershipId:string;
+        };
+        async function postScoped(tab:Page,endpoint:string,data:object,revision?:string) {
+          const {token}=await (await tab.request.get('/api/v1/auth/csrf')).json();
+          return tab.request.post('/api/v1/'+endpoint,{data,headers:{
+            'X-CSRF-TOKEN':token,'Idempotency-Key':randomUUID(),
+            'X-Context-Revision':revision??(await identity(tab)).contextRevision,
+          }});
+        }
+        async function administer(endpoint:string,data:object) {
+          let response=await postScoped(page,endpoint,data);
+          if(response.status()===403&&(await response.json()).code==='FRESH_MFA_REQUIRED') {
+            expect((await postScoped(page,'auth/reauth',{password,otp:await otp()})).status()).toBe(200);
+            response=await postScoped(page,endpoint,data);
+          }
+          return response;
+        }
+        const before=await identity(reviewer);
+        const verified=await (await reviewer.request.get('/api/v1/clinical-review/queue?stage=AUTHORIZED&q='+barcode,
+          {headers:{'X-Context-Revision':before.contextRevision}})).json() as {item:string;result:string}[];
+        expect(verified).toHaveLength(1);
+        const target=verified[0];
+        const detail=await (await reviewer.request.get('/api/v1/order-items/'+target.item+'/clinical-review',
+          {headers:{'X-Context-Revision':before.contextRevision}})).json() as {workflow:{id:string}};
+        const employee='access/employees/'+before.membershipId;
+        const changed=await administer(employee+'/restrictions',{
+          branchId:before.branchId,code:'result.verify',protectedMode:true,reason:'Synthetic browser restriction',
+        });
+        expect(changed.status()).toBe(201);
+        const {id}=await changed.json() as {id:string};
+        try {
+          const stale=await postScoped(reviewer,'order-items/'+target.item+'/clinical-decisions',{
+            action:'VERIFY',resultId:target.result,workflowId:detail.workflow.id,
+          },before.contextRevision);
+          expect([401,403,409]).toContain(stale.status());
+          expect((await stale.json()).code).not.toBe('CLINICAL_ALREADY_AUTHORIZED');
+          await expect(review).toHaveCount(0,{timeout:30_000});
+        } finally {
+          await page.context().clearCookies();
+          await page.goto('/login');
+          await page.getByLabel('Username').fill('d7-owner');
+          await page.getByLabel('Password',{exact:true}).fill(password!);
+          await page.getByLabel('Authenticator code').fill(await otp());
+          await page.getByRole('button',{name:'Sign in',exact:true}).click();
+          await page.getByRole('combobox',{name:'Branch',exact:true}).selectOption({label:'Branch A'});
+          await page.getByRole('button',{name:'Open workspace'}).click();
+          await expect(page.getByRole('heading',{name:'Branch A',exact:true})).toBeVisible();
+          const admin=await identity(page);
+          const inspection=await page.request.get('/api/v1/'+employee+'/effective?branchId='+before.branchId,
+            {headers:{'X-Context-Revision':admin.contextRevision}});
+          expect(inspection.status()).toBe(200);
+          const access=await inspection.json() as {restrictions:{id:string;version:number}[]};
+          const restored=await administer('access/restrictions/'+id+'/remove',{
+            expectedVersion:access.restrictions.find(entry=>entry.id===id)!.version,
+            protectedMode:true,reason:'Restore synthetic browser restriction',
+          });
+          expect(restored.status()).toBe(200);
+        }
+        await reviewer.context().clearCookies();
+        await openReview(reviewer,'d7-limited','AUTHORIZED',5);
+        console.log('Stale browser clinical review was denied and reopened after authorized restriction removal');
+      }
+    } finally {
+      await extra.close();
+      await signatoryContext.close();
+    }
   }
 });

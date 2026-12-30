@@ -61,7 +61,7 @@ public class ApiErrors {
         }
         if (error instanceof org.springframework.web.server.ResponseStatusException rse
                 && rse.getReason() != null
-                && (rse.getReason().matches("(FINANCE|BOOKING|SPECIMEN|RESULT)_[A-Z_]{3,50}") || java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
+                && (rse.getReason().matches("(FINANCE|BOOKING|SPECIMEN|RESULT|CLINICAL)_[A-Z_]{3,50}") || java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
                     "REFERENCE_INTERVAL_OVERLAP", "FORMULA_MISSING_INPUT", "FORMULA_UNEXPECTED_INPUT",
                     "FORMULA_ZERO_DIVISOR", "FORMULA_INEXACT_DIVISION", "FORMULA_PRECISION",
                     "RECEPTION_SELECTION_UNAVAILABLE", "RECEPTION_DUPLICATE_SELECTION",

@@ -4,9 +4,13 @@ import { expect as playwrightExpect,test,type Page } from '@playwright/test';
 
 const expect=playwrightExpect.configure({timeout:30000});
 test.use({actionTimeout:30000});
-const reviewGateways=['http://127.0.0.1:19951','http://127.0.0.1:19953','http://127.0.0.1:19977','http://127.0.0.1:19978'];
+const phase10Fixtures=['phase10_final','phase10_v83_final','phase10_delivery'];
+const phase10Regression=phase10Fixtures.includes(process.env.BOOKING_TEST_DB??'');
+const reviewGateways=['http://127.0.0.1:19951','http://127.0.0.1:19953','http://127.0.0.1:19977','http://127.0.0.1:19978',
+  ...(phase10Regression?[process.env.BOOKING_TEST_DB==='phase10_delivery'?'http://127.0.0.1:19998':
+    process.env.BOOKING_TEST_DB==='phase10_v83_final'?'http://127.0.0.1:19997':'http://127.0.0.1:19991']:[])];
 const disposableGateways=['http://127.0.0.1:19943','http://127.0.0.1:19946',...reviewGateways];
-const sprintDatabase=['phase8_sprint_verify','phase8_sprint_restored','phase8_sprint_profile','phase8_sr01_v70']
+const sprintDatabase=['phase8_sprint_verify','phase8_sprint_restored','phase8_sprint_profile','phase8_sr01_v70',...phase10Fixtures]
   .find(database=>database===process.env.BOOKING_TEST_DB);
 const sprintFixture=sprintDatabase!==undefined;
 const reviewDatabase=sprintDatabase??'phase8_final_review_v63';
@@ -23,7 +27,7 @@ async function employeeStep(baseURL: string | undefined, login='d7-owner') {
   if (!reviewGateways.includes(baseURL ?? '')) return Math.floor(Date.now()/30000);
   const psql = process.env.BOOKING_TEST_PSQL;
   if (!psql) throw new Error('Specify the PostgreSQL client for the disposable review fixture');
-  const last=Number(execFileSync(psql,['-X','-h','127.0.0.1','-p','55489','-U','postgres','-d',
+  const last=Number(execFileSync(psql,['-X','-h','127.0.0.1','-p',phase10Regression?'55493':'55489','-U','postgres','-d',
     reviewDatabase,'-At','-c',
     login==='d7-owner'
       ? "SELECT u.last_step FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.login='d7-owner'"

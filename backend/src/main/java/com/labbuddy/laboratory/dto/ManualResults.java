@@ -16,14 +16,17 @@ public final class ManualResults {
                        UUID testRevision, String testCode, String testName, UUID department,
                        String departmentName, boolean urgent, Instant bookedAt, Instant dueAt, String state,
                        List<String> samples, boolean entryAllowed, boolean submitAllowed, boolean cancelled,
-                       JsonNode requirements) {}
+                       JsonNode requirements, String clinicalState) {}
 
     public record Specimen(UUID requirement, UUID specimen, String state, String sampleNumber,
                            boolean entryAllowed, boolean submitAllowed) {}
 
     public record Revision(UUID id, int revision, String state, UUID actor, Instant recordedAt, JsonNode evidence) {}
 
-    public record View(Task task, List<Specimen> specimens, List<Parameter> parameters, Revision current) {}
+    public record Correction(UUID id, String action, String reason) {}
+
+    public record View(Task task, List<Specimen> specimens, List<Parameter> parameters, Revision current,
+                       Correction correction) {}
 
     public record Parameter(String code, String label, String kind, String unit, Integer decimalPlaces,
                             List<String> options, boolean required, List<String> references) {}

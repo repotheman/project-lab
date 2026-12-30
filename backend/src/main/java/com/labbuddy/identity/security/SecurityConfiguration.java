@@ -170,6 +170,11 @@ class SecurityConfiguration {
                     "/api/v1/access/employees/{employeeId}/org-roles").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/worklist","/api/v1/worklist/departments","/api/v1/order-items/{id}/results",
                     "/api/v1/order-items/{id}/result-draft").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/clinical-review/availability","/api/v1/clinical-review/queue",
+                    "/api/v1/clinical-review/departments","/api/v1/clinical-review/settings","/api/v1/order-items/{id}/clinical-review",
+                    "/api/v1/order-items/{id}/clinical-decisions","/api/v1/order-items/{id}/synthetic-report-eligibility").authenticated()
+                .requestMatchers(HttpMethod.PUT,"/api/v1/clinical-review/settings").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/order-items/{id}/clinical-decisions").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/order-items/{id}/result-draft").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/order-items/{id}/result-preview",
                     "/api/v1/order-items/{id}/submit").authenticated()

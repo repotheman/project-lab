@@ -27,6 +27,7 @@ import { FinancialWorkspace } from '../billing/financial-workspace';
 import { SyntheticSpecimens } from '../reception/synthetic-specimens';
 import { SyntheticOrders } from '../reception/synthetic-orders';
 import { ManualResults } from '../laboratory/manual-results';
+import { ClinicalReview } from '../laboratory/clinical-review';
 import { getJson } from '../price-draft-preview/api';
 import { z } from 'zod';
 import { Administration } from '../organization/administration';
@@ -63,6 +64,7 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   const [specimenQueue,setSpecimenQueue]=useState(false);
   const [orderTracking,setOrderTracking]=useState(false);
   const [laboratory,setLaboratory]=useState(false);
+  const [clinicalReview,setClinicalReview]=useState(false);
   const [receptionSettings,setReceptionSettings]=useState(false);
   const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'|'parameters'|'references'|'specimens'|'containers'|'turnaround-time'|'settings-hub'|'billing-config'>();
   const [packageTab,setPackageTab]=useState<'packages'|'profiles'>('packages');
@@ -73,6 +75,14 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   const hasPerm=(code:string)=>Boolean(scope&&(scope.permissions.includes(code)||(scope.organizationPermissions??[]).includes(code)));
   const hasOrg=(code:string)=>Boolean(scope&&(scope.organizationPermissions??[]).includes(code));
   const hasBranch=(code:string)=>Boolean(scope&&scope.permissions.includes(code));
+  const canReviewClinical=['result.read','patient.read','order.read','sample.read'].every(hasBranch) &&
+    ['result.verify','report.authorize','result.acknowledge'].some(hasBranch);
+  const clinicalAvailability=useQuery({
+    queryKey:['synthetic-clinical-availability',scope?.branchId,session.contextRevision],
+    enabled:canReviewClinical||hasBranch('organization.manage')||hasBranch('branch.manage'),retry:false,gcTime:0,
+    queryFn:async({signal})=>z.object({available:z.boolean()}).parse(
+      await getJson('clinical-review/availability',session.contextRevision,signal)).available,
+  });
   const canViewFinance=hasBranch('invoice.read') || hasBranch('collections.read');
   const financeAvailability=useQuery({
     queryKey:['synthetic-finance-availability',scope?.branchId,session.contextRevision],
@@ -259,7 +269,10 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
             branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
             canManageOrg={hasOrg('discount.manage')} canManageBranch={hasBranch('discount.manage')}
             onAccessLoss={()=>location.reload()} />}
-    </> : laboratory ? <ManualResults key={session.contextRevision} context={session.contextRevision}
+    </> : clinicalReview && clinicalAvailability.data!==false ? <ClinicalReview context={session.contextRevision}
+      canReview={canReviewClinical} canManageDefault={hasBranch('organization.manage')}
+      canManageBranch={hasBranch('branch.manage')} onSessionUpdate={onSessionUpdate} close={()=>setClinicalReview(false)} />
+      : laboratory ? <ManualResults key={session.contextRevision} context={session.contextRevision}
       canRead={hasBranch('result.read')} canEnter={hasBranch('result.enter')} close={()=>setLaboratory(false)} />
       : catalog ? <Catalog key={session.contextRevision} initialTab={catalog} permissions={scope.permissions}
       organizationPermissions={scope.organizationPermissions ?? []} revision={session.contextRevision}
@@ -277,6 +290,10 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
       {hasBranch('sample.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setSpecimenQueue(true)}>Specimen tracking</PilotButton>}
       {['worklist.read','patient.read','order.read','sample.read'].every(hasBranch) &&
         <PilotButton variant="secondary" size="sm" onClick={()=>setLaboratory(true)}>Laboratory worklist</PilotButton>}
+      {clinicalAvailability.data &&
+        <PilotButton variant="secondary" size="sm" onClick={()=>setClinicalReview(true)}>
+          {canReviewClinical?'Clinical review':'Clinical workflow settings'}
+        </PilotButton>}
       {hasBranch('order.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setOrderTracking(true)}>Order history</PilotButton>}
       {(scope.permissions.includes('catalog.read') ||
         (scope.organizationPermissions ?? []).some(code=>['catalog.read','catalog.manage'].includes(code))) &&

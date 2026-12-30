@@ -405,3 +405,18 @@ The Billing workstation uses `GET /api/v1/reception/estimates?id={id}` to read t
 Enable the synthetic results and booking settings on the isolated stack. Each request uses the active branch context revision. Worklist, result read and result mutation require their corresponding D-7 codes and permitted patient, order and specimen context.
 
 The preview response includes field and configuration errors alongside any safely interpretable values. An applicable critical warning remains explicit when reference configuration is unresolved. Save and submit return `422` for invalid values or required configuration, with the rejected operation leaving its revision and replay reservation unchanged.
+## Isolated synthetic clinical review
+
+Phase 10 routes require all three synthetic booking, result-entry and clinical-review switches, selected tenant and branch, and an eligible synthetic site. Review data needs branch `result.read`, `patient.read`, `order.read` and `sample.read`. Requests use the active context revision. Commands require CSRF protection, fresh TOTP and current action-specific permissions and qualifications.
+
+| Method and path under `/api/v1` | Contract |
+| --- | --- |
+| GET `/clinical-review/availability`, `/clinical-review/departments` | Scoped availability and filter choices. |
+| GET `/clinical-review/queue` | Search `q`, `stage`, `departmentId`, `from`, `through`, `urgent` and zero-based `page`. Pages contain at most 25 rows. Dates use UTC. Stages are pending verification, pending authorization, returned and authorized. |
+| GET `/order-items/{id}/clinical-review` | Exact current revision, linked custody context, configured policy, action blockers, decisions and synthetic eligibility. |
+| GET `/order-items/{id}/clinical-decisions` | Scoped decision history, paged by 25. |
+| POST `/order-items/{id}/clinical-decisions` | Idempotency key and body with `action`, `resultId`, `workflowId`, optional `reason` and optional `parameterCode`. Accepted actions include verify, authorize, combined, return, amend, communicate and acknowledge. Return, amendment and communication require reasons. Communication and acknowledgment require a critical parameter. Returns the decision and exact revision identifiers. |
+| GET `/order-items/{id}/synthetic-report-eligibility?resultId={id}` | Exact revision identifier, `synthetic`, `eligible` and blocker codes. No artifact is created. |
+| GET, PUT `/clinical-review/settings` | Current effective workflow and scoped version history. A write requires scope, expected version, explicit model, return, eligibility and acknowledgment choices, optional synthetic recipient, and a reason. Organization defaults require site-wide administrative authority. |
+
+Clients should reload decision or policy conflicts, preserve the examined revision for retries, and request fresh TOTP on `FRESH_MFA_REQUIRED`. Switching branches revokes the previous context. A returned or amendment-requested submission is edited through the existing result-draft API, which links its corrective draft to the exact decision. [Phase 10 engineering](PHASE_10_ENGINEERING.md)

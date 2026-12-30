@@ -18,7 +18,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public record ManualResultService(TenantTransactions tx, ManualResultRepository store, IdempotencyService replay,
-                                  AuditService audit, JsonMapper json) {
+                                  AuditService audit, JsonMapper json,
+                                  @org.springframework.beans.factory.annotation.Value("${labbuddy.clinical.synthetic-enabled:false}")
+                                  boolean clinicalEnabled) {
     private static final List<String> CONTEXT_PERMISSIONS=List.of("patient.read","order.read","sample.read");
 
     public List<Task> worklist(SessionAccess actor, UUID context, String q, UUID department,
@@ -35,8 +37,7 @@ public record ManualResultService(TenantTransactions tx, ManualResultRepository 
         return tx.execute(actor,context,"result.read",false,scope->{
             require(actor,context,CONTEXT_PERMISSIONS);
             var task=task(item);
-            return new View(task,store.specimens(task),ResultValidation.parameters(store.configuration(item)),
-                current(scope,item));
+            return view(scope,task,current(scope,item));
         });
     }
 
@@ -59,7 +60,10 @@ public record ManualResultService(TenantTransactions tx, ManualResultRepository 
         return tx.execute(actor,context,"result.enter",false,scope->{
             requireEntry(actor,context);
             var task=task(item);
-            if (!task.entryAllowed() || "SUBMITTED".equals(task.state())) throw conflict("RESULT_ENTRY_UNAVAILABLE");
+            var previous=current(scope,item);
+            if (!task.entryAllowed() || ("SUBMITTED".equals(task.state())
+                && (submission || correction(scope,item,previous)==null)))
+                throw conflict("RESULT_ENTRY_UNAVAILABLE");
             return evaluate(scope,task,store.configuration(item),input.values(),input.observations(),submission);
         });
     }
@@ -87,7 +91,9 @@ public record ManualResultService(TenantTransactions tx, ManualResultRepository 
                     if (!exact.equals(new HashSet<>(reviewed)) || exact.size()!=reviewed.size())
                         throw conflict("RESULT_SPECIMEN_REVIEW_REQUIRED");
                     var previous=current(scope,item);
-                    if (expected!=(previous==null?0:previous.revision()) || (previous!=null && "SUBMITTED".equals(previous.state())))
+                    var correction=correction(scope,item,previous);
+                    if (expected!=(previous==null?0:previous.revision()) ||
+                        (previous!=null && "SUBMITTED".equals(previous.state()) && (submit || correction==null)))
                         throw conflict("RESULT_REVISION_CHANGED");
 
                     Map<String,String> values=new LinkedHashMap<>();
@@ -116,13 +122,22 @@ public record ManualResultService(TenantTransactions tx, ManualResultRepository 
                     evidence.set("values",json.valueToTree(evaluation.values()));
                     evidence.put("formulaGrammar",com.labbuddy.catalog.domain.FormulaPlan.GRAMMAR);
                     evidence.put("observations",observations);
-                    UUID result=store.append(scope,task,expected+1,submit?"SUBMITTED":"DRAFT",evidence);
+                    UUID result=store.append(scope,task,expected+1,submit?"SUBMITTED":"DRAFT",
+                        correction==null?null:correction.id(),evidence);
                     audit.append(scope,submit?"SYNTHETIC_RESULT_SUBMITTED":"SYNTHETIC_RESULT_SAVED","result_revision",result);
                     return result;
                 });
-            return new View(task(item),store.specimens(task),ResultValidation.parameters(store.configuration(item)),
-                store.find(scope,item,saved));
+            return view(scope,task(item),store.find(scope,item,saved));
         });
+    }
+
+    private View view(Scope scope,Task task,Revision revision) {
+        return new View(task,store.specimens(task),ResultValidation.parameters(store.configuration(task.item())),
+            revision,correction(scope,task.item(),revision));
+    }
+
+    private Correction correction(Scope scope,UUID item,Revision revision) {
+        return revision==null || !clinicalEnabled ? null : store.correction(scope,item,revision.id());
     }
 
     private ResultValidation.Evaluation evaluate(Scope scope,Task task,JsonNode config,Map<String,String> values,

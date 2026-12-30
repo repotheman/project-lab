@@ -1,6 +1,8 @@
 # Phase 9 engineering and acceptance
 
-**PHASE 9 — ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V76 for the approved isolated synthetic scope. The consolidated assignment authorizes specimen eligibility, configurable manual values, D-7 permissions and a keyboard-first workspace. It refers to Decision E without a separate definition. Implementation follows the explicit scope in the assignment.
+**PHASE 9 — COMPLETE** through V76 for the approved isolated synthetic scope. The consolidated assignment authorizes specimen eligibility, configurable manual values, D-7 permissions and a keyboard-first workspace. It refers to Decision E without a separate definition. Implementation follows the explicit scope in the assignment.
+
+Senior acceptance covers Phase 9 A–Z for the approved synthetic scope. It records 156 native Maven tests, 52 frontend tests independently rerun by the senior reviewer, Chromium and Edge live verification, 13 malformed configuration API cases, and historical revision and restoration verification. Existing external verification and production gates remain separate.
 
 ## Employee workflow
 
@@ -93,4 +95,4 @@ Order lookup uses the existing synthetic order identifier. Turnaround supports t
 - [x] Verify the synthetic A–Z workflow, browser authorization, malformed configurations and recovery. Record the evidence above.
 - [ ] Review result versioning, specimen eligibility, turnaround and safe failure against the synthetic decisions.
 - [x] Track Docker and Maven clean dependencies separately from the native PostgreSQL results.
-- [ ] Record formal synthetic engineering acceptance independently from Q05, Q06 and Q15b, production cutover and activation.
+- [x] Formal senior acceptance received for isolated synthetic engineering through V76. Q05, Q06, Q15b, production cutover and activation remain separate.
