@@ -21,7 +21,7 @@ Acceptance uses the [live HTTP fixture](../infrastructure/docker/phase10-clinica
 ## Workstation steps
 
 1. Select the authorized location and open **Clinical review**. Filter the queue by stage, patient or specimen. Open the matching test and confirm the patient, specimen, test and revision before any action.
-2. Review typed values, units, references, flags, observations, effective workflow and previous decisions. Select **Verify**, **Authorize** or **Verify and authorize** only when the configured model and your qualification allow it. Re-verify MFA when prompted and retry the exact action.
+2. Review typed values, units, references, flags, observations, the effective workflow and previous decisions. Select **Verify**, **Authorize** or **Verify and authorize** when the configured model and your qualification allow it. Check the patient, test and revision in the confirmation. Re-verify MFA when prompted and retry the exact action.
 3. To return a result, enter a reason and select **Return for correction**. Open the affected test in **Laboratory worklist**, read the reason, save a corrective draft, then submit. The corrected submission requires renewed clinical review.
 4. When an authorized result needs correction, use **Request amendment** with a reason. Review the prior decisions and new draft separately. Authorization and synthetic eligibility are visible in the review workspace.
 5. Use the blocker text to check missing qualifications, specimen changes, critical evidence or stale revisions. Reload the current revision before another attempt.

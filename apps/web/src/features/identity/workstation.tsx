@@ -115,6 +115,8 @@ function Branch({
     estimateId?: string;
     invoiceId?: string;
     specimenOrderId?: string;
+    worklistSample?: string;
+    reportPatientNumber?: string;
   }>({});
   // Separate consumed key ensures clearing handoff after mount doesn't remount the active module.
   const [handoffNonce, setHandoffNonce] = useState(0);
@@ -334,6 +336,7 @@ function Branch({
             close={closeToHome}
             onSessionUpdate={onSessionUpdate}
             initialOrder={handoff.specimenOrderId}
+            onOpenWorklist={hasBranch('result.read')?sample=>handoffTo('worklist',{worklistSample:sample}):undefined}
             onInitialOrderConsumed={() =>
               setHandoff(prev => (prev.specimenOrderId ? { ...prev, specimenOrderId: undefined } : prev))
             }
@@ -428,10 +431,12 @@ function Branch({
       case 'worklist':
         return (
           <ManualResults
-            key={session.contextRevision}
+            key={session.contextRevision+':'+handoffNonce}
             context={session.contextRevision}
             canRead={hasBranch('result.read')}
             canEnter={hasBranch('result.enter')}
+            initialSample={handoff.worklistSample}
+            onInitialSampleConsumed={()=>setHandoff(prev=>prev.worklistSample?{...prev,worklistSample:undefined}:prev)}
             close={closeToHome}
           />
         );
@@ -443,6 +448,7 @@ function Branch({
             canReview={canReviewClinical}
             canManageDefault={hasBranch('organization.manage')}
             canManageBranch={hasBranch('branch.manage')}
+            onOpenReports={hasBranch('report.release')?patientNumber=>handoffTo('reports',{reportPatientNumber:patientNumber}):undefined}
             onSessionUpdate={onSessionUpdate}
             close={closeToHome}
           />
@@ -451,10 +457,12 @@ function Branch({
       case 'report-history':
         return (
           <Reports
-            key={`${mfaSafeKey}:${route}`}
+            key={`${mfaSafeKey}:${route}:${handoffNonce}`}
             context={session.contextRevision}
             permissions={scope!.permissions}
             startInHistory={route === 'report-history'}
+            initialSearch={handoff.reportPatientNumber}
+            onInitialSearchConsumed={()=>setHandoff(prev=>prev.reportPatientNumber?{...prev,reportPatientNumber:undefined}:prev)}
             close={closeToHome}
             onSessionUpdate={(next, history) => {
               onSessionUpdate(next);

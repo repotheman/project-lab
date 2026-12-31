@@ -50,6 +50,8 @@ Priority legend: **P0** = critical daily workflow or safety/bug fix · **P1** = 
 
 ## 5. Specimen Management & Laboratory Operations
 
+FE-C adds a specimen table, barcode and patient search, human-readable identity confirmation, label history and a specimen-to-worklist handoff. Result entry and review use compact tables, persistent desktop identity summaries, semantic flags and explicit decision dialogs. The inventory tables below record the pre-FE-C audit. See the [current acceptance record](FRONTEND_ACCEPTANCE.md#fe-c-verification).
+
 | Module | Screen | Source Files | User Purpose | Status | Pilot Coverage | Main Usability Issues | Priority | Phase |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Specimen | Specimen queue & barcode lookup | [`synthetic-specimens.tsx`](../apps/web/src/features/reception/synthetic-specimens.tsx) | Filter queue, scan barcode, inspect specimen chain | Implemented | **None** (raw HTML) | Zero styling; `Order identifier` & `Patient identifier` require raw **UUIDs**; unstyled `<ul>` list instead of table; no status pills; backend `GET /{id}/label-history` is **not wired to UI** | **P0** | **FE-8** |
@@ -61,6 +63,8 @@ Priority legend: **P0** = critical daily workflow or safety/bug fix · **P1** = 
 | Clinical Review | Clinical workflow settings | [`clinical-review.tsx`](../apps/web/src/features/laboratory/clinical-review.tsx) (`ClinicalSettings`) | Configure org default / branch override review model & critical rules | Implemented | **None** (raw HTML) | Buried inside `ClinicalReview` (invisible from top-level `Settings` hub!); unstyled vertical form; raw model enums | P1 | FE-9 / FE-11 |
 
 ## 6. Reporting & Templates
+
+FE-C uses a shared report archive table showing dates, amendment indicators and archived file actions. Release uses a separate confirmation after review. The inventory below predates these changes.
 
 | Module | Screen | Source Files | User Purpose | Status | Pilot Coverage | Main Usability Issues | Priority | Phase |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

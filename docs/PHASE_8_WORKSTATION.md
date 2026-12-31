@@ -15,11 +15,11 @@ Use the independently provisioned disposable branch, authenticated employee and 
 
 ## Specimen tracking
 
-1. Open **Specimen tracking**. Filter by state, urgency, sample, order, patient or planning dates in UTC. Select a specimen or scan its exact barcode.
-2. Generate the private specimen label. Select **Reprint label**, re-verify MFA and enter a reason to use the original archive.
-3. Confirm the patient identifier and sample number before recording collection or receipt.
+1. Open **Collect sample** from the booking or open **Specimen tracking**. Filter by state, urgency, patient or planning dates in UTC. Select a specimen or scan its barcode.
+2. Download or print the private specimen label. Select **Reprint label**, re-verify MFA and enter a reason to use the archived label. Check recorded deliveries under **Label history**.
+3. Confirm the patient number and sample number before recording collection or receipt. The patient number is available when your current access permits it.
 4. Re-verify MFA for processing or rejection. Choose an approved synthetic rejection reason and record the note. Plan a replacement from a rejected item and collect and receive it under its new identifier.
-5. Review specimen history, reopen the original or replacement, and check specimen readiness under **Order history**.
+5. Review specimen history and follow the original or replacement link. Open the **Laboratory worklist** from the selected specimen to see the associated test requirements.
 
 ## Cancellation
 

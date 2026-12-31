@@ -7,9 +7,9 @@ See [Phase 13 verification](PHASE_13_ENGINEERING.md) for the subsequent native c
 ## Staff workflow
 
 1. Open **Reports → Report settings** with template management access. Choose an organization default or a branch version. Select DIGITAL, PDF or PREPRINTED. Set margins, type size and the inclusion and payment options. Preview the sample and approve that version. An inherited branch uses the organization version.
-2. Open **Authorized results**. Search by patient, order or specimen. Check the identity and the specimen requirements. Choose eligible tests for one order. Review the PDF and explicitly confirm release with current MFA. The server rechecks the selected result revisions, eligibility and template.
+2. Open **Authorized results**. Search by patient, order or specimen. Check the identity and specimen requirements. Choose eligible tests for one order, then review the rendered preview pages. **Release report** opens a confirmation with the patient and tests. The server rechecks MFA, the selected result revisions, eligibility and template.
 3. Open **Report history** to download or print. A pending request can be resumed by its original requester. Phase 12 allows a linked retry of an unchanged failed request. Stale inputs require new review. A missing archived file requires backup recovery. Never replace a missing original by rendering from current settings.
-4. Choose Amend beside the current release. Enter a reason and select the same items with at least one newly authorized revision. Review and confirm. History keeps the original available and identifies it as superseded only after the new release succeeds.
+4. Choose **Amend** beside the current release. Enter a reason and select the same items with at least one newly authorized revision. Review and confirm. History shows the amendment and keeps the original available. The original is marked superseded after the new release succeeds.
 
 ## Implementation
 

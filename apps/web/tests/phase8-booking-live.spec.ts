@@ -68,7 +68,7 @@ test('one patient progresses from issued estimate through payment, replacement a
   await button('Save patient').click();
   const registered=await registration;
   expect(registered.status()).toBe(201);
-  const patient=(await registered.json()).id;
+  const {id:patient,patientNo}=await registered.json();
   await page.getByRole('button',{name:'← Workspace'}).click();
 
   await button('Reception').click();
@@ -233,14 +233,20 @@ test('one patient progresses from issued estimate through payment, replacement a
   },booking.order);
   expect(specimens).toHaveLength(2);
   await button('Specimen tracking').click();
-  await page.getByLabel('Order identifier',{exact:true}).fill(booking.order);
+  const patientScope=page.waitForResponse(response=>{
+    const url=new URL(response.url());
+    return url.pathname==='/api/v1/reception/synthetic/specimens'&&url.searchParams.get('patient')===patient;
+  });
+  await page.getByLabel('Find a patient',{exact:true}).fill(patientNo);
+  await button(name+' · '+patientNo).click();
+  expect((await patientScope).status()).toBe(200);
   const plannedDay=new Date().toISOString().slice(0,10);
   await page.getByLabel('Planned from (UTC)').fill(plannedDay);
   await page.getByLabel('Planned through (UTC)').fill(plannedDay);
   const filtered=page.waitForResponse(response=>{
     const url=new URL(response.url());
     return url.pathname==='/api/v1/reception/synthetic/specimens'
-      && url.searchParams.get('order')===booking.order && url.searchParams.has('before');
+      && url.searchParams.get('patient')===patient && url.searchParams.has('before');
   });
   await button('Filter specimens').click();
   expect((await filtered).status()).toBe(200);
@@ -256,16 +262,20 @@ test('one patient progresses from issued estimate through payment, replacement a
 
   async function record(view:Page,sample:string,action:string,endpoint:string,explanation?:string) {
     await view.getByRole('combobox',{name:'Specimen action'}).selectOption(action);
-    await view.getByLabel('Confirm patient identifier').fill(patient);
+    await view.getByLabel('Confirm patient number').fill(patientNo);
     await view.getByLabel('Confirm sample number').fill(sample);
     if (explanation) await view.getByLabel('Reason or note').fill(explanation);
     if (action==='REJECTED') await view.getByRole('combobox',{name:'Rejection reason',exact:true}).selectOption('SYN_VERIFY');
     const response=post(endpoint);
     await button('Record specimen action').click();
+    if(action==='REJECTED'||action==='recollect')await view.getByRole('dialog').getByRole('button',{
+      name:action==='REJECTED'?'Reject specimen':'Plan replacement specimen',exact:true,
+    }).click();
     const result=await response;
     if (result.status()!==201) throw new Error(action+' returned '+result.status()+' '+await result.text().catch(()=>''));
-    const state=action==='recollect'?'PENDING_COLLECTION':action;
-    await expect(view.getByRole('region',{name:'Selected specimen'}).getByText(new RegExp('^'+state+' · Order'))).toBeVisible();
+    const states:Record<string,string>={recollect:'Pending collection',COLLECTED:'Collected',RECEIVED:'Received',
+      REJECTED:'Rejected',PROCESSING:'Processing',PROCESSED:'Processed'};
+    await expect(view.getByRole('region',{name:'Selected specimen'}).getByText(states[action],{exact:true}).first()).toBeVisible();
   }
   const sample=specimens[0];
   await record(page,sample.sampleNumber,'COLLECTED','/events/COLLECTED');
@@ -480,7 +490,7 @@ test('D-7 grants, restricts and revokes specimen read scope',async({page,browser
     const staff=await employee.newPage();
     await signIn(staff,staffLogin);
     await staff.getByRole('button',{name:'Specimen tracking',exact:true}).click();
-    await expect(staff.getByRole('heading',{name:'Synthetic specimens'})).toBeVisible();
+    await expect(staff.getByRole('heading',{name:'Specimens',exact:true})).toBeVisible();
     await expect(staff.getByRole('button',{name:/^SYN-[A-F\d-]+$/}).first()).toBeVisible();
     const revision=await staff.evaluate(async()=>String((await (await fetch('/api/v1/me')).json()).contextRevision));
     await page.getByRole('button',{name:'Permission restrictions',exact:true}).click();

@@ -121,7 +121,7 @@ test('revoked laboratory authority clears stale result data and restores only af
     await staff.getByRole('button',{name:'Open FIXTURE_RESULT'}).click();
     await staff.getByLabel('Synthetic numeric value').fill('25.00');
     await staff.getByRole('button',{name:'Save draft'}).click();
-    await expect(staff.getByText('DRAFT revision 2',{exact:true})).toBeVisible();
+    await expect(staff.getByText('Draft revision 2',{exact:true})).toBeVisible();
     await staff.getByRole('button',{name:'Show revision history'}).click();
     await expect(staff.getByText('DRAFT revision 1',{exact:true})).toBeVisible();
   } finally {

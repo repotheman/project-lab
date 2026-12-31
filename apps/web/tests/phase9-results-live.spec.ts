@@ -1,8 +1,23 @@
 import { createHash, createHmac, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { expect as playwrightExpect, test, type Page } from '@playwright/test';
+import { join } from 'node:path';
 
 const expect=playwrightExpect.configure({timeout:25000});
+async function capture(page:Page,name:string) {
+  const destination=process.env.FE_C_SCREENSHOTS;
+  if(!destination)return;
+  const viewport=page.viewportSize();
+  for(const [width,height] of [[1366,768],[1440,900],[1920,1080],[390,844]]){
+    await page.setViewportSize({width,height});
+    for(const theme of ['Light','Dark']){
+      await page.getByRole('radio',{name:theme+' theme',exact:true}).click();
+      await page.screenshot({path:join(destination,`${name}-${width}x${height}-${theme.toLowerCase()}.png`)});
+    }
+  }
+  await page.getByRole('radio',{name:'Light theme',exact:true}).click();
+  if(viewport)await page.setViewportSize(viewport);
+}
 test.use({actionTimeout:25000,navigationTimeout:25000});
 test.beforeEach(async({context,baseURL})=>{
   if(process.env.PHASE13_LOCAL_ONLY!=='true')return;
@@ -26,62 +41,98 @@ async function prepareSpecimen(page:Page,reauthenticate:()=>Promise<void>) {
   const registration=post('/api/v1/patients');
   await button('Save patient').click();
   expect((await registration).status()).toBe(201);
-  const patient=(await (await registration).json()).id;
+  const {patientNo}=await (await registration).json();
   await button('← Workspace').click();
 
   await button('Reception').click();
-  await button('New booking').click();
-  await button('Find or register a patient').click();
-  await page.getByLabel('Find a patient').fill(name);
-  await button('Search').click();
-  await page.getByRole('button',{name:new RegExp(name)}).click();
-  await button('Confirm patient for booking').click();
-  await page.getByRole('button',{name:/Add FIXTURE_RESULT ·/}).click();
-  await button('Review booking quotation').click();
+  await page.getByLabel('Search by name, mobile or patient number').fill(name);
+  await page.getByRole('option',{name:new RegExp(name)}).click();
+  await page.getByLabel('Urgent',{exact:true}).check();
+  await page.getByLabel('Search tests or packages').fill('FIXTURE_RESULT');
+  await button('Add Synthetic result fixture').click();
+  await button('Review booking').click();
   const commit=post('/synthetic/bookings');
-  await button('Confirm synthetic booking').click();
+  await button('Confirm booking').click();
   expect((await commit).status()).toBe(201);
   const booking=await (await commit).json() as {order:string;invoice:string};
-  await workspace();
-
-  const invoices=page.waitForResponse(response=>new URL(response.url()).pathname==='/api/v1/billing/synthetic/invoices'
+  const invoiceDetail=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/invoices/'+booking.invoice)
     && response.request().method()==='GET' && response.ok());
-  await button('Billing').click();
-  const list=await (await invoices).json() as {id:string;number:string}[];
-  const invoice=list.find(line=>line.id===booking.invoice);
-  expect(invoice).toBeDefined();
-  await button('Open '+invoice!.number).click();
-  const outstanding=page.getByText(/^[A-Z_]+\. Outstanding SYN [0-9]+\.[0-9]+$/);
-  const amount=(await outstanding.innerText()).split(' ').at(-1)!;
+  await button('Collect payment').click();
+  const invoice=await (await invoiceDetail).json() as {balance:{due:string}};
+  const amount=invoice.balance.due;
   await button('Add tender').click();
   await page.getByRole('combobox',{name:'Method 1',exact:true}).selectOption('CASH');
   await page.getByLabel('Amount 1',{exact:true}).fill(amount);
   const payment=post('/'+booking.invoice+'/payments');
   await button('Record payment').click();
   expect((await payment).status()).toBe(201);
-  await expect(page.getByText('PAID. Outstanding SYN 0.00',{exact:true})).toBeVisible();
+  await expect(page.getByText('PAID',{exact:true})).toBeVisible();
   await workspace();
 
-  await button('Specimen tracking').click();
-  await page.getByLabel('Order identifier',{exact:true}).fill(booking.order);
+  await button('Reception').click();
+  await page.getByRole('tab',{name:"Today's bookings"}).click();
+  const bookingRow=page.getByRole('row').filter({hasText:name});
+  await expect(bookingRow).toContainText('Urgent');
+  const scopedQueue=page.waitForResponse(response=>{
+    const url=new URL(response.url());
+    return url.pathname==='/api/v1/reception/synthetic/specimens'&&url.searchParams.get('order')===booking.order;
+  });
+  await bookingRow.getByRole('button',{name:'Sample',exact:true}).click();
+  expect((await scopedQueue).status()).toBe(200);
+  await expect(page.getByText('Showing specimens for the selected booking',{exact:true})).toBeVisible();
+  await page.getByLabel('Find a patient',{exact:true}).fill(patientNo);
   const specimens=page.waitForResponse(response=>{
     const url=new URL(response.url());
-    return url.pathname==='/api/v1/reception/synthetic/specimens' && url.searchParams.get('order')===booking.order
+    return url.pathname==='/api/v1/reception/synthetic/specimens' && url.searchParams.has('patient')
       && response.ok();
   });
-  await button('Filter specimens').click();
-  const [sample]=await (await specimens).json() as {id:string;sampleNumber:string}[];
-  await button(sample.sampleNumber).click();
-  for (const state of ['COLLECTED','RECEIVED','PROCESSING','PROCESSED']) {
-    if(state==='PROCESSING') await reauthenticate();
+  await page.getByRole('button',{name:name+' · '+patientNo,exact:true}).click();
+  let [sample]=await (await specimens).json() as {id:string;sampleNumber:string}[];
+  await page.getByLabel('Specimen barcode').fill(sample.id.replaceAll('-','').toUpperCase());
+  const scanned=page.waitForResponse(response=>new URL(response.url()).pathname.endsWith('/specimens/scan'));
+  await button('Find specimen').click();
+  expect((await scanned).status()).toBe(200);
+  await expect(page.getByRole('region',{name:'Selected specimen'}).getByText(name,{exact:true})).toBeVisible();
+  await capture(page,'specimen-collection');
+  const label=post('/'+sample.id+'/label');
+  await button('Download specimen label').click();
+  expect((await (await label).body()).subarray(0,5).toString()).toBe('%PDF-');
+  async function record(state:string,expected:string) {
     await page.getByRole('combobox',{name:'Specimen action'}).selectOption(state);
-    await page.getByLabel('Confirm patient identifier').fill(patient);
+    await page.getByLabel('Confirm patient number').fill(patientNo);
     await page.getByLabel('Confirm sample number').fill(sample.sampleNumber);
-    const recorded=post('/events/'+state);
+    if(state==='REJECTED'){
+      await page.getByLabel('Rejection reason',{exact:true}).selectOption('SYN_VERIFY');
+      await page.getByLabel('Reason or note',{exact:true}).fill('Synthetic collection verification');
+    }
+    if(state==='recollect')await page.getByLabel('Reason or note',{exact:true}).fill('Synthetic replacement verification');
+    const recorded=post(state==='recollect'?'/recollect':'/events/'+state);
     await button('Record specimen action').click();
-    expect((await recorded).status()).toBe(201);
-    await expect(page.getByRole('region',{name:'Selected specimen'})).toContainText(state+' · Order');
+    if(state==='REJECTED'||state==='recollect')await page.getByRole('dialog').getByRole('button',{
+      name:state==='REJECTED'?'Reject specimen':'Plan replacement specimen',exact:true,
+    }).click();
+    const response=await recorded;
+    expect(response.status()).toBe(201);
+    await expect(page.getByRole('region',{name:'Selected specimen'}).getByText(
+      expected,{exact:true}).first()).toBeVisible();
+    return response;
   }
+  await record('COLLECTED','Collected');
+  await record('RECEIVED','Received');
+  await reauthenticate();
+  await record('REJECTED','Rejected');
+  const original=sample;
+  sample=await (await record('recollect','Pending collection')).json();
+  expect(sample.sampleNumber).not.toBe(original.sampleNumber);
+  await button('Open original specimen').click();
+  await expect(page.getByRole('heading',{name:original.sampleNumber,exact:true})).toBeVisible();
+  await button('Open replacement specimen').click();
+  await expect(page.getByRole('heading',{name:sample.sampleNumber,exact:true})).toBeVisible();
+  await record('COLLECTED','Collected');
+  await record('RECEIVED','Received');
+  await record('PROCESSING','Processing');
+  await record('PROCESSED','Processed');
+  await capture(page,'specimen-tracking');
   await workspace();
   return sample.id.replaceAll('-','');
 }
@@ -91,8 +142,9 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   const password=process.env.LAB_TEST_PASSWORD;
   const psql=process.env.BOOKING_TEST_PSQL;
   const database=process.env.BOOKING_TEST_DB;
-  const reporting=process.env.REPORT_TEST_FIXTURE==='phase11-disposable' &&
-    database==='labbuddy' && baseURL==='http://127.0.0.1:20561';
+  const feC=process.env.REPORT_TEST_FIXTURE==='fe-c-disposable'&&database==='labbuddy_fe_c'&&baseURL==='http://127.0.0.1:21961';
+  const reporting=feC||(process.env.REPORT_TEST_FIXTURE==='phase11-disposable' &&
+    database==='labbuddy' && baseURL==='http://127.0.0.1:20561');
   const clinical=reporting || database==='phase10_final'&&baseURL==='http://127.0.0.1:19991' ||
     database==='phase10_v83_final'&&baseURL==='http://127.0.0.1:19997' ||
     database==='phase10_delivery'&&baseURL==='http://127.0.0.1:19998';
@@ -100,7 +152,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   const seededBarcode=process.env.PHASE9_TEST_BARCODE;
   const isolatedGateway=database==='phase9_synthetic_final' && baseURL==='http://127.0.0.1:19983' ||
     ['phase9_synthetic_v73','phase9_synthetic_v75','phase9_synthetic_v76'].includes(database??'') && baseURL==='http://127.0.0.1:19985' || clinical;
-  const pgPort=reporting?'20558':clinical || database==='phase9_synthetic_v75' || database==='phase9_synthetic_v76'?'55493':'55489';
+  const pgPort=feC?'21958':reporting?'20558':clinical || database==='phase9_synthetic_v75' || database==='phase9_synthetic_v76'?'55493':'55489';
   if (!isolatedGateway || !password || !psql)
     throw new Error('Use the isolated Phase 9 browser gateway');
   function credential(login:string) {
@@ -141,12 +193,13 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   await page.getByRole('button',{name:'Find tests'}).click();
   const open=page.getByRole('button',{name:'Open FIXTURE_RESULT'});
   await expect(open).toBeVisible();
+  await capture(page,'laboratory-worklist');
   if(database==='phase9_synthetic_v76')
     await expect(page.getByRole('row').filter({has:open})).toContainText('Ready for result entry');
   const opening=performance.now();
   await open.click();
   const form=page.getByRole('region',{name:'Result entry'});
-  await expect(form).toContainText(seededBarcode?'RECEIVED':'PROCESSED');
+  await expect(form).toContainText('Ready');
   await expect(form.getByLabel('Synthetic numeric value')).toBeFocused();
   console.log(`Synthetic result opening took ${Math.round(performance.now()-opening)} ms`);
   const stale=process.env.PHASE9_VERIFY_CONFLICT==='true' ? await page.context().newPage() : undefined;
@@ -162,15 +215,16 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   await form.getByLabel('Synthetic numeric value').press('Enter');
   await expect(form.getByLabel('Synthetic option')).toBeFocused();
   await form.getByRole('button',{name:'Save draft'}).click();
-  await expect(form.getByRole('status').filter({hasText:'DRAFT revision 1'})).toBeVisible();
+  await expect(form.getByRole('status').filter({hasText:'Draft revision 1'})).toBeVisible();
   if(stale) {
     const conflicting=stale.getByLabel('Synthetic numeric value');
     await conflicting.fill('8.00');
-    await stale.getByRole('button',{name:'Save draft'}).click();
-    await expect(stale.getByRole('alert').filter({hasText:'The draft or specimen changed'})).toBeVisible();
+    const save=stale.getByRole('button',{name:'Save draft'});
+    if(await save.isEnabled())await save.click();
+    await expect(stale.getByRole('alert').filter({hasText:/The draft or specimen changed|A newer revision is available/})).toBeVisible();
     await expect(conflicting).toHaveValue('8.00');
-    stale.once('dialog',dialog=>dialog.accept());
     await stale.getByRole('button',{name:'Reload latest'}).click();
+    await stale.getByRole('dialog').getByRole('button',{name:'Discard and reload'}).click();
     await expect(conflicting).toHaveValue('25.00');
     await stale.close();
   }
@@ -179,16 +233,23 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   await page.getByRole('button',{name:'Open FIXTURE_RESULT'}).click();
   await expect(form.getByLabel('Synthetic numeric value')).toHaveValue('25.00');
   await expect(form.getByText('CRITICAL',{exact:true})).toBeVisible();
+  await expect(form.getByRole('row').filter({hasText:'Synthetic numeric value'})).toContainText('Synthetic interval');
+  await capture(page,'result-entry');
   await form.getByRole('button',{name:'Submit for verification'}).click();
   await expect(form.getByLabel('Synthetic option')).toBeFocused();
   await form.getByLabel('Synthetic option').selectOption('A');
+  await form.getByRole('button',{name:'Return to worklist'}).click();
+  const discard=form.getByRole('dialog',{name:'Discard unsaved changes?'});
+  await expect(discard.getByRole('button',{name:'Cancel'})).toBeFocused();
+  await discard.getByRole('button',{name:'Cancel'}).click();
+  await expect(form.getByLabel('Synthetic option')).toHaveValue('A');
   await form.getByLabel('Synthetic description').fill('Synthetic description');
   await form.getByLabel('Clinical observations').fill('First synthetic line\nSecond synthetic line');
   await form.getByRole('button',{name:'Save draft'}).click();
-  await expect(form.getByRole('status').filter({hasText:'DRAFT revision 2'})).toBeVisible();
-  page.once('dialog',dialog=>dialog.accept());
+  await expect(form.getByRole('status').filter({hasText:'Draft revision 2'})).toBeVisible();
   await form.getByRole('button',{name:'Submit for verification'}).click();
-  await expect(form.getByRole('status').filter({hasText:'SUBMITTED revision 3'})).toBeVisible();
+  await form.getByRole('dialog').getByRole('button',{name:'Submit for verification'}).click();
+  await expect(form.getByRole('status').filter({hasText:'Submitted revision 3'})).toBeVisible();
   await expect(form.getByRole('button',{name:'Save draft'})).toHaveCount(0);
   await form.getByRole('button',{name:'Show revision history'}).click();
   await expect(form.getByText('DRAFT revision 1',{exact:true})).toBeVisible();
@@ -235,6 +296,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       await expect(review).toContainText('SUBMITTED revision '+revision);
       await expect(review).toContainText('CRITICAL');
       await expect(review).toContainText(/50(?:\.00)? · Calculated/);
+      await capture(tab,stage==='PENDING_AUTHORIZATION'?'authorization':'clinical-review');
       if(process.env.PHASE10_FORMULA_CHECK==='true') {
         await review.getByText('Calculation evidence',{exact:true}).click();
         await expect(review.getByText('[VALUE] * 2',{exact:true})).toBeVisible();
@@ -248,6 +310,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
         const response=tab.waitForResponse(entry=>new URL(entry.url()).pathname.endsWith('/clinical-decisions')
           &&entry.request().method()==='POST',{timeout:30_000});
         await button.click({timeout:15_000});
+        await tab.getByRole('dialog').getByRole('button',{name:label,exact:true}).click();
         return await response;
       };
       let result=await click();
@@ -275,10 +338,10 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       await expect(form.getByLabel('Synthetic numeric value')).toHaveValue('25.00');
       await form.getByLabel('Synthetic description').fill('Corrected synthetic description');
       await form.getByRole('button',{name:'Save draft'}).click();
-      await expect(form.getByRole('status').filter({hasText:'DRAFT revision 4'})).toBeVisible();
-      page.once('dialog',dialog=>dialog.accept());
+      await expect(form.getByRole('status').filter({hasText:'Draft revision 4'})).toBeVisible();
       await form.getByRole('button',{name:'Submit for verification'}).click();
-      await expect(form.getByRole('status').filter({hasText:'SUBMITTED revision 5'})).toBeVisible();
+      await form.getByRole('dialog').getByRole('button',{name:'Submit for verification'}).click();
+      await expect(form.getByRole('status').filter({hasText:'Submitted revision 5'})).toBeVisible();
       console.log('Technician saved and resubmitted the linked corrective revision');
       await review.getByRole('button',{name:'Back to queue',exact:true}).click();
       await expect(reviewer.getByLabel('Patient, test, order or barcode')).toHaveValue(barcode);
@@ -290,7 +353,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       if(combined) {
         await decide(reviewer,reviewerLogin,'Verify and authorize');
         await expect(review.getByRole('status')).toContainText('Verify and authorize recorded for revision 5');
-        await expect(review.getByText('Synthetic report eligibility satisfied.')).toBeVisible();
+        await expect(review.getByText('Eligible for report release',{exact:true})).toBeVisible();
         return;
       }
       await decide(reviewer,reviewerLogin,'Verify');
@@ -300,7 +363,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       const signing=await openReview(signatory,'d7-staff-a','PENDING_AUTHORIZATION',5);
       console.log('Independent signatory opened the verified revision');
       await decide(signatory,'d7-staff-a','Authorize');
-      await expect(signing.getByText('Synthetic report eligibility satisfied.')).toBeVisible();
+      await expect(signing.getByText('Eligible for report release',{exact:true})).toBeVisible();
       console.log('Independent authorization satisfied exact synthetic report eligibility');
       if(reporting){
         const click=(name:string)=>page.getByRole('button',{name,exact:true}).click();
@@ -313,16 +376,19 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
         expect(await (await ready).json()).toHaveLength(1);
         const selection=page.getByRole('checkbox',{name:/Synthetic Phase Nine/});
         await expect(selection).toHaveCount(1);
+        await capture(page,'report-list');
         await selection.check();
         await click('Preview report');
         await expect(page.getByRole('img',{name:/Unreleased preview page 1 /})).toBeVisible();
-        page.once('dialog',dialog=>dialog.accept());
+        await capture(page,'report-preview');
         await click('Release report');
+        await page.getByRole('dialog').getByRole('button',{name:'Release report',exact:true}).click();
         await expect(page.getByText('Report released.',{exact:true})).toBeVisible();
         const history=page.waitForResponse(r=>r.url().includes('/reports?')&&new URL(r.url()).searchParams.get('q')?.startsWith('SYN-')===true);
-        await search.fill(barcode);
+        await page.getByLabel('Search patient, report or specimen').fill(barcode);
         expect(await (await history).json()).toHaveLength(1);
         await expect(page.getByRole('button',{name:'Download',exact:true})).toHaveCount(1);
+        await capture(page,'report-history');
         const [download]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/file?print=false')),click('Download')]);
         const [print]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/file?print=true')),click('Print')]);
         expect(download.status()).toBe(200);

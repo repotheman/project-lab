@@ -205,6 +205,10 @@ Already used as hardcoded hex inside [`primitives.tsx`](../apps/web/src/componen
 
 ## 7. Keyboard Interactions
 
+Clinical queues use the shared table, button and badge components. Give urgency, critical flags and rejected samples a text label alongside the semantic color. Keep patient and specimen identity visible on desktop. At narrow widths, keep the summary in reading order and let the parameter table scroll in its named region.
+
+Use `ConfirmDialog` for result submission, clinical decisions, specimen rejection or replacement, and release. Show the corresponding patient and test, sample or revision. Focus Cancel first. Result fields use Enter to advance, with multiline observations retaining normal Enter behavior.
+
 | Shortcut / Key | Behavior | Safety Guard |
 | --- | --- | --- |
 | `/` | Focus primary search input (when focus is outside inputs/textareas/selects/contentEditable/dialogs) | Never steals typing |

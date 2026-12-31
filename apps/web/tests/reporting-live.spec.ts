@@ -53,9 +53,9 @@ test('release a reviewed report, reopen it and print the original bytes', async 
     await page.locator('input[type=checkbox]:enabled').first().check();
     const preview=page.waitForResponse(r=>r.url().endsWith('/reports/preview')&&r.ok());
     await click('Preview report');
-    page.once('dialog',dialog=>dialog.accept());
     const response=page.waitForResponse(r=>r.url().endsWith('/api/v1/reports')&&r.request().method()==='POST');
     await click('Release report');
+    await page.getByRole('dialog').getByRole('button',{name:'Release report',exact:true}).click();
     return {status:(await response).status(),preview:await preview};
   };
   let result=await release();

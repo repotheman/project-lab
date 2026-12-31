@@ -76,6 +76,8 @@
   - **Preserve patient identity & explicit confirmation safeguards** at every step; never silently commit charges or collect specimens via repeated `Enter`.
 
 ### 2.6 Specimen Collection, Rejection & Recollection
+
+**FE-C workflow:** Open **Collect sample** from the confirmed booking, scan a barcode, or choose a patient in authorized search. Open the sample and enter the patient number and label number to confirm identity. Record the applicable custody action. Trace replacement links and check **Label history** from the selected sample. The audit bullets below describe the earlier screen.
 - **Current path:** Workspace → `Specimen tracking` → scan/type barcode or filter by raw Order/Patient UUID → click specimen → pick action → manually type `Confirm patient identifier` (UUID!) + `Confirm sample number` → pick rejection reason if rejecting → `Record specimen action`.
 - **Friction identified:**
   - Phlebotomists cannot realistically type a 36-char patient UUID per tube!
@@ -84,6 +86,8 @@
 - **Target path (FE-8):** Auto-focus barcode scan field; show confirmed patient banner (Name + Patient No + Sample No + Tube/Material); require explicit identity verification checkbox/scan match against human-readable Patient No (pending backend contract check on whether UUID stays internal); show `Label history` tab and inline print preview trigger.
 
 ### 2.7 Laboratory Worklist → Result Entry → Submission
+
+**FE-C workflow:** Open **Laboratory worklist** from a received or processing specimen to carry its sample number into the search. Check requirements before opening the test. Save the values, review the server evaluation and explicitly confirm submission. When a newer revision appears, review it using **Reload latest**. Discarding unsaved values requires confirmation.
 - **Current path:** Workspace → `Laboratory worklist` → filter/scan barcode → click `Open {testCode}` → `Enter` moves through result inputs → auto-evaluates preview (350 ms debounce) → `Save draft` → `window.confirm` → `Submit for verification`.
 - **What already works well:** Auto-focuses first editable input, `Enter` advances fields (skipping `<textarea>`), dirty `beforeunload` guard, focus restoration to launching worklist button on return, live server-side calculation preview, and explicit separation of `Save draft` vs `Submit for verification`!
 - **Friction identified:**
@@ -93,6 +97,8 @@
 - **Target path (FE-8 / FE-9):** Keep existing keyboard mechanics verbatim, wrap in pilot `DataTable`, add sticky clinical identity banner (Patient, Age/Sex, Order, Specimen, Urgent, Revision), color+text+icon flags (`NORMAL`/`ABNORMAL`/`CRITICAL`), and accessible `ConfirmDialog` summarizing flagged/critical/missing values before submission.
 
 ### 2.8 Clinical Verification, Critical Communication & Authorization
+
+**FE-C workflow:** Open the matching test from the verification or authorization queue. Review the saved values, specimen evidence and exact revision. Confirm the named decision, and re-verify MFA if prompted. An eligible result gives staff with release access a direct link to the patient's report queue.
 - **Current path:** Workspace → `Clinical review` → filter queue → click `Review {testCode}` → inspect table/formulas → expand prior decisions → enter reason if returning/amending/communicating → click decision button → MFA prompt if required → `Next result` / `Back to queue`.
 - **What already works well:** `Next result` queue progression, focus moved to heading on open and restored on back, blocked action explanations in plain language, and inline MFA recovery without losing case context.
 - **Friction identified:**
@@ -102,6 +108,8 @@
 - **Target path (FE-9):** Structured split/stacked clinical review sheet with sticky patient + exact revision + specimen custody header, highlighted `CRITICAL` / `ABNORMAL` rows with paired inline `Communicate → Acknowledge` checklist, and clear `ConfirmDialog` before `Authorize` / `Return` / `Amend`.
 
 ### 2.9 Report Release, History & Printing
+
+**FE-C workflow:** Select eligible results for one order, review the rendered pages and confirm release. **Report history** shows generation status, dates and amended or superseded releases. Use **Download** or **Print** to request the archived private PDF.
 - **Current path:** Workspace → `Reports` → `Authorized results` (check items → `Preview report` → inspect PNG pages → `confirm()` → `Release report` → optional MFA resume) OR `Report history` → search → `Print` / `Download` / `Amend`.
 - **Friction identified:**
   - `ReportHistory` shows `SYN-{number}` and downloads as `report-{uuid}.pdf`.

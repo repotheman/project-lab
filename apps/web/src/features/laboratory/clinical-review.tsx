@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Alert, Badge, Button, ConfirmDialog, DataTable } from '@/components/ui';
 import type { Session } from '@/lib/api/session';
 import { AccessReauthPrompt } from '../organization/access-reauth';
 import { CommercialApiError, getJson, mutateJson } from '../price-draft-preview/api';
@@ -19,9 +20,9 @@ type Decision = { id:string; result:string; action:Action; actor:string; recorde
 type Workspace = { result:View; workflow:Workflow|null; history:Decision[]; actions:Record<Action,string|null>;
   criticalActions:Record<string,Partial<Record<Action,string|null>>>; eligibility:{ eligible:boolean; blockers:string[] }|null };
 type Props = { context:string; canReview:boolean; canManageBranch:boolean; canManageDefault:boolean;
-  close:()=>void; onSessionUpdate:(session:Session)=>void };
+  close:()=>void; onSessionUpdate:(session:Session)=>void;onOpenReports?:(patientNumber:string)=>void };
 
-const control='rounded border border-gray-400 px-2 py-1 disabled:opacity-50';
+const control='min-w-32';
 const actions:Record<Action,string>={
   VERIFY:'Verify', AUTHORIZE:'Authorize', COMBINED:'Verify and authorize', RETURN:'Return for correction',
   AMEND:'Request amendment', COMMUNICATE:'Record synthetic communication', ACKNOWLEDGE:'Record synthetic acknowledgment',
@@ -62,18 +63,18 @@ export function ClinicalReview(props:Props) {
   </section>;
   return <section aria-label="Synthetic clinical review" className="space-y-3">
     <div className="flex flex-wrap gap-3">
-      <button type="button" onClick={props.close}>Back to workspace</button>
+      <Button variant="ghost" size="sm" onClick={props.close}>Back to workspace</Button>
       {props.canReview&&(props.canManageBranch||props.canManageDefault)&&
-        <button type="button" onClick={()=>setSettings(!settings)}>
+        <Button variant="secondary" size="sm" onClick={()=>setSettings(!settings)}>
           {settings?'Review queue':'Workflow settings'}
-        </button>}
+        </Button>}
     </div>
     {settings ? <ClinicalSettings {...props} onLost={()=>setLost(true)}/>
       : <ReviewQueue {...props} onLost={()=>setLost(true)}/>}
   </section>;
 }
 
-function ReviewQueue({context,onSessionUpdate,onLost}:Props & {onLost:()=>void}) {
+function ReviewQueue({context,onSessionUpdate,onLost,onOpenReports}:Props & {onLost:()=>void}) {
   const [filters,setFilters]=useState('stage=PENDING_VERIFICATION');
   const [page,setPage]=useState(0);
   const [selected,setSelected]=useState<Row>();
@@ -95,8 +96,8 @@ function ReviewQueue({context,onSessionUpdate,onLost}:Props & {onLost:()=>void})
   }
   return <>
     <div hidden={!!selected} className="space-y-3">
-      <h2 className="font-semibold">Synthetic clinical review</h2>
-      <form className="flex flex-wrap gap-3" onSubmit={filter}>
+      <div className="flex items-center gap-2"><h2 className="text-xl font-semibold">Clinical review</h2><Badge>Demo</Badge></div>
+      <form className="flex flex-wrap items-end gap-3 rounded-lg border border-border bg-card p-3" onSubmit={filter}>
         <label>Queue <select name="stage" defaultValue="PENDING_VERIFICATION" className={control}>
           {Object.entries(stages).map(([value,label])=><option key={value} value={value}>{label}</option>)}<option value="">All</option>
         </select></label>
@@ -106,31 +107,32 @@ function ReviewQueue({context,onSessionUpdate,onLost}:Props & {onLost:()=>void})
         <label>From (UTC) <input name="from" type="date" className={control}/></label>
         <label>Through (UTC) <input name="through" type="date" className={control}/></label>
         <label><input type="checkbox" name="urgent" value="true"/> Urgent only</label>
-        <button className={control}>Find results</button>
+        <Button type="submit">Find results</Button>
       </form>
       {queue.isPending&&<p role="status">Loading clinical review queue.</p>}
       {queue.error&&<p role="alert">{errorText(queue.error)}</p>}
       {queue.isSuccess&&!rows.length&&<p>No matching results.</p>}
-      <div className="overflow-auto"><table className="w-full text-left text-sm">
+      <DataTable ariaLabel="Clinical review queue" className="[&_td]:p-2 [&_th]:bg-muted [&_th]:p-2">
         <thead><tr>{['Patient','Order and specimens','Test and department','Result status','Entry','Action']
           .map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map((row,index)=><tr key={row.item} className="border-t">
-          <td>{row.patientName} · {row.patientNumber}</td><td>{row.order}<br/>{row.samples.join(' · ')}</td>
+          <td><strong>{row.patientName}</strong><br/><span className="lb-mono">{row.patientNumber}</span></td><td>{row.samples.join(' · ')||'—'}</td>
           <td>{row.testCode} · {row.testName}<br/>{row.department}</td>
-          <td>{stages[row.stage]} · Revision {row.revision}{row.urgent?' · Urgent':''}
-            {row.critical?<strong> · Critical</strong>:row.abnormal?' · Abnormal':''}
+          <td>{stages[row.stage]} · Revision {row.revision}
+            <div className="flex flex-wrap gap-1">{row.urgent&&<Badge tone="warning">Urgent</Badge>}
+              {row.critical?<Badge tone="danger">Critical</Badge>:row.abnormal&&<Badge tone="warning">Abnormal</Badge>}</div>
             {row.dueAt&&row.stage!=='RETURNED'&&Date.parse(row.recordedAt)>Date.parse(row.dueAt)
               ?' · Result turnaround exceeded':''}</td>
           <td>{row.enteredBy}<br/>{time(row.recordedAt)}</td>
-          <td><button className={control} type="button" onClick={event=>{
+          <td><Button variant="secondary" size="sm" onClick={event=>{
             focused.current=event.currentTarget;setSelected(row);setPosition(index);
-          }}>Review {row.testCode}</button></td>
+          }}>Review {row.testCode}</Button></td>
         </tr>)}</tbody>
-      </table></div>
+      </DataTable>
       <button type="button" disabled={page===0} onClick={()=>setPage(page-1)}>Previous page</button>{' '}
       <button type="button" disabled={rows.length<25} onClick={()=>setPage(page+1)}>Next page</button>
     </div>
-    {selected&&<CaseReview key={selected.item} row={selected} context={context} onSessionUpdate={onSessionUpdate}
+    {selected&&<CaseReview key={selected.item} row={selected} context={context} onSessionUpdate={onSessionUpdate} onOpenReports={onOpenReports}
       onLost={onLost} back={()=>{setSelected(undefined);void queue.refetch();requestAnimationFrame(()=>focused.current?.focus());}}
       next={rows.findIndex((row,index)=>index>position&&row.item!==selected.item)>=0?()=>{
         const index=rows.findIndex((row,index)=>index>position&&row.item!==selected.item);
@@ -139,7 +141,7 @@ function ReviewQueue({context,onSessionUpdate,onLost}:Props & {onLost:()=>void})
   </>;
 }
 
-function CaseReview({row,context,onSessionUpdate,onLost,back,next}:Pick<Props,'context'|'onSessionUpdate'> & {
+function CaseReview({row,context,onSessionUpdate,onLost,back,next,onOpenReports}:Pick<Props,'context'|'onSessionUpdate'|'onOpenReports'> & {
   row:Row;onLost:()=>void;back:()=>void;next?:()=>void;
 }) {
   const path='order-items/'+row.item+'/';
@@ -149,8 +151,10 @@ function CaseReview({row,context,onSessionUpdate,onLost,back,next}:Pick<Props,'c
   const [notice,setNotice]=useState('');
   const [error,setError]=useState('');
   const [revisions,setRevisions]=useState<Revision[]>([]);
+  const [confirmation,setConfirmation]=useState<{action:Action;resultId:string;workflowId:string;revision:number}>();
   const heading=useRef<HTMLHeadingElement>(null);
   const attempt=useRef<{fingerprint:string;key:string}|null>(null);
+  const active=useRef(false);
   const detail=useQuery({queryKey:['clinical-review',context,row.item],retry:false,gcTime:0,refetchInterval:15000,
     queryFn:async({signal})=>await getJson(path+'clinical-review',context,signal) as Workspace});
   const lost=accessLost(detail.error);
@@ -161,14 +165,14 @@ function CaseReview({row,context,onSessionUpdate,onLost,back,next}:Pick<Props,'c
   const current=workspace?.result.current;
   const previous=revisions.find(entry=>entry.state==='SUBMITTED'&&entry.revision<(current?.revision??0));
   async function decide(action:Action,parameterCode?:string) {
-    if(pending||!current||!workspace?.workflow) return;
+    if(active.current||!current||!workspace?.workflow) return;
     if(['RETURN','AMEND','COMMUNICATE'].includes(action)&&!reason.trim()) {
       setError('Enter a reason before recording this decision.');return;
     }
     const input={action,resultId:current.id,workflowId:workspace.workflow.id,reason:reason.trim()||undefined,parameterCode};
     const fingerprint=JSON.stringify(input);
     if(attempt.current?.fingerprint!==fingerprint) attempt.current={fingerprint,key:crypto.randomUUID()};
-    setPending(true);setError('');setNotice('');
+    active.current=true;setPending(true);setError('');setNotice('');
     try {
       await mutateJson('POST',path+'clinical-decisions',context,input,attempt.current.key);
       setReason('');setNotice(actions[action]+' recorded for revision '+current.revision+'.');void detail.refetch();
@@ -176,36 +180,38 @@ function CaseReview({row,context,onSessionUpdate,onLost,back,next}:Pick<Props,'c
       if(failure instanceof CommercialApiError&&failure.code==='FRESH_MFA_REQUIRED') setFresh(true);
       else if(accessLost(failure)) onLost();
       else setError(errorText(failure));
-    } finally { setPending(false); }
+    } finally { active.current=false;setPending(false); }
   }
   function decisionButton(action:Action,blocked?:string|null,parameter?:string) {
     if(blocked==='CLINICAL_ACTION_UNAVAILABLE'||blocked==='CLINICAL_PERMISSION_REQUIRED') return null;
     return <div key={action} className="space-y-1">
-      <button type="button" className={control} disabled={pending||!!blocked} onClick={()=>void decide(action,parameter)}>
-        {actions[action]}</button>
+      <Button variant={action==='AUTHORIZE'||action==='COMBINED'?'mint':'secondary'} disabled={pending||!!blocked} onClick={()=>{
+        if(parameter) void decide(action,parameter);
+        else if(current&&workspace?.workflow) setConfirmation({action,resultId:current.id,workflowId:workspace.workflow.id,revision:current.revision});
+      }}>{actions[action]}</Button>
       {blocked&&<p className="text-xs">{blocker(blocked)}</p>}
     </div>;
   }
   return <section aria-label="Review result" className="space-y-3">
-    <div className="flex gap-3"><button onClick={back}>Back to queue</button>
-      {next&&<button onClick={next}>Next result</button>}</div>
+    <div className="flex gap-3"><Button variant="ghost" size="sm" disabled={pending} onClick={back}>Back to queue</Button>
+      {next&&<Button variant="secondary" size="sm" disabled={pending} onClick={next}>Next result</Button>}</div>
     <h2 ref={heading} tabIndex={-1} className="font-semibold">{row.testCode} · {row.testName}</h2>
     {detail.error&&<p role="alert">{errorText(detail.error)}</p>}
     {!workspace||!current ? <p role="status">Opening result.</p> : <>
-      <div className="space-y-1">
-        <p>{workspace.result.task.patientName} · {workspace.result.task.patientNumber} · Order {row.order}</p>
+      <div className="space-y-1 rounded-lg border border-border bg-card p-3 text-sm shadow-sm md:sticky md:top-16 md:z-10">
+        <p><strong>{workspace.result.task.patientName}</strong> · {workspace.result.task.patientNumber} · {workspace.result.task.testName}</p>
         {(typeof current.evidence.configuration?.birthDate==='string'||typeof current.evidence.configuration?.sex==='string')&&
           <p>{[
             typeof current.evidence.configuration?.birthDate==='string'?'Birth date '+current.evidence.configuration.birthDate:'',
             typeof current.evidence.configuration?.sex==='string'?'Recorded sex '+current.evidence.configuration.sex:'',
           ].filter(Boolean).join(' · ')}</p>}
         <p>{row.department} · {row.urgent?'Urgent':'Routine'} · {current.state} revision {current.revision}
-          {' · '}{current.actor===row.enteredById ? row.enteredBy : current.actor} · {time(current.recordedAt)}</p>
+          {current.actor===row.enteredById && ' · '+row.enteredBy} · {time(current.recordedAt)}</p>
         <p>{workspace.result.specimens.map(s=>[s.sampleNumber??'Missing specimen',s.state??'Unknown'].join(' · ')).join(' / ')}</p>
         <p>{workspace.workflow?models[workspace.workflow.model]+' · Workflow revision '+workspace.workflow.version:
           'No applicable synthetic workflow'}</p>
       </div>
-      <div className="overflow-auto"><table className="w-full text-left text-sm">
+      <DataTable ariaLabel="Submitted parameters" className="[&_td]:p-2 [&_th]:bg-muted [&_th]:p-2">
         <thead><tr>{['Parameter','Result','Unit','Reference','Flag','Previous submitted value']
           .map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{workspace.result.parameters.map(parameter=>{
@@ -222,37 +228,56 @@ function CaseReview({row,context,onSessionUpdate,onLost,back,next}:Pick<Props,'c
                 <div>Formula <code>{formula}</code></div>
                 {current.evidence.formulaGrammar&&<div>Grammar {current.evidence.formulaGrammar}</div>}
               </details>}</td><td>{value?.unit??parameter.unit??'—'}</td>
-            <td>{value?.reference??'—'}</td><td className={value?.flag==='CRITICAL'?'font-bold':''}>{value?.flag??'—'}</td>
-            <td>{old&&old.value!==value?.value?old.value:'—'}</td></tr>;
+            <td>{value?.reference??'—'}</td><td>{value?.flag?<Badge tone={value.flag==='CRITICAL'?'danger':value.flag==='ABNORMAL'?'warning':'neutral'}>{value.flag}</Badge>:'—'}</td>
+            <td>{old&&old.value!==value?.value?<Badge tone="warning">{old.value}</Badge>:'—'}</td></tr>;
         })}</tbody>
-      </table></div>
+      </DataTable>
       {current.evidence.observations&&<p className="whitespace-pre-wrap">{current.evidence.observations}</p>}
       {workspace.result.correction&&<p>Correction reason {workspace.result.correction.reason}</p>}
       <details><summary>Prior clinical decisions</summary>
         {workspace.history.length===0&&<p>No prior decisions.</p>}
         <ul>{workspace.history.map(entry=><li key={entry.id}>
-          {actions[entry.action]} · {time(entry.recordedAt)} · Revision reference {entry.result}
-          {entry.reason&&' · '+entry.reason}{entry.parameter&&' · '+entry.parameter}{entry.recipient&&' · '+entry.recipient}
+          {actions[entry.action]} · {time(entry.recordedAt)}
+          {entry.result===current.id?' · Revision '+current.revision:' · Earlier revision'}
+          {entry.reason&&' · '+entry.reason}
+          {entry.parameter&&' · '+(workspace.result.parameters.find(parameter=>parameter.code===entry.parameter)?.label??entry.parameter)}
+          {entry.recipient&&' · '+entry.recipient}
         </li>)}</ul>
       </details>
       <button type="button" onClick={()=>void getJson(path+'results',context).then(data=>setRevisions(data as Revision[]))
         .catch(failure=>{if(accessLost(failure)) onLost();else setError(errorText(failure));})}>Load previous result revisions</button>
       {revisions.length>0&&<ul>{revisions.map(entry=><li key={entry.id}>{entry.state} revision {entry.revision} · {time(entry.recordedAt)}</li>)}</ul>}
-      <p>Synthetic report eligibility {workspace.eligibility?.eligible?'satisfied':'blocked'}.</p>
+      <Badge tone={workspace.eligibility?.eligible?'mint':'warning'}>
+        {workspace.eligibility?.eligible?'Eligible for report release':'Report release blocked'}
+      </Badge>
+      {workspace.eligibility?.eligible&&onOpenReports&&<Button size="sm" variant="secondary" className="ml-2"
+        onClick={()=>onOpenReports(workspace.result.task.patientNumber)}>Open report queue</Button>}
       <ul>{workspace.eligibility?.blockers.map(code=><li key={code}>{blocker(code)}</li>)}</ul>
       {notice&&<p role="status">{notice}</p>}
-      {error&&<p role="alert">{error}{' '}<button onClick={()=>void detail.refetch()}>Reload current revision</button></p>}
+      {error&&<Alert tone="danger" role="alert">{error}{' '}<Button size="sm" variant="secondary" onClick={()=>void detail.refetch()}>Reload current revision</Button></Alert>}
       {fresh&&<AccessReauthPrompt revision={context} onVerified={session=>{onSessionUpdate(session);setFresh(false);}}/>}
       <label>Decision reason <textarea value={reason} maxLength={500} onChange={event=>setReason(event.target.value)} className={control}/></label>
       <div className="flex flex-wrap gap-3">
         {(['VERIFY','AUTHORIZE','COMBINED','RETURN','AMEND'] as const).map(action=>decisionButton(action,workspace.actions[action]))}
       </div>
-      {Object.entries(workspace.criticalActions).map(([parameter,choices])=><fieldset key={parameter}>
-        <legend>Critical parameter {parameter}</legend>
+      {Object.entries(workspace.criticalActions).map(([parameter,choices])=><fieldset key={parameter} className="space-y-2 rounded-lg border border-border bg-card p-3">
+        <legend className="px-1 font-medium">Critical parameter {workspace.result.parameters.find(entry=>entry.code===parameter)?.label??parameter}</legend>
         {workspace.workflow?.critical_recipient&&<p>Synthetic recipient {workspace.workflow.critical_recipient}</p>}
         {(['COMMUNICATE','ACKNOWLEDGE'] as const).map(action=>decisionButton(action,choices[action],parameter))}
       </fieldset>)}
     </>}
+    <ConfirmDialog open={!!confirmation} title={confirmation?actions[confirmation.action]+'?':''}
+      description={row.patientName+' · '+row.patientNumber+' · '+row.testName+' · Revision '+confirmation?.revision}
+      confirmLabel={confirmation?actions[confirmation.action]:''} onCancel={()=>setConfirmation(undefined)} onConfirm={()=>{
+        const decision=confirmation;
+        setConfirmation(undefined);
+        if(!decision) return;
+        if(current?.id!==decision.resultId||workspace?.workflow?.id!==decision.workflowId){
+          setError('The result or workflow changed. Review the latest revision before continuing.');
+          return;
+        }
+        void decide(decision.action);
+      }}/>
   </section>;
 }
 

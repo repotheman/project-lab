@@ -1,6 +1,6 @@
 # LabBuddy — Frontend Modernization Roadmap
 
-> **Status:** **FE-A & FE-A.1 ACCEPTED FOR CONTINUED DEVELOPMENT.** **FE-B (FE-4, FE-5, FE-7 + Orders) ENGINEERING COMPLETE, PENDING FORMAL SENIOR ACCEPTANCE** on 31 December 2026. Do not start **FE-C** until formal senior acceptance of FE-B.
+> **Status:** **FE-A & FE-A.1 accepted for continued development.** FE-B remains pending formal senior acceptance. The FE-C continuation assignment authorized clinical frontend implementation and FE-B regression testing while that acceptance remains open. See the [FE-C acceptance record](FRONTEND_ACCEPTANCE.md#fe-c-verification).
 > **Consolidated delivery strategy (Decisions A–G approved):**
 > - **FE-A** (FE-2 + FE-3): Shared design system, locally bundled `Inter`, CSS cascade/contrast fixes, reusable UI primitives, persistent collapsible sidebar + slim header, App Router `/workspace/*` navigation, polished auth & system status screens.
 > - **FE-B**: Reception, patients, estimates, booking, orders and billing.
@@ -23,9 +23,9 @@
 | **FE-5** | Patient management (**FE-B**) | **Engineering complete, pending senior acceptance** | P0 | FE-2, FE-3 |
 | **FE-6** | Laboratory Masters and commercial configuration (**FE-D**) | Not started | P1 | FE-2, FE-3 |
 | **FE-7** | Billing, payments and financial corrections (**FE-B**) | **Engineering complete, pending senior acceptance** | P0 | FE-3, FE-4 handoff |
-| **FE-8** | Specimen management and laboratory worklist | Not started | P0 | FE-3 |
-| **FE-9** | Result entry and clinical authorization | Not started | P0 | FE-8 |
-| **FE-10** | Reporting, templates and printing | Not started | P0 | FE-9 |
+| **FE-8** | Specimen management and laboratory worklist | Frontend changes in verification with API gaps open | P0 | FE-3 |
+| **FE-9** | Result entry and clinical authorization | Frontend changes in verification | P0 | FE-8 |
+| **FE-10** | Reporting, templates and printing | Frontend changes in verification with API gaps open | P0 | FE-9 |
 | **FE-11** | Dashboard, administration and permissions | Not started | P1 | FE-2, FE-3 |
 | **FE-12** | Integrated UX, accessibility and performance acceptance | Not started | P0 | FE-4 through FE-11 |
 
