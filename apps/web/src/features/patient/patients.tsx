@@ -1,4 +1,5 @@
 'use client';
+import { ReportHistory } from '../reporting/reports';
 
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -644,7 +645,7 @@ export function Patients({revision,permissions,close,closeLabel='← Workspace',
                     {can('report.read') && (
                       <details className="rounded-[8px] border border-[#e6e6e6] bg-[#fafafa] p-3">
                         <summary className="cursor-pointer text-sm font-medium text-[#1a1a1a]">Released reports</summary>
-                        <p className="mt-2 text-xs text-[#59606a]">Released history is not connected yet.</p>
+                        {id&&<ReportHistory key={id} context={revision} permissions={permissions} patient={id}/>}
                       </details>
                     )}
                     {!can('visit.read') && !can('report.read') && (

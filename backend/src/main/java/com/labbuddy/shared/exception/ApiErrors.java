@@ -51,6 +51,9 @@ public class ApiErrors {
         if (error instanceof MethodArgumentNotValidException) status = HttpStatus.UNPROCESSABLE_CONTENT;
         if (status == HttpStatus.TOO_MANY_REQUESTS && error instanceof ErrorResponse web)
             response.setHeader("Retry-After", web.getHeaders().getFirst("Retry-After"));
+        if (error instanceof org.springframework.web.server.ResponseStatusException unavailable
+                && unavailable.getStatusCode().value()==503 && "REPORT_UNAVAILABLE".equals(unavailable.getReason()))
+            status = HttpStatus.SERVICE_UNAVAILABLE;
         ProblemDetail body = problem(status);
         if (status==HttpStatus.FORBIDDEN && error instanceof org.springframework.dao.DataAccessException data
                 && data.getMostSpecificCause() instanceof java.sql.SQLException sql && sql.getMessage()!=null) {
@@ -61,7 +64,7 @@ public class ApiErrors {
         }
         if (error instanceof org.springframework.web.server.ResponseStatusException rse
                 && rse.getReason() != null
-                && (rse.getReason().matches("(FINANCE|BOOKING|SPECIMEN|RESULT|CLINICAL)_[A-Z_]{3,50}") || java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
+                && (rse.getReason().matches("(FINANCE|BOOKING|SPECIMEN|RESULT|CLINICAL|REPORT)_[A-Z_]{3,50}") || java.util.Set.of("FRESH_MFA_REQUIRED", "MFA_REQUIRED", "SELF_TARGET_FORBIDDEN",
                     "REFERENCE_INTERVAL_OVERLAP", "FORMULA_MISSING_INPUT", "FORMULA_UNEXPECTED_INPUT",
                     "FORMULA_ZERO_DIVISOR", "FORMULA_INEXACT_DIVISION", "FORMULA_PRECISION",
                     "RECEPTION_SELECTION_UNAVAILABLE", "RECEPTION_DUPLICATE_SELECTION",

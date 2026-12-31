@@ -4,6 +4,14 @@ import { expect as playwrightExpect, test, type Page } from '@playwright/test';
 
 const expect=playwrightExpect.configure({timeout:25000});
 test.use({actionTimeout:25000,navigationTimeout:25000});
+test.beforeEach(async({context,baseURL})=>{
+  if(process.env.PHASE13_LOCAL_ONLY!=='true')return;
+  expect(baseURL).toBe('http://127.0.0.1:20561');
+  await context.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    return url.origin===baseURL?route.continue():route.abort('internetdisconnected');
+  });
+});
 
 async function prepareSpecimen(page:Page,reauthenticate:()=>Promise<void>) {
   const button=(name:string)=>page.getByRole('button',{name,exact:true});
@@ -83,18 +91,27 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
   const password=process.env.LAB_TEST_PASSWORD;
   const psql=process.env.BOOKING_TEST_PSQL;
   const database=process.env.BOOKING_TEST_DB;
-  const clinical=database==='phase10_final'&&baseURL==='http://127.0.0.1:19991' ||
+  const reporting=process.env.REPORT_TEST_FIXTURE==='phase11-disposable' &&
+    database==='labbuddy' && baseURL==='http://127.0.0.1:20561';
+  const clinical=reporting || database==='phase10_final'&&baseURL==='http://127.0.0.1:19991' ||
     database==='phase10_v83_final'&&baseURL==='http://127.0.0.1:19997' ||
     database==='phase10_delivery'&&baseURL==='http://127.0.0.1:19998';
   if (clinical) test.setTimeout(480_000);
   const seededBarcode=process.env.PHASE9_TEST_BARCODE;
   const isolatedGateway=database==='phase9_synthetic_final' && baseURL==='http://127.0.0.1:19983' ||
     ['phase9_synthetic_v73','phase9_synthetic_v75','phase9_synthetic_v76'].includes(database??'') && baseURL==='http://127.0.0.1:19985' || clinical;
-  const pgPort=clinical || database==='phase9_synthetic_v75' || database==='phase9_synthetic_v76'?'55493':'55489';
+  const pgPort=reporting?'20558':clinical || database==='phase9_synthetic_v75' || database==='phase9_synthetic_v76'?'55493':'55489';
   if (!isolatedGateway || !password || !psql)
     throw new Error('Use the isolated Phase 9 browser gateway');
+  function credential(login:string) {
+    const value=reporting?process.env['SYNTHETIC_'+login.replaceAll('-','_').toUpperCase()]:password;
+    if(!value)throw Error('Missing synthetic employee credentials');
+    return value;
+  }
+  if(reporting && (seededBarcode||process.env.PHASE10_BROWSER_MODEL==='COMBINED'))
+    throw Error('The complete reporting test starts with registration and uses independent review');
   async function otp(login='d7-owner') {
-    const key=createHash('sha256').update(password+':'+login.replace('-','')).digest();
+    const key=createHash('sha256').update(credential(login)+(reporting?':d7owner':':'+login.replace('-',''))).digest();
     const previous=Number(execFileSync(psql!,['-XAt','-h','127.0.0.1','-p',pgPort,'-U','postgres',
       '-d',database!,'-c',"SELECT u.last_step FROM users u JOIN memberships m ON m.user_id=u.id WHERE m.login='"+login+"'"],
     {encoding:'utf8'}).trim());
@@ -188,7 +205,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       tab.once('pageerror',error=>console.log('Clinical browser error: '+error.message));
       await tab.goto('/login');
       await tab.getByLabel('Username').fill(login);
-      await tab.getByLabel('Password',{exact:true}).fill(password!);
+      await tab.getByLabel('Password',{exact:true}).fill(credential(login));
       await tab.getByLabel('Authenticator code').fill(await otp(login));
       await tab.getByRole('button',{name:'Sign in',exact:true}).click();
       const picker=tab.getByRole('combobox',{name:'Branch',exact:true});
@@ -236,7 +253,7 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       let result=await click();
       if(result.status()===403) {
         expect((await result.json()).code).toBe('FRESH_MFA_REQUIRED');
-        await tab.getByLabel('Password',{exact:true}).fill(password!);
+        await tab.getByLabel('Password',{exact:true}).fill(credential(login));
         await tab.getByLabel('Authenticator code').fill(await otp(login));
         await tab.getByRole('button',{name:'Verify MFA',exact:true}).click();
         await expect(tab.getByRole('button',{name:'Verify MFA',exact:true})).toHaveCount(0);
@@ -285,6 +302,36 @@ test('finds the specimen and submits its reopened manual result',async({page,bas
       await decide(signatory,'d7-staff-a','Authorize');
       await expect(signing.getByText('Synthetic report eligibility satisfied.')).toBeVisible();
       console.log('Independent authorization satisfied exact synthetic report eligibility');
+      if(reporting){
+        const click=(name:string)=>page.getByRole('button',{name,exact:true}).click();
+        await click('Return to worklist');
+        await click('Back to workspace');
+        await click('Reports');
+        const search=page.getByLabel('Search patient, order or specimen');
+        const ready=page.waitForResponse(r=>r.url().includes('/reports/ready?q=SYN-')&&r.ok());
+        await search.fill(barcode);
+        expect(await (await ready).json()).toHaveLength(1);
+        const selection=page.getByRole('checkbox',{name:/Synthetic Phase Nine/});
+        await expect(selection).toHaveCount(1);
+        await selection.check();
+        await click('Preview report');
+        await expect(page.getByRole('img',{name:/Unreleased preview page 1 /})).toBeVisible();
+        page.once('dialog',dialog=>dialog.accept());
+        await click('Release report');
+        await expect(page.getByText('Report released.',{exact:true})).toBeVisible();
+        const history=page.waitForResponse(r=>r.url().includes('/reports?')&&new URL(r.url()).searchParams.get('q')?.startsWith('SYN-')===true);
+        await search.fill(barcode);
+        expect(await (await history).json()).toHaveLength(1);
+        await expect(page.getByRole('button',{name:'Download',exact:true})).toHaveCount(1);
+        const [download]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/file?print=false')),click('Download')]);
+        const [print]=await Promise.all([page.waitForResponse(r=>r.url().endsWith('/file?print=true')),click('Print')]);
+        expect(download.status()).toBe(200);
+        expect(print.status()).toBe(200);
+        const pdf=await print.body();
+        expect(pdf.subarray(0,5).toString()).toBe('%PDF-');
+        expect(pdf.equals(await download.body())).toBe(true);
+        console.log('New registration through reviewed release and byte-identical print passed');
+      }
       if (process.env.PHASE10_BROWSER_ACCESS==='true') {
         const identity=async(tab:Page)=>(await (await tab.request.get('/api/v1/me')).json()) as {
           contextRevision:string;branchId:string;membershipId:string;

@@ -1,6 +1,6 @@
 # Phase 10 clinical review engineering
 
-**ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V83 for approved isolated synthetic Decisions A–E. Phase 9 is **COMPLETE** with formal senior acceptance through V76, including A–Z, 156 native Maven tests, an independent senior rerun of 52 frontend tests, Chromium and Edge, 13 malformed API cases and restoration of historical revisions. [Phase 9 evidence](PHASE_9_ENGINEERING.md)
+**COMPLETE** with formal senior acceptance through V83 for approved isolated synthetic Decisions A–E. Phase 9 is **COMPLETE** with formal senior acceptance through V76, including A–Z, 156 native Maven tests, an independent senior rerun of 52 frontend tests, Chromium and Edge, 13 malformed API cases and restoration of historical revisions. [Phase 9 evidence](PHASE_9_ENGINEERING.md)
 
 ## Implementation
 
@@ -72,7 +72,7 @@ Final acceptance requires live evidence for each row. This record distinguishes 
 - `pg_dump -Fc` and `pg_restore --exit-on-error` preserved 89 result revisions, 14 decisions and linked audit events, four workflow versions, 12 qualifications and both corrective links. The restore retained 87 validated constraints, both decision triggers and forced RLS. The unscoped runtime returned zero decisions and queue rows. A single-connection Hikari probe verified all five tenant settings cleared on commit and rollback. See `phase10-delivery-backup-source.log`, `phase10-delivery-backup-restored.log` and `phase10-delivery-pool.log`.
 - `mvn -o "-Dtest=AuthorityUpgradeTest" verify` reached the test and failed to discover a Docker provider, before the upgrade assertions. `mvn -o clean` separately failed because `maven-clean-plugin:3.5.0` was absent from the offline cache. Native Maven used a fresh isolated build directory. See `phase10-final-docker.log` and `phase10-final-clean.log`.
 - Q04 operational qualification issuance, separation and authority, Q05 clinical definitions, Q06 critical and release policy, Q15b specimen validation and each laboratory’s qualified acceptance remain open. Production access cutover and operational activation are separate approvals.
-- Phase 11 readiness is documented. [Phase 11 readiness](PHASE_11_READINESS.md)
+- Phase 11 is **READY FOR DEVELOPMENT** and awaits the consolidated assignment. [Phase 11 readiness](PHASE_11_READINESS.md)
 
 The HTTP fixture uses the explicitly disposable `phase10_delivery` database on PostgreSQL port `55493` and the packaged API on `19990`. Playwright uses the isolated gateway on `19998`. The fixture requires the local PostgreSQL client path and synthetic credentials supplied in the environment. The browser regression uses the existing patient, booking, billing, custody and result-entry screens.
 
@@ -86,7 +86,9 @@ The HTTP fixture uses the explicitly disposable `phase10_delivery` database on P
 | `playwright test phase8-booking-live.spec.ts --grep "one patient progresses"` | `phase10-browser-final-phase8.log` |
 | `playwright test phase9-results-live.spec.ts --trace retain-on-failure` with `PHASE9_VERIFY_CONFLICT=true` | `phase10-browser-final-chromium.log`, `phase10-browser-final-edge.log`. Edge uses `BROWSER_CHANNEL=msedge`. The independent and combined workflows were configured through the settings API. |
 
-## Senior acceptance checklist
+## Formal senior acceptance
+
+Senior acceptance is recorded through V83 for the approved synthetic scope. The criteria below are retained as the review checklist. The outstanding verification and production gates above still apply.
 
 - Confirm the three workflow models, exact decision chains, fail-closed identity and qualification, D-7 restrictions, and current specimen and policy evidence.
 - Inspect the A–Z results, restore evidence, final regression totals and deferred infrastructure checks.

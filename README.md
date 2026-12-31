@@ -44,7 +44,7 @@ sh mvnw -B -ntp verify
 
 Only for an isolated, already bootstrapped native PostgreSQL test cluster named labbuddy, set USE_LOCAL_TEST_DB=true, DB_URL=jdbc:postgresql://127.0.0.1:PORT/labbuddy, DB_PASSWORD, IDENTITY_DB_PASSWORD and MIGRATION_DB_PASSWORD in the test process. This explicitly runs the same migration, privilege and API tests without container startup. Never use an existing business database. Unset the override for Testcontainers.
 
-Use Node 24.7+ within the 24 series and pnpm 12.3.4. For authenticated tests choose a unique Compose project with a new empty volume. Use Bash at the repository root with Docker access. Keep the generated password in this shell only.
+Use Node 24.7+ within the 24 series and pnpm 12.10.0. For authenticated tests choose a unique Compose project with a new empty volume. Use Bash at the repository root with Docker access. Keep the generated password in this shell only.
 
 ~~~sh
 export HTTP_PORT=18080 BASE_URL=http://127.0.0.1:18080

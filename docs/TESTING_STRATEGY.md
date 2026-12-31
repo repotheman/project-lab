@@ -1,5 +1,7 @@
 # Verification plan
 
+See [Phase 13 verification](PHASE_13_ENGINEERING.md) for the subsequent native clean build, dependency fixes and remaining release gates.
+
 ## Measuring everyday work
 
 Use the [PRD task boundaries](PRD.md). During development run focused tests for the changed path. At closure run the required regression suites and demonstrate affected tasks keyboard-first against the real backend using synthetic records. Include a validation error, recovery without unnecessary re-entry, and reopening saved work where applicable.
@@ -228,3 +230,7 @@ Against the disposable V76 fixture, add `--phase9-malformed` for malformed pinne
 ## Phase 10 synthetic clinical review
 
 Run the clinical review HTTP fixture only against the disposable upgraded database. Exercise the three models, correction and amendment chains, exact specimen and result conflicts, permission and qualification changes, concurrent decisions, audit rollback and backup restoration. Exercise the real workstation from booking and result entry through separate reviewer and signatory sessions. Preserve the Phase 9 result, Phase 8 custody and D-7 regression evidence separately. Record actual command results and timing observations in the Phase 10 acceptance record.
+
+### Phase 12
+
+Use [Phase 12 verification](PHASE_12_ENGINEERING.md) with disposable tickets and distinct failed report IDs. Compare calendar boundaries on a server using a different timezone, immutable financial postings, negative access, scoped recovery, fresh MFA and private file restoration. Give each employee a new TOTP step between independent runs.

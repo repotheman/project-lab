@@ -125,7 +125,7 @@ describe('DiscountMasterWorkspace isolated suite', () => {
 
   it('renders draft warning, effective preview, and hides write controls when unauthorized', () => {
     const html = renderToStaticMarkup(React.createElement(component.DiscountMasterWorkspace, {
-      organizationName: 'Synthetic Lab',
+      organizationName: 'Synthetic <Lab> & Partners',
       selectedBranchId: fixtures.SYNTHETIC_BRANCH_A.id,
       branches: [fixtures.SYNTHETIC_BRANCH_A, fixtures.SYNTHETIC_BRANCH_B],
       employees: [fixtures.SYNTHETIC_EMP_1],
@@ -138,6 +138,8 @@ describe('DiscountMasterWorkspace isolated suite', () => {
       selectedDefinitionId: fixtures.SYNTHETIC_DEF_PCT_ID,
     }));
     assert.match(html, /Q08\/Q09 financial validation pending/);
+    assert.match(html, /Synthetic &lt;Lab&gt; &amp; Partners/);
+    assert.doesNotMatch(html, /Synthetic <Lab>/);
     assert.match(html, /SYN_PCT/);
     assert.match(html, /5\.00 PERCENT/);
     assert.match(html, /New discount definition/);

@@ -174,6 +174,14 @@ class SecurityConfiguration {
                     "/api/v1/clinical-review/departments","/api/v1/clinical-review/settings","/api/v1/order-items/{id}/clinical-review",
                     "/api/v1/order-items/{id}/clinical-decisions","/api/v1/order-items/{id}/synthetic-report-eligibility").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/clinical-review/settings").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/dashboard","/api/v1/audit-events",
+                    "/api/v1/admin/jobs","/api/v1/admin/backups").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/admin/jobs/{id}/retry").authenticated()
+                .requestMatchers(HttpMethod.GET,"/api/v1/reports","/api/v1/reports/ready",
+                    "/api/v1/reports/settings","/api/v1/reports/{id}/file").authenticated()
+                .requestMatchers(HttpMethod.POST,"/api/v1/reports","/api/v1/reports/preview",
+                    "/api/v1/reports/settings","/api/v1/reports/settings/preview",
+                    "/api/v1/reports/{id}/generate").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/order-items/{id}/clinical-decisions").authenticated()
                 .requestMatchers(HttpMethod.PUT,"/api/v1/order-items/{id}/result-draft").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/order-items/{id}/result-preview",

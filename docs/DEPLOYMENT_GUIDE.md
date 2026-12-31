@@ -157,3 +157,11 @@ Use a disposable lab database only. The existing private Provisioning console ac
 ## Phase 8 synthetic engineering
 
 For disposable Phase 8 verification, restore a synthetic V53 fixture, run Flyway, then apply the isolated booking fixture. Start the loopback API with `labbuddy.booking.synthetic-enabled`, `labbuddy.billing.synthetic-enabled` and `labbuddy.reception.synthetic-enabled` explicitly enabled. The application additionally requires an independently provisioned synthetic site. [Workstation and verification guide](PHASE_8_WORKSTATION.md)
+
+### Phase 12 offline recovery check
+
+Use only a fenced disposable source and a separately restored database on the same isolated PostgreSQL instance. Retain the original recovery environment and never point the workstation at the verification copy. Use an authorized offline operator connection through PGHOST, PGPORT, PGUSER and protected PostgreSQL credentials. Set RECOVERY_FIXTURE=isolated and optionally PSQL_BIN. Run:
+
+    node infrastructure/docker/verify-recovery.mjs SOURCE RESTORED RESTORED_PRIVATE_ROOT ORGANIZATION_UUID BACKUP_COMPLETION_ISO_UTC
+
+Check the source and restored counts and fingerprints with access to all required rows. The utility streams the restored released files and checks their sizes and hashes. Append --record to write a sanitized success or failure check on the source. No automatic cutover or browser restore. A failure requires investigation and another restore. This is a bounded synthetic check. Complete the full recovery drill separately. Continue using the existing offline recover command for account recovery.

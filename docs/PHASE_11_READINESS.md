@@ -1,6 +1,6 @@
 # Phase 11 reporting readiness
 
-Phase 11 remains pending a consolidated assignment and Phase 10 acceptance. The first reporting slice should use the existing modular monolith and private storage.
+**COMPLETE** through V89 for approved synthetic engineering. The original planning notes follow. See [implementation evidence](PHASE_11_ENGINEERING.md). The first reporting slice should use the existing modular monolith and private storage.
 
 | Area | Reuse | Phase 11 work |
 | --- | --- | --- |

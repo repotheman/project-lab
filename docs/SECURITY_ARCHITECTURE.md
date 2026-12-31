@@ -1,5 +1,11 @@
 # Security architecture and review gates
 
+See [Phase 13 verification](PHASE_13_ENGINEERING.md) for the subsequent native clean build, dependency fixes and remaining release gates.
+
+## Phase 11 synthetic reporting
+
+V84–V89 grant no automatic employee rights. The optional worker uses a dedicated function-only login. It rechecks requester authority and MFA before finalizing. Branch report.read gates history. Printing and downloading require the corresponding separate ordinary permission and read access. Protected report.release requires current clinical read prerequisites and fresh MFA on commitment and generation. Amendments also require protected report.amend. If MFA expires, generation pauses without releasing bytes. Only the original requester may resume after fresh verification. Protected report.template.manage checks the requested branch or organization scope. Restrict all fixtures to isolated development. Treat previews as sensitive clinical content. Never serve the private root as static content. See [verification and remaining gates](PHASE_11_ENGINEERING.md).
+
 V51 classifies and registers Finance operations using D-7. It adds no grants or assignment scopes. Scoped synthetic policy rows and an explicit server setting are needed for the isolated billing workflow. Collections authority is distinct from invoice read and PDF delivery. V53 requires fresh TOTP and invoice-specific expiring approval evidence for high-risk corrections. Finance reauthorizes before replay and document delivery. See the [Phase 7 engineering review](PHASE_7_BILLING.md).
 
 Reception compare requires estimate and catalog read. Adoption adds create authority, CSRF and a revision-bound idempotency key. History suppresses other employee account identifiers unless the reader has employee-management authority in the selected branch.
@@ -50,6 +56,14 @@ Allowlist DTOs, constrain lengths and nested counts, parameterize SQL, suppress 
 Apply [upload controls](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html) and [PDF checks](REPORT_ENGINE.md). Quarantine outside web root, allow only required image/PDF formats, validate bytes, bound decoded resources and re-encode images without metadata. Reject arbitrary URLs. Authorize every file request before streaming, safe filenames and content type, audit access and print requests. Staff control downloaded copies and collect printouts immediately.
 
 Cloud uses trusted public TLS, private database connections with verified TLS across hosts, encrypted volumes and restricted encrypted object storage. Local uses trusted LAN HTTPS, firewall allowlist, restricted host accounts, encrypted data volumes and offline key recovery. Never assume LAN trust. Both encrypt backups separately, isolate keys, inject secrets through protected runtime files or environment, rotate and revoke after exposure. Pin dependencies/images, review licenses and advisories, scan secrets and artifacts, rehearse patched upgrades including offline bundles.
+
+## MFA expiry and recovery
+
+The original requester must reauthenticate before resuming a paused request. The server checks read, release and any amendment rights again. Expiry before claiming leaves the job untouched. Expiry during rendering or at finalization releases only the matching lease and reverses its attempt increment in an audited transaction. The snapshot stays pending and no file becomes available until release succeeds. A revoked permission or different actor does not grant recovery authority.
+
+Two isolated amendments used a temporary database delay to let proof expire after file creation but before finalization. Both returned HTTP 403 FRESH_MFA_REQUIRED, left PENDING with zero attempts and no lease, and denied another generation attempt without fresh MFA. A second authorized employee received 403 FORBIDDEN. The original requester resumed from Report history in Chromium and Edge. Each job finished RELEASED with one counted attempt. No test trigger remains. The test uses REPORT_TEST_FIXTURE=phase11-paused and reporting-live.spec.ts with exactly one pending job for the disposable owner.
+
+Evidence includes .local/p11-expire.log, .local/p11-expire-edge.log, .local/p11-pw-mfa.log and .local/p11-pw-mfa-edge.log. Strict TypeScript, the production build and 52 frontend tests passed. No migration or worker credentials were added for this change.
 
 ## Evidence and response
 
@@ -197,3 +211,7 @@ V71 enables `worklist.read`, `result.read` and `result.enter` as ordinary branch
 ## Phase 10 synthetic authorization
 
 `result.verify`, `report.authorize` and `result.acknowledge` are protected branch permissions. Clinical commands require live D-7 bounded scope, matching context, linked read privileges, fresh TOTP, a verified person binding, applicable active synthetic qualification, and exact policy and result revision. The same person cannot authorize their entry through another account. The independent model also requires a separate verified signatory. No seeded role grants or assignment authority are added. Qualification fixtures remain isolated and operator-maintained. Q04, Q06, production authorization cutover and activation require separate approval. [Phase 10 engineering](PHASE_10_ENGINEERING.md)
+
+### Phase 12 synthetic monitoring
+
+Ordinary branch dashboard.read and jobs.read expose independently gated metrics and sanitized jobs. Protected audit.read remains branch scoped. Protected organization backup.read exposes check metadata only. Protected jobs.retry requires jobs.read, the original requester, current release rights and fresh MFA. Recheck amendment authority, frozen inputs and preview digest before enqueueing a successor. Exact replays require current authority. No automatic additions to employee permissions or assignment scope. Audit access excludes raw changes, clinical content and operator evidence. The database runtime still has no direct SELECT on audit_events. See [Phase 12](PHASE_12_ENGINEERING.md).

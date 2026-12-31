@@ -22,7 +22,7 @@ jobs:
       - name: Verify web build
         working-directory: apps/web
         run: |
-          npm install --global pnpm@12.3.4
+          npm install --global pnpm@12.10.0
           pnpm install --frozen-lockfile --ignore-scripts
           pnpm typecheck
           pnpm build

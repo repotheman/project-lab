@@ -1,6 +1,8 @@
 # LabBuddy — Development Roadmap
 
-**Delivery priority** — Complete the patient-to-printed-report workflow through Phase 11. In each phase demonstrate the shortest safe employee path, reuse existing infrastructure and defer optional enhancements. Apply the [task targets](PRD.md) and [measurement protocol](TESTING_STRATEGY.md) to affected workflows. The [limited frontend pilot](FRONTEND_DESIGN_PILOT.md) can proceed in parallel. Broader visual redesign remains deferred.
+Phase 12 is **COMPLETE** through V91 for isolated synthetic engineering. [Dashboard, recovery and verification](PHASE_12_ENGINEERING.md). Phase 13 synthetic testing ran through V91. **Release gate open.** Native Maven clean verify passed 168 tests. Docker AuthorityUpgradeTest, the unmet Q20 speed target, full offline and cloud verification, qualified validation and site acceptance remain open. [Phase 13 evidence and next checks](PHASE_13_ENGINEERING.md). Phase 14 has not started.
+
+**Delivery priority** — Preserve the verified patient-to-printed-report workflow during reliability testing. In each phase demonstrate the shortest safe employee path, reuse existing infrastructure and defer optional enhancements. Apply the [task targets](PRD.md) and [measurement protocol](TESTING_STRATEGY.md) to affected workflows. The [limited frontend pilot](FRONTEND_DESIGN_PILOT.md) can proceed in parallel. Broader visual redesign remains deferred.
 
 Senior review accepted V43–V50 and scenarios A–K. Phase 6 generic engineering is complete for continued synthetic development. The backend-first strategy continues, with comprehensive frontend redesign deferred until the core workflows are in place. See [Phase 6 Reception](PHASE_6_RECEPTION.md).
 
@@ -38,7 +40,7 @@ Target: Functional MVP and Controlled Laboratory Pilot
 
 **Acceptance.** Demonstrate this complete journey in isolation and repeat the critical failures across tenants, branches and concurrent retries. Verify audit linkage, session invalidation, financial reconciliation, immutable release, backup and restore. Validate the shared codebase in cloud and local deployments before pilot. An isolated demonstration never authorizes production use.
 
-Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **COMPLETE** with formal senior acceptance through V76 for the approved synthetic scope. Phase 10 is **ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V83. Q04, Q05, Q06, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md) · [Phase 9 engineering](PHASE_9_ENGINEERING.md) · [Phase 10 engineering](PHASE_10_ENGINEERING.md)
+Phase 7 generic financial engineering is **COMPLETE** through V53 for isolated synthetic development. Phase 8 generic engineering is **COMPLETE** with formal senior acceptance through V70, including SR-01. Phase 9 is **COMPLETE** with formal senior acceptance through V76 for the approved synthetic scope. Phase 10 is **COMPLETE** with formal senior acceptance through V83 for the approved synthetic scope. Phase 11 is **COMPLETE** through V89 for approved synthetic engineering. Q04, Q05, Q06, Q15b, Q08, Q09, Q10 and Q22, production authorization cutover and operational activation remain open. Keep delivery backend-first with functional workstation tests and defer comprehensive visual redesign. [Phase 8 engineering](PHASE_8_ENGINEERING.md) · [Phase 9 engineering](PHASE_9_ENGINEERING.md) · [Phase 10 engineering](PHASE_10_ENGINEERING.md) · [Phase 11 readiness](PHASE_11_READINESS.md)
 
 ## 1. Development Objective
 
@@ -881,7 +883,7 @@ Reserved for future integration:
 
 ## Phase 10 — Clinical Authorization
 
-**ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE** through V83 for the approved isolated synthetic scope. [Phase 10 engineering and acceptance](PHASE_10_ENGINEERING.md)
+**COMPLETE** with formal senior acceptance through V83 for the approved isolated synthetic scope. [Phase 10 engineering and acceptance](PHASE_10_ENGINEERING.md)
 
 Priority: P0
 Dependencies: Phase 9
@@ -898,7 +900,7 @@ Dependencies: Phase 9
 - [x] Record amendment intent and require renewed review of corrective revisions. Persisted report bytes are Phase 11 scope.
 - [x] Block direct changes to authorized result revisions and retain clinical audit events.
 - [x] Record the A–Z evidence for synthetic engineering.
-- [ ] Obtain formal senior acceptance.
+- [x] Record formal senior acceptance through V83 for the approved synthetic scope.
 
 ### Acceptance Criteria
 
@@ -913,38 +915,39 @@ Dependencies: Phase 9
 
 ## Phase 11 — Reporting Engine
 
-Readiness inventory prepared. Assignment and Phase 10 acceptance are pending. [Phase 11 readiness](PHASE_11_READINESS.md)
+**COMPLETE** through V89 for isolated synthetic reporting. [Engineering acceptance and deployment gates](PHASE_11_ENGINEERING.md) [Phase 11 readiness](PHASE_11_READINESS.md)
 
 Priority: P0
 Dependencies: Phases 7 and 10
 
 ### Tasks
 
-- [ ] Extend trusted estimate rendering to clinical reports and verify first complete patient-to-PDF slice.
-- [ ] Connect the patient profile to selected-branch released reports with report.read.
-- [ ] Integrate JasperReports.
-- [ ] Integrate Apache PDFBox.
-- [ ] Create report template schema.
-- [ ] Create template version schema.
-- [ ] Implement digital letterheads.
-- [ ] Implement uploaded PDF letterheads.
-- [ ] Implement preprinted letterhead mode.
-- [ ] Implement configurable margins.
-- [ ] Implement laboratory logo placement.
-- [ ] Implement patient information section.
-- [ ] Implement test result tables.
-- [ ] Implement reference range display.
-- [ ] Implement abnormal result highlighting.
-- [ ] Implement authorized signatory information.
-- [ ] Implement multipage reports.
-- [ ] Implement report preview.
-- [ ] Implement PDF downloads.
-- [ ] Implement printing workflow.
-- [ ] Implement private report storage.
-- [ ] Implement report artifact versioning.
-- [ ] Implement amended reports.
-- [ ] Implement durable report generation jobs.
-- [ ] Implement failed-job recovery.
+- [x] Extend trusted rendering to clinical reports and verify the complete synthetic patient-to-PDF workflow in Chromium and Edge.
+- [x] Connect the patient profile to selected-branch released reports with report.read.
+- [x] Integrate JasperReports.
+- [x] Integrate Apache PDFBox.
+- [x] Create report template schema.
+- [x] Create template version schema.
+- [x] Implement digital letterheads.
+- [x] Implement uploaded PDF letterheads.
+- [x] Implement preprinted letterhead mode.
+- [x] Implement configurable margins.
+- [x] Implement laboratory logo placement (fixed header position in DIGITAL mode).
+- [x] Implement patient information section.
+- [x] Implement test result tables.
+- [x] Implement reference range display.
+- [x] Implement abnormal result highlighting.
+- [x] Implement authorized signatory information.
+- [x] Implement multipage reports.
+- [x] Implement report preview.
+- [x] Implement PDF downloads.
+- [x] Implement printing workflow.
+- [x] Implement private report storage.
+- [x] Implement report artifact versioning.
+- [x] Implement amended reports.
+- [x] Persist a scoped release job, exact snapshot, attempt count and exclusive lease. Support requester-driven resume and verified file recovery.
+- [x] Pause on MFA expiry without consuming an attempt and allow only the original requester to resume after reauthentication.
+- [x] Complete autonomous worker claims, scheduled retries, failure diagnostics and orphan reconciliation.
 
 ### Acceptance Criteria
 
@@ -964,24 +967,26 @@ Dependencies: Phases 7 and 10
 Priority: P0
 Dependencies: Phases 7–11
 
+**COMPLETE** for isolated synthetic engineering through V91. See [acceptance evidence and limits](PHASE_12_ENGINEERING.md).
+
 ### Tasks
 
-- [ ] Implement daily patient visit counts.
-- [ ] Implement daily billing totals.
-- [ ] Implement daily collection totals.
-- [ ] Implement outstanding balances.
-- [ ] Implement pending sample counts.
-- [ ] Implement pending test counts.
-- [ ] Implement pending authorization counts.
-- [ ] Implement completed report counts.
-- [ ] Implement overdue test counts.
-- [ ] Implement branch filtering.
-- [ ] Implement date filtering.
-- [ ] Implement audit log viewer.
-- [ ] Build operator recovery tooling before Phase 13 drills and Phase 14 site setup.
-- [ ] Implement backup status interface.
-- [ ] Implement background job monitoring.
-- [ ] Implement role-specific dashboard visibility.
+- [x] Implement daily patient visit counts.
+- [x] Implement daily billing totals.
+- [x] Implement daily collection totals.
+- [x] Implement outstanding balances.
+- [x] Implement pending sample counts.
+- [x] Implement pending test counts.
+- [x] Implement pending authorization counts.
+- [x] Implement completed report counts.
+- [x] Implement overdue test counts.
+- [x] Implement branch filtering.
+- [x] Implement date filtering.
+- [x] Implement audit log viewer.
+- [x] Build operator recovery tooling before Phase 13 drills and Phase 14 site setup.
+- [x] Implement backup status interface.
+- [x] Implement background job monitoring.
+- [x] Implement role-specific dashboard visibility.
 
 ### Acceptance Criteria
 
@@ -998,55 +1003,60 @@ Dependencies: Phases 7–11
 Priority: P0
 Dependencies: All functional modules
 
+**Synthetic checks executed. Release gate open.** Checked items record verification activity, including earlier evidence reviewed, not a blanket pass. See [detailed results](PHASE_13_ENGINEERING.md).
+
 ### Security
 
-- [ ] Test cross-tenant data isolation.
-- [ ] Test unauthorized branch access.
-- [ ] Test permission escalation.
-- [ ] Test direct object reference vulnerabilities.
-- [ ] Test SQL injection protection.
-- [ ] Test XSS protection.
-- [ ] Test CSRF protection.
-- [ ] Test session expiration.
-- [ ] Test authentication rate limiting.
-- [ ] Test malicious file uploads.
-- [ ] Review sensitive-data logging.
-- [ ] Review dependency vulnerabilities.
+- [x] Test cross-tenant data isolation.
+- [x] Test unauthorized branch access.
+- [x] Test permission escalation.
+- [x] Test direct object reference vulnerabilities.
+- [x] Test SQL injection protection.
+- [x] Test XSS protection.
+- [x] Test CSRF protection.
+- [x] Test session expiration.
+- [x] Test authentication rate limiting.
+- [x] Test malicious file uploads.
+- [x] Review sensitive-data logging.
+- [x] Review dependency vulnerabilities.
 
 ### Data Integrity
 
-- [ ] Test concurrent invoice numbering.
-- [ ] Test concurrent payment recording.
-- [ ] Test duplicate request handling.
-- [ ] Test specimen-result associations.
-- [ ] Test historical test version preservation.
-- [ ] Test report immutability.
-- [ ] Test report amendments.
-- [ ] Test transaction rollback behavior.
+- [x] Test concurrent invoice numbering.
+- [x] Test concurrent payment recording.
+- [x] Test duplicate request handling.
+- [x] Test specimen-result associations.
+- [x] Test historical test version preservation.
+- [x] Test report immutability.
+- [x] Test report amendments.
+- [x] Test transaction rollback behavior.
 
 ### Reliability
 
-- [ ] Test application restart.
-- [ ] Test database connection interruption.
-- [ ] Test background job recovery.
-- [ ] Test backup creation.
-- [ ] Test complete backup restoration.
-- [ ] Test local operation without internet.
-- [ ] Test multiple concurrent workstations.
-- [ ] Benchmark representative laboratory workloads.
+- [x] Test application restart.
+- [x] Test database connection interruption.
+- [x] Test background job recovery.
+- [x] Test backup creation.
+- [x] Test complete backup restoration.
+- [x] Test browser workflow with external requests blocked on the local stack.
+- [ ] Verify full site operation with WAN access disconnected.
+- [x] Test multiple concurrent workstations.
+- [x] Benchmark representative laboratory workloads.
+- [ ] Resolve the Q20 timing misses and repeat on an idle host.
+- [ ] Run AuthorityUpgradeTest with a working Docker provider and verify cloud recovery.
 
 ### End-to-End Testing
 
-- [ ] Anonymous estimate to booking with expired, repriced, cancelled and concurrent cases.
-- [ ] New patient to released report.
-- [ ] Returning patient to released report.
-- [ ] Multiple tests in one order.
-- [ ] Partial payment workflow.
-- [ ] Refund workflow.
-- [ ] Rejected specimen and recollection.
-- [ ] Critical result workflow.
-- [ ] Report amendment workflow.
-- [ ] Multi-branch access workflow.
+- [x] Anonymous estimate to booking with expired, repriced, cancelled and concurrent cases.
+- [x] New patient to released report.
+- [x] Returning patient to released report.
+- [x] Multiple tests in one order.
+- [x] Partial payment workflow.
+- [x] Refund workflow.
+- [x] Rejected specimen and recollection.
+- [x] Critical result workflow.
+- [x] Report amendment workflow.
+- [x] Multi-branch access workflow.
 
 ### Release Gate
 
@@ -1243,10 +1253,10 @@ acceptance criteria and verification steps have passed.
 | 7 — Billing | COMPLETE — V53 synthetic engineering |
 | 8 — Atomic booking and specimens | COMPLETE for approved synthetic engineering. Senior accepted through V70, including SR-01. |
 | 9 — Results | COMPLETE with formal senior acceptance through V76 for the approved synthetic scope. |
-| 10 — Authorization | ENGINEERING COMPLETE, PENDING SENIOR ACCEPTANCE through V83 for the approved synthetic scope. |
-| 11 — Reports | NOT_STARTED. Readiness inventory prepared. |
-| 12 — Dashboard | NOT_STARTED |
-| 13 — Testing | NOT_STARTED |
+| 10 — Authorization | COMPLETE with formal senior acceptance through V83 for the approved synthetic scope. |
+| 11 — Reports | COMPLETE through V89 for synthetic engineering. Chromium and Edge passed registration through private print. Worker recovery and local restore passed. |
+| 12 — Dashboard | COMPLETE through V91 for synthetic engineering. Scoped dashboard, administration and recovery checks passed. |
+| 13 — Testing | Synthetic checks executed. Release gate open for performance and infrastructure verification. |
 | 14 — Deployment | NOT_STARTED |
 | 15 — Pilot | NOT_STARTED |
 

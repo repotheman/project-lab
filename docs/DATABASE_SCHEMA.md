@@ -1,5 +1,7 @@
 # PostgreSQL design contract
 
+The [isolated reporting implementation](PHASE_11_ENGINEERING.md) uses V84 synthetic_report_templates and synthetic_reports with forced RLS, immutable settings versions and a leased pending state. V85 adds synthetic_release_queue. V86 restricts write scope through a fixed-search-path function. V87 protects amendment lineage. V88 schedules scoped recovery under forced RLS. V89 exposes recovery diagnostics to the authorized requester. The target deployment schema below remains distinct from this local implementation.
+
 V51–V53 add isolated synthetic financial policies, scoped numbering, immutable documents and posting events, line and service references, archived PDF bytes and expiring correction evidence. Invoice version is the mutable concurrency marker. Forced ticket-bound RLS applies to these tables. V44 still rejects a committed preview visit. See the [Phase 7 engineering review](PHASE_7_BILLING.md).
 
 V49 indexes scoped history by creation time and original creator. V50 adds a forced-RLS synthetic withdrawal table with tenant-consistent foreign keys. Withdrawals block new selection while historical estimates retain their references.
@@ -381,3 +383,7 @@ V71 adds `synthetic_result_revisions` with branch-qualified order-item ownership
 ## Isolated clinical review records
 
 V77–V83 append organization defaults and branch workflow versions, individually verified synthetic qualification evidence, exact revision decision records, and corrective result links. The decision record owns reviewer identity, workflow/qualification references, timestamp and correlation. Authorization references verification on the same scoped revision. Return and amendment leave the predecessor immutable and gate creation of the next draft. Combined review produces two decisions in the same locked transaction. Forced RLS and runtime grants restrict reading and deny direct decision or qualification writes. Clinical decision inserts and their audit entries commit together. The queue uses pinned custody summaries, while opening and deciding recheck current specimen eligibility. [Phase 10 engineering](PHASE_10_ENGINEERING.md)
+
+### V90–V91 synthetic operations
+
+V90 adds forced-RLS backup_status and synthetic_report_retries with scoped foreign keys and one successor per failed job. Fixed-search-path operations_day and operations_monitor expose scoped projections only. V91 explicitly converts both local midnights from timestamp without time zone before applying the branch zone. Financial measures use posted business dates. No existing migration or role grant changes.

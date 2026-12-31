@@ -28,6 +28,8 @@ import { SyntheticSpecimens } from '../reception/synthetic-specimens';
 import { SyntheticOrders } from '../reception/synthetic-orders';
 import { ManualResults } from '../laboratory/manual-results';
 import { ClinicalReview } from '../laboratory/clinical-review';
+import { Reports } from '../reporting/reports';
+import { Dashboard } from '../dashboard/dashboard';
 import { getJson } from '../price-draft-preview/api';
 import { z } from 'zod';
 import { Administration } from '../organization/administration';
@@ -65,6 +67,9 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
   const [orderTracking,setOrderTracking]=useState(false);
   const [laboratory,setLaboratory]=useState(false);
   const [clinicalReview,setClinicalReview]=useState(false);
+  const [reports,setReports]=useState(false);
+  const [dashboard,setDashboard]=useState(false);
+  const [reportHistory,setReportHistory]=useState(false);
   const [receptionSettings,setReceptionSettings]=useState(false);
   const [catalog,setCatalog]=useState<'departments'|'tests'|'masters'|'rates'|'packages'|'billing-settings'|'parameters'|'references'|'specimens'|'containers'|'turnaround-time'|'settings-hub'|'billing-config'>();
   const [packageTab,setPackageTab]=useState<'packages'|'profiles'>('packages');
@@ -269,7 +274,17 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
             branchId={scope.branchId} branchName={scope.branchName} revision={session.contextRevision}
             canManageOrg={hasOrg('discount.manage')} canManageBranch={hasBranch('discount.manage')}
             onAccessLoss={()=>location.reload()} />}
-    </> : clinicalReview && clinicalAvailability.data!==false ? <ClinicalReview context={session.contextRevision}
+    </> : dashboard ? <Dashboard key={scope.branchId} branch={scope.branchName} context={session.contextRevision}
+      permissions={scope.permissions} backup={hasOrg('backup.read')} onSessionUpdate={onSessionUpdate}
+      close={()=>setDashboard(false)} open={task=>{
+        setDashboard(false);
+        if(task==='samples')setSpecimenQueue(true);
+        if(task==='work')setLaboratory(true);
+        if(task==='reports'){setReportHistory(true);setReports(true);}
+      }}/> : reports ? <Reports key={session.contextRevision} context={session.contextRevision}
+      permissions={scope.permissions} startInHistory={reportHistory} close={()=>setReports(false)}
+      onSessionUpdate={(next,history)=>{setReportHistory(history);onSessionUpdate(next);}}/>
+      : clinicalReview && clinicalAvailability.data!==false ? <ClinicalReview context={session.contextRevision}
       canReview={canReviewClinical} canManageDefault={hasBranch('organization.manage')}
       canManageBranch={hasBranch('branch.manage')} onSessionUpdate={onSessionUpdate} close={()=>setClinicalReview(false)} />
       : laboratory ? <ManualResults key={session.contextRevision} context={session.contextRevision}
@@ -294,6 +309,10 @@ function Branch({ session, onLock, onLogout, onChange, onSessionUpdate }: {
         <PilotButton variant="secondary" size="sm" onClick={()=>setClinicalReview(true)}>
           {canReviewClinical?'Clinical review':'Clinical workflow settings'}
         </PilotButton>}
+      {(['dashboard.read','audit.read','jobs.read'].some(hasBranch)||hasOrg('backup.read')) &&
+        <PilotButton variant="secondary" size="sm" onClick={()=>setDashboard(true)}>Dashboard</PilotButton>}
+      {(hasBranch('report.read')||hasBranch('report.template.manage')) &&
+        <PilotButton variant="secondary" size="sm" onClick={()=>{setReportHistory(false);setReports(true);}}>Reports</PilotButton>}
       {hasBranch('order.read') && <PilotButton variant="secondary" size="sm" onClick={()=>setOrderTracking(true)}>Order history</PilotButton>}
       {(scope.permissions.includes('catalog.read') ||
         (scope.organizationPermissions ?? []).some(code=>['catalog.read','catalog.manage'].includes(code))) &&

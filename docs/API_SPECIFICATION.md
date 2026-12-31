@@ -1,5 +1,20 @@
 # REST contract proposal
 
+## V89 isolated synthetic reporting routes
+
+The current [reporting implementation](PHASE_11_ENGINEERING.md) exposes the following subset under `/api/v1/reports` only with reporting and clinical synthetic flags. The target worker and release routes described later remain design requirements. Use the active context revision on every call, CSRF on POST and an idempotency key on template save and report request.
+
+| Method and suffix | Contract |
+| --- | --- |
+| GET collection | Branch history with q, order, patient and zero-based page. Patient filtering returns released records only. |
+| GET /ready | Authorized candidates with current blockers. Search by q, paginate by page. |
+| GET /settings | Current organization and branch template versions. |
+| POST /settings/preview and POST /settings | Preview a sample, then save the reviewed digest with expected template ID and scope. INHERIT restores branch inheritance. |
+| POST /preview | Review exact item and result pairs for one order as marked PNG pages. Include previous report and reason for an amendment. |
+| POST collection | Confirm with previewDigest and fresh MFA. HTTP 202 returns the durable request ID. |
+| POST /{id}/generate | Only the original requester may claim or resume. On 403 FRESH_MFA_REQUIRED reauthenticate and resume the same ID. History exposes requester and awaitingMfa flags for the current session. |
+| GET /{id}/file | Download a released immutable PDF. Use print=true for scoped inline printing. |
+
 The isolated Phase 7 API uses `/api/v1/billing/synthetic` with the existing session, context, CSRF and replay headers. It includes `POST /quote`, estimate quote and issue at `/estimates/{id}/quote` and `/estimates/{id}/issue`, and issued estimate retrieval at `GET /estimates/{id}`. Authorized staff can list `/orders`, `/methods` and `/invoices`, issue a fixture invoice, inspect invoice details and paginated events, post payments, refunds, adjustments and cancellations, read `/collections` and retrieve private PDFs at `/files/{id}`. Use the estimate flag on estimate downloads. Amounts are exact decimal strings and the invoice version is required for settlement and corrections. See [Phase 7 engineering review](PHASE_7_BILLING.md).
 
 Reusable parameter drafts use `GET /api/v1/catalog/parameters` with `q`, `kind` and zero-based `page`, and `GET /api/v1/catalog/parameters/{id}/revisions` or `/usage` with `page`. Each returns up to 25 records. `POST /api/v1/catalog/parameters` creates a code with expected revision zero. `POST /api/v1/catalog/parameters/{id}/revisions` appends to the expected current revision. Both require a reason, CSRF, context revision and idempotency key. Test draft parameters can supply `sourceRevision`. The server resolves the tenant's saved definition and takes formula configuration from the test revision.
@@ -420,3 +435,7 @@ Phase 10 routes require all three synthetic booking, result-entry and clinical-r
 | GET, PUT `/clinical-review/settings` | Current effective workflow and scoped version history. A write requires scope, expected version, explicit model, return, eligibility and acknowledgment choices, optional synthetic recipient, and a reason. Organization defaults require site-wide administrative authority. |
 
 Clients should reload decision or policy conflicts, preserve the examined revision for retries, and request fresh TOTP on `FRESH_MFA_REQUIRED`. Switching branches revokes the previous context. A returned or amendment-requested submission is edited through the existing result-draft API, which links its corrective draft to the exact decision. [Phase 10 engineering](PHASE_10_ENGINEERING.md)
+
+### Phase 12 isolated dashboard and administration
+
+GET /dashboard defaults to the selected branch and its local date. branchIds may name the selected branch once. Use the existing context switch for another branch. A foreign or mixed selection fails in full. Money is an array of decimal strings grouped by currency within each branch. Unauthorized measures are omitted. GET /audit-events accepts a half-open UTC interval up to 93 days, optional actorId, entityId and exact action. Audit and jobs use zero-based page and 25 rows. Jobs support PENDING, RELEASED or FAILED. GET /admin/backups returns UNKNOWN without evidence. POST /admin/jobs/{id}/retry requires jobs.read, jobs.retry and all current report rights including fresh MFA, with a reason up to 250 characters and an idempotency key. A 202 response contains the successor id. See [verification](PHASE_12_ENGINEERING.md).

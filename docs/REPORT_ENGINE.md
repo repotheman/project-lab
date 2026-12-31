@@ -1,5 +1,7 @@
 # Clinical decisions and report release
 
+See [Phase 11 engineering](PHASE_11_ENGINEERING.md) for the V89 synthetic implementation and checks. The optional scheduled worker supports private local recovery. Cloud storage and deployment recovery still require validation.
+
 Synthetic financial documents use PDFBox with embedded Noto fonts, width-based wrapping, explicit page breaks and original text for extraction. The first authorized archive preserves the original bytes for subsequent reprints. Financial rendering is outside ledger locks and separate from clinical artifact release. See the [Phase 7 engineering review](PHASE_7_BILLING.md).
 
 Approved ADR-16 under [system design §7](SYSTEM_DESIGN.md). Laboratory decisions bind to immutable result revisions. Reporting owns snapshots, delivery and amendments. RELEASED belongs to a persisted report and projects only onto included revisions. Q04–Q07 still govern clinical policy and layout.
