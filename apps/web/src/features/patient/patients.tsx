@@ -34,9 +34,13 @@ type Profile={id:string;patientNo:string;version:number;fullName:string;sex?:str
 type Summary=PatientSummaryRow;
 type Doctor={id:string;name:string;contact?:{phone?:string;email?:string}};
 type Page<T>={items:T[];total:number};
-export type PatientChoice=Pick<Profile,'id'|'patientNo'|'fullName'|'doctorId'>;
+export type PatientChoice = Pick<Profile, 'id' | 'patientNo' | 'fullName' | 'doctorId'> & {
+  ageDisplay?: string;
+  sex?: string;
+  maskedMobile?: string;
+};
 type Options={revision:string;permissions:string[];close:()=>void;closeLabel?:string;onChoose?:(patient:PatientChoice)=>void;
-  onChooseDoctor?:(doctor:{id:string;name:string})=>void;initialDirectory?:'doctors'};
+  onChooseDoctor?:(doctor:{id:string;name:string})=>void;initialDirectory?:'doctors';onStartBooking?:(patient:PatientChoice)=>void};
 
 class Failure extends Error {
   constructor(readonly status:number,readonly code?:string,readonly review?:string){super();}
@@ -69,10 +73,10 @@ function failure(e:Error) {
   return 'Request failed. Check your details and try again.';
 }
 
-const inputCls = 'h-10 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a] placeholder:text-[#7a828c]';
-const labelCls = 'grid gap-1.5 text-xs font-medium text-[#59606a]';
+const inputCls = 'h-10 w-full rounded-[8px] border border-[var(--lb-divider-strong)] bg-[var(--lb-input-bg)] px-3 text-sm text-foreground placeholder:text-[var(--lb-placeholder)]';
+const labelCls = 'grid gap-1.5 text-xs font-medium text-muted-foreground';
 
-export function Patients({revision,permissions,close,closeLabel='← Workspace',onChoose,onChooseDoctor,initialDirectory}:Options) {
+export function Patients({revision,permissions,close,closeLabel='← Workspace',onChoose,onChooseDoctor,initialDirectory,onStartBooking}:Options) {
   const can=(code:string)=>permissions.includes(code);
   const read=can('patient.read');
   const [screen,setScreen]=useState(initialDirectory ?? (read?'directory':can('patient.create')?'new':'doctors'));
@@ -558,12 +562,58 @@ export function Patients({revision,permissions,close,closeLabel='← Workspace',
                     <PilotButton
                       variant="mint"
                       size="lg"
-                      onClick={() => onChoose({
-                        id: p.id, patientNo: p.patientNo, fullName: p.fullName, doctorId: p.doctorId,
-                      })}
+                      onClick={() => {
+                        const primaryMobile = p.contacts.find(c => c.kind === 'MOBILE')?.value;
+                        const masked = primaryMobile && primaryMobile.length > 4
+                          ? `••••• ${primaryMobile.slice(-5)}`
+                          : primaryMobile;
+                        const ageStr = p.age
+                          ? `${p.age.value} ${p.age.unit.toLowerCase()}`
+                          : p.birthDate
+                            ? `Born ${p.birthDate}`
+                            : undefined;
+                        onChoose({
+                          id: p.id,
+                          patientNo: p.patientNo,
+                          fullName: p.fullName,
+                          doctorId: p.doctorId,
+                          ageDisplay: ageStr,
+                          sex: p.sex,
+                          maskedMobile: masked,
+                        });
+                      }}
                     >
                       <CheckCircleIcon size={15} />
                       Confirm patient for booking
+                    </PilotButton>
+                  )}
+                  {!onChoose && onStartBooking && (
+                    <PilotButton
+                      variant="mint"
+                      size="md"
+                      onClick={() => {
+                        const primaryMobile = p.contacts.find(c => c.kind === 'MOBILE')?.value;
+                        const masked = primaryMobile && primaryMobile.length > 4
+                          ? `••••• ${primaryMobile.slice(-5)}`
+                          : primaryMobile;
+                        const ageStr = p.age
+                          ? `${p.age.value} ${p.age.unit.toLowerCase()}`
+                          : p.birthDate
+                            ? `Born ${p.birthDate}`
+                            : undefined;
+                        onStartBooking({
+                          id: p.id,
+                          patientNo: p.patientNo,
+                          fullName: p.fullName,
+                          doctorId: p.doctorId,
+                          ageDisplay: ageStr,
+                          sex: p.sex,
+                          maskedMobile: masked,
+                        });
+                      }}
+                    >
+                      <PlusIcon size={14} />
+                      Start booking
                     </PilotButton>
                   )}
                   {!onChoose && can('patient.update') && (
@@ -623,10 +673,28 @@ export function Patients({revision,permissions,close,closeLabel='← Workspace',
                           {visits.data && visits.data.length > 0 && (
                             <ul className="divide-y divide-[#e6e6e6] text-xs">
                               {visits.data.map(visit => (
-                                <li key={visit.visit} className="lb-mono py-2 text-[#1a1a1a]">
-                                  Visit {visit.visit} · {visit.createdAt} · Order {visit.id}
-                                  {visit.urgent ? ' · Urgent' : ''}
-                                  {visit.cancelled ? ' · Cancelled' : ''}
+                                <li key={visit.visit} className="space-y-1 py-2 text-foreground">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <span className="lb-tabular font-medium">
+                                      {new Date(visit.createdAt).toLocaleString()}
+                                    </span>
+                                    <span className="flex items-center gap-1.5">
+                                      {visit.urgent && <PilotBadge tone="warning">Urgent</PilotBadge>}
+                                      {visit.cancelled ? (
+                                        <PilotBadge tone="danger">Cancelled</PilotBadge>
+                                      ) : (
+                                        <PilotBadge tone="forest">Recorded</PilotBadge>
+                                      )}
+                                    </span>
+                                  </div>
+                                  <details className="text-[11px] text-muted-foreground">
+                                    <summary className="cursor-pointer select-none hover:text-foreground">
+                                      Technical references
+                                    </summary>
+                                    <p className="lb-mono mt-0.5">
+                                      Visit {visit.visit} · Order {visit.id}
+                                    </p>
+                                  </details>
                                 </li>
                               ))}
                             </ul>
@@ -893,7 +961,7 @@ export function Patients({revision,permissions,close,closeLabel='← Workspace',
             )}
 
             {review && (
-              <div className="space-y-3 rounded-[10px] border border-[#e5c65c] bg-[#fff9e6]/70 p-4">
+              <div className="space-y-3 rounded-[10px] border border-[#e5c65c] bg-[var(--lb-amber-bg)] p-4">
                 {candidates.isPending && <p role="status" className="text-xs text-[#6e5000]">Checking matches…</p>}
                 {candidates.error && (
                   <PilotAlert tone="danger" role="alert">{failure(candidates.error)}</PilotAlert>

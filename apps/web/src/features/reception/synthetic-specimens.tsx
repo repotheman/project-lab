@@ -1,6 +1,6 @@
 'use client';
 
-import { type ComponentProps, type FormEvent, useRef, useState } from 'react';
+import { type ComponentProps, type FormEvent, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { AccessReauthPrompt } from '../organization/access-reauth';
@@ -19,6 +19,8 @@ type Props={
   permissions:string[];
   close:()=>void;
   onSessionUpdate:ComponentProps<typeof AccessReauthPrompt>['onVerified'];
+  initialOrder?:string;
+  onInitialOrderConsumed?:()=>void;
 };
 const endpoint='/api/v1/reception/synthetic/specimens';
 
@@ -38,14 +40,18 @@ async function call(revision:string,path:string,body?:object,key?:string) {
   return response;
 }
 
-export function SyntheticSpecimens({revision,permissions,close,onSessionUpdate}:Props) {
+export function SyntheticSpecimens({revision,permissions,close,onSessionUpdate,initialOrder,onInitialOrderConsumed}:Props) {
   const cache=useQueryClient();
   const has=(code:string)=>permissions.includes(code);
   const [selected,setSelected]=useState<string>();
   const [state,setState]=useState('');
   const [page,setPage]=useState(0);
   const [urgent,setUrgent]=useState(false);
-  const [filters,setFilters]=useState<Record<string,string>>({});
+  const [filters,setFilters]=useState<Record<string,string>>(():Record<string,string>=>initialOrder?{order:initialOrder}:{});
+  useEffect(()=>{
+    if(initialOrder) onInitialOrderConsumed?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[]);
   const [verify,setVerify]=useState(false);
   const retry=useRef<{request:string;key:string}>(undefined);
   const submitting=useRef(false);
@@ -117,6 +123,26 @@ export function SyntheticSpecimens({revision,permissions,close,onSessionUpdate}:
   return <section className="space-y-4">
     <button onClick={close} disabled={mutation.isPending}>Back to workspace</button>
     <h2>Synthetic specimens</h2>
+    {filters.order && (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-mint-border bg-mint-soft/60 px-3 py-2 text-xs text-foreground dark:bg-mint-soft">
+        <span>Filtered to order <span className="lb-mono font-semibold">{filters.order}</span></span>
+        <button
+          type="button"
+          data-lb-control="true"
+          className="cursor-pointer rounded-[6px] border border-border bg-card px-2.5 py-1 text-xs font-medium text-foreground hover:bg-[var(--lb-hover-bg)]"
+          onClick={() => {
+            setFilters(prev => {
+              const next = { ...prev };
+              delete next.order;
+              return next;
+            });
+            setPage(0);
+          }}
+        >
+          Clear order filter
+        </button>
+      </div>
+    )}
     <form onSubmit={e=>{e.preventDefault();scan.mutate(String(new FormData(e.currentTarget).get('barcode')).trim());}}>
       <label>Specimen barcode <input name="barcode" required /></label>
       <button disabled={scan.isPending || mutation.isPending}>Find specimen</button>

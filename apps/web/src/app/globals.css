@@ -1,17 +1,337 @@
 @import "tailwindcss";
 
-@theme {
-  --color-background: #f4f7fa;
-  --color-foreground: #172b3a;
-  --color-card: #ffffff;
-  --color-primary: #075985;
-  --color-primary-foreground: #ffffff;
-  --color-muted-foreground: #475569;
-  --color-border: #d5dfe7;
-  --color-success: #166534;
-  --color-destructive: #991b1b;
-  --color-ring: #075985;
-  --font-sans: "Segoe UI", system-ui, sans-serif;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+  font-family: "Inter";
+  src: url("/fonts/InterVariable.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
 
-body { @apply bg-background font-sans text-foreground antialiased; }
+@theme inline {
+  --color-background: var(--lb-app-bg);
+  --color-foreground: var(--lb-charcoal);
+  --color-card: var(--lb-surface);
+  --color-primary: var(--lb-primary-bg);
+  --color-primary-foreground: var(--lb-primary-fg);
+  --color-muted-foreground: var(--lb-muted);
+  --color-border: var(--lb-divider);
+  --color-success: var(--lb-success-text);
+  --color-destructive: var(--lb-vermilion-text);
+  --color-ring: var(--lb-ink);
+  --color-mint: var(--lb-mint);
+  --color-mint-soft: var(--lb-mint-soft);
+  --color-mint-border: var(--lb-mint-border);
+  --color-forest: var(--lb-forest);
+  --color-vermilion: var(--lb-vermilion);
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Core light monochrome palette */
+  --lb-app-bg: #fafafa;
+  --lb-surface: #ffffff;
+  --lb-surface-elevated: #ffffff;
+  --lb-sidebar-bg: #ffffff;
+  --lb-hover-bg: #f3f4f6;
+  --lb-input-bg: #ffffff;
+  --lb-primary-bg: #000000;
+  --lb-primary-fg: #ffffff;
+  --lb-primary-hover: #1a1a1a;
+
+  --lb-ink: #000000;
+  --lb-charcoal: #111111;
+  --lb-text: #1a1a1a;
+  --lb-white: #ffffff;
+  --lb-soft-grey: #f5f5f5;
+  --lb-surface-subtle: #fafafa;
+  --lb-divider: #e6e6e6;
+  --lb-divider-strong: #d0d0d0;
+  --lb-divider-hover: #a8a8a8;
+  --lb-muted: #59606a;
+  --lb-placeholder: #666e78;
+  --lb-disabled-bg: #e5e7eb;
+  --lb-disabled-text: #4a5058;
+
+  /* Brand & semantic accents */
+  --lb-mint: #6bff91;
+  --lb-mint-hover: #52f07b;
+  --lb-mint-soft: #ebfff0;
+  --lb-mint-border: #36c95d;
+  --lb-forest: #1c3b36;
+  --lb-forest-soft: #eaf2f0;
+  --lb-forest-border: #bdd4cf;
+  --lb-info-text: #1c3b36;
+  --lb-acid: #bfff04;
+  --lb-acid-border: #9cd100;
+  --lb-stone: #dfd5cb;
+  --lb-stone-soft: #f6f2ee;
+
+  /* Status colors */
+  --lb-success-text: #14472a;
+  --lb-success-border: #8ee5a4;
+  --lb-vermilion: #fe432a;
+  --lb-vermilion-text: #b8220d;
+  --lb-vermilion-soft: #fff1ee;
+  --lb-vermilion-border: #f5b4aa;
+  --lb-danger-hover: #ffe4de;
+  --lb-amber-bg: #fff9e6;
+  --lb-amber-border: #e5c65c;
+  --lb-amber-text: #6e5000;
+  --lb-sky-bg: #f0f9ff;
+  --lb-sky-border: #7dd3fc;
+  --lb-sky-text: #0c4a6e;
+
+  /* Fixed editorial dark panel (used on auth split-screen brand column) */
+  --lb-brand-panel-bg: #000000;
+  --lb-brand-panel-fg: #ffffff;
+  --lb-brand-panel-muted: #d2d6dc;
+  --lb-brand-panel-subtle: #a3abb5;
+  --lb-brand-panel-line: rgba(255, 255, 255, 0.06);
+
+  /* Typography */
+  --lb-font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --lb-font-mono: "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Control geometry & elevation */
+  --lb-radius-control: 8px;
+  --lb-radius-panel: 12px;
+  --lb-radius-pill: 9999px;
+  --lb-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.06);
+  --lb-control-h-sm: 2rem;
+  --lb-control-h-md: 2.375rem;
+  --lb-control-h-lg: 2.75rem;
+}
+
+.dark,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Core dark monochrome palette (calm charcoal, never pure black wash) */
+  --lb-app-bg: #101113;
+  --lb-surface: #181a1d;
+  --lb-surface-elevated: #212428;
+  --lb-sidebar-bg: #141618;
+  --lb-hover-bg: #25282d;
+  --lb-input-bg: #1d2024;
+  --lb-primary-bg: #f5f5f5;
+  --lb-primary-fg: #111111;
+  --lb-primary-hover: #e4e6ea;
+
+  --lb-ink: #f5f5f5;
+  --lb-charcoal: #f5f5f5;
+  --lb-text: #e8eaee;
+  --lb-white: #181a1d;
+  --lb-soft-grey: #212428;
+  --lb-surface-subtle: #141618;
+  --lb-divider: #303338;
+  --lb-divider-strong: #41464e;
+  --lb-divider-hover: #5c636f;
+  --lb-muted: #a8afba;
+  --lb-placeholder: #8e96a3;
+  --lb-disabled-bg: #22252a;
+  --lb-disabled-text: #949ca8;
+
+  /* Brand & semantic accents (mint preserved selectively) */
+  --lb-mint: #6bff91;
+  --lb-mint-hover: #52f07b;
+  --lb-mint-soft: #13261c;
+  --lb-mint-border: #2f7d4d;
+  --lb-forest: #1c3b36;
+  --lb-forest-soft: #152422;
+  --lb-forest-border: #2e5952;
+  --lb-info-text: #a7d7ce;
+  --lb-acid: #bfff04;
+  --lb-acid-border: #7ea300;
+  --lb-stone: #4a453f;
+  --lb-stone-soft: #24211e;
+
+  /* Status colors tuned for WCAG 2.2 AA contrast on dark surfaces */
+  --lb-success-text: #86efac;
+  --lb-success-border: #2f7d4d;
+  --lb-vermilion: #fe432a;
+  --lb-vermilion-text: #fca5a5;
+  --lb-vermilion-soft: #2b1615;
+  --lb-vermilion-border: #7f2e28;
+  --lb-danger-hover: #3b1d1b;
+  --lb-amber-bg: #2a2210;
+  --lb-amber-border: #7a6020;
+  --lb-amber-text: #fcd34d;
+  --lb-sky-bg: #13222f;
+  --lb-sky-border: #2b5978;
+  --lb-sky-text: #93c5fd;
+
+  --lb-brand-panel-bg: #0c0d10;
+  --lb-brand-panel-fg: #f5f5f5;
+  --lb-brand-panel-muted: #c6ccd6;
+  --lb-brand-panel-subtle: #9aa3b0;
+  --lb-brand-panel-line: rgba(255, 255, 255, 0.055);
+
+  --lb-shadow-overlay: 0 16px 40px rgba(0, 0, 0, 0.55), 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+@layer base {
+  html,
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+
+  ::placeholder {
+    color: var(--lb-placeholder);
+  }
+}
+
+.lb-mono {
+  font-family: var(--lb-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/*
+ * Compatibility mapping for operational screens not yet refactored in FE-B..FE-E.
+ * Ensures hardcoded light utility classes adapt cleanly in Dark mode without
+ * altering Light mode, brand panels, or printed artifacts.
+ */
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-white):not([data-lb-surface="fixed-light"]) {
+  background-color: var(--lb-surface);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-\[\#fafafa\]):not([data-lb-surface="fixed-light"]) {
+  background-color: var(--lb-app-bg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-\[\#f5f5f5\]):not([data-lb-surface="fixed-light"]) {
+  background-color: var(--lb-surface-elevated);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-slate-50, .bg-gray-100):not([data-lb-surface="fixed-light"]) {
+  background-color: var(--lb-surface-elevated);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-slate-200):not([data-lb-surface="fixed-light"]) {
+  background-color: var(--lb-hover-bg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-black):not([data-lb-surface="fixed-dark"]):not([data-lb-surface="fixed-dark"] *) {
+  background-color: var(--lb-primary-bg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-black.text-white):not([data-lb-surface="fixed-dark"]):not([data-lb-surface="fixed-dark"] *) {
+  color: var(--lb-primary-fg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.text-black, .text-\[\#111111\], .text-\[\#1a1a1a\]):not([data-lb-surface="fixed-light"]):not([data-lb-surface="fixed-dark"] *):not([data-lb-surface="fixed-light"] *) {
+  color: var(--lb-charcoal);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.text-\[\#59606a\], .text-\[\#4a5058\], .text-\[\#666e78\]):not([data-lb-surface="fixed-light"]):not([data-lb-surface="fixed-dark"] *):not([data-lb-surface="fixed-light"] *) {
+  color: var(--lb-muted);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-\[\#e6e6e6\], .border-\[\#f0f0f0\]) {
+  border-color: var(--lb-divider);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-\[\#d0d0d0\], .border-gray-400) {
+  border-color: var(--lb-divider-strong);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-black) {
+  border-color: var(--lb-ink);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-amber-50, .bg-\[\#fff9e6\]) {
+  background-color: var(--lb-amber-bg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-amber-700\/40, .border-amber-700\/60, .border-\[\#e5c65c\]) {
+  border-color: var(--lb-amber-border);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.text-\[\#92400E\], .text-\[\#6e5000\]) {
+  color: var(--lb-amber-text);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-red-50, .bg-\[\#fff1ee\]) {
+  background-color: var(--lb-vermilion-soft);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-\[\#f5b4aa\]) {
+  border-color: var(--lb-vermilion-border);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.text-\[\#b8220d\]) {
+  color: var(--lb-vermilion-text);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-emerald-50, .bg-\[\#ebfff0\]) {
+  background-color: var(--lb-mint-soft);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-\[\#8ee5a4\], .border-\[\#36c95d\]) {
+  border-color: var(--lb-mint-border);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.text-\[\#14472a\]) {
+  color: var(--lb-success-text);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-\[\#eaf2f0\]) {
+  background-color: var(--lb-forest-soft);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-\[\#bdd4cf\]) {
+  border-color: var(--lb-forest-border);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.text-\[\#1c3b36\]) {
+  color: var(--lb-info-text);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-sky-50, .bg-sky-100) {
+  background-color: var(--lb-sky-bg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.bg-\[\#f6f2ee\]) {
+  background-color: var(--lb-stone-soft);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.border-\[\#dfd5cb\]) {
+  border-color: var(--lb-stone);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.hover\:bg-white:hover, .hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-gray-50:hover, .hover\:bg-gray-100:hover, .hover\:bg-\[\#fafafa\]:hover, .hover\:bg-\[\#f7f7f7\]:hover, .hover\:bg-\[\#f5f5f5\]:hover) {
+  background-color: var(--lb-hover-bg);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.hover\:bg-amber-100:hover) {
+  background-color: #3a2f15;
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.hover\:bg-red-50:hover, .hover\:bg-\[\#fff1ee\]:hover) {
+  background-color: var(--lb-danger-hover);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.hover\:text-black:hover) {
+  color: var(--lb-charcoal);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.focus-visible\:outline-black:focus-visible) {
+  outline-color: var(--lb-ink);
+}
+:is(.dark, [data-theme="dark"]) :is(.workstation, .lb-shell, .lb-login-shell, .lb-pilot) :where(.focus-visible\:border-black:focus-visible) {
+  border-color: var(--lb-ink);
+}
+
+/* Keep printed clinical documents, invoices, estimates and labels strictly white-paper */
+@media print {
+  :root,
+  html,
+  html.dark,
+  [data-theme="dark"],
+  body {
+    color-scheme: light !important;
+    --lb-app-bg: #ffffff;
+    --lb-surface: #ffffff;
+    --lb-surface-elevated: #ffffff;
+    --lb-sidebar-bg: #ffffff;
+    --lb-input-bg: #ffffff;
+    --lb-charcoal: #111111;
+    --lb-text: #1a1a1a;
+    --lb-ink: #000000;
+    --lb-muted: #59606a;
+    --lb-divider: #d0d0d0;
+    --lb-divider-strong: #a8a8a8;
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

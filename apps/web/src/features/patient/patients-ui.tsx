@@ -38,7 +38,7 @@ export function PatientMatchesTable({
 }) {
   return (
     <div
-      className="lb-scroll-region overflow-x-auto rounded-[10px] border border-[#e6e6e6] bg-white"
+      className="lb-scroll-region overflow-x-auto rounded-[10px] border border-border bg-card"
       tabIndex={0}
       role="region"
       aria-label={caption}
@@ -47,7 +47,7 @@ export function PatientMatchesTable({
         {/* Sticky proportional column header */}
         <div
           aria-hidden="true"
-          className="sticky top-0 z-10 grid grid-cols-[minmax(130px,0.9fr)_minmax(200px,1.7fr)_minmax(100px,0.7fr)_minmax(135px,0.9fr)_minmax(130px,0.8fr)] items-center gap-3 border-b border-[#e6e6e6] bg-[#fafafa] px-4 py-2.5 pl-[19px] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#59606a]"
+          className="sticky top-0 z-10 grid grid-cols-[minmax(130px,0.9fr)_minmax(200px,1.7fr)_minmax(100px,0.7fr)_minmax(135px,0.9fr)_minmax(130px,0.8fr)] items-center gap-3 border-b border-border bg-[var(--lb-surface-subtle)] px-4 py-2.5 pl-[19px] text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground"
         >
           <span>Patient ID</span>
           <span>Patient name</span>
@@ -56,24 +56,25 @@ export function PatientMatchesTable({
           <span className="text-right">Action</span>
         </div>
 
-        <ul className="divide-y divide-[#e6e6e6]">
+        <ul className="divide-y divide-border">
           {rows.map(p => (
             <li key={p.id}>
               <button
                 type="button"
+                data-lb-control="true"
                 onClick={() => open(p.id)}
-                className="group grid w-full cursor-pointer grid-cols-[minmax(130px,0.9fr)_minmax(200px,1.7fr)_minmax(100px,0.7fr)_minmax(135px,0.9fr)_minmax(130px,0.8fr)] items-center gap-3 border-l-[3px] border-l-transparent px-4 py-3 text-left transition-colors hover:border-l-[#6bff91] hover:bg-[#f7f7f7] focus-visible:border-l-[#36c95d] focus-visible:bg-[#ebfff0] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+                className="group grid w-full cursor-pointer grid-cols-[minmax(130px,0.9fr)_minmax(200px,1.7fr)_minmax(100px,0.7fr)_minmax(135px,0.9fr)_minmax(130px,0.8fr)] items-center gap-3 border-l-[3px] border-l-transparent px-4 py-3 text-left transition-colors hover:border-l-[#6bff91] hover:bg-[var(--lb-hover-bg)] focus-visible:border-l-[#36c95d] focus-visible:bg-mint-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
-                <span className="lb-mono truncate text-xs font-semibold text-black">
+                <span className="lb-mono truncate text-xs font-semibold text-foreground">
                   {p.patientNo}
                 </span>
-                <span className="truncate text-sm font-medium text-[#1a1a1a] group-hover:text-black">
+                <span className="truncate text-sm font-medium text-[var(--lb-text)] group-hover:text-foreground">
                   {p.fullName}
                 </span>
-                <span className="text-xs text-[#59606a]">
+                <span className="text-xs text-muted-foreground">
                   {p.ageDisplay || '—'}
                 </span>
-                <span className="lb-mono text-xs text-[#59606a]">
+                <span className="lb-mono text-xs text-muted-foreground">
                   {p.maskedMobile || '—'}
                 </span>
                 <span className="flex justify-end">
@@ -83,7 +84,7 @@ export function PatientMatchesTable({
                       Review match
                     </PilotBadge>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-[#59606a] transition-colors group-hover:text-black">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground">
                       Open profile <span aria-hidden="true">→</span>
                     </span>
                   )}

@@ -47,5 +47,15 @@ test('real staff session, switch, lock, resume and logout', async ({ page }) => 
   await expect(page.getByLabel('Username')).toBeVisible();
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Staff sign in' })).toBeVisible();
-  expect(await page.evaluate(() => [localStorage.length,sessionStorage.length])).toEqual([0,0]);
+  // Permit only the approved non-sensitive appearance key (`labbuddy-theme`); forbid all other storage.
+  const storage = await page.evaluate(() => ({
+    sessionLength: sessionStorage.length,
+    unexpectedLocalKeys: Object.keys(localStorage).filter(k => k !== 'labbuddy-theme'),
+    themeValue: localStorage.getItem('labbuddy-theme'),
+  }));
+  expect(storage.sessionLength).toBe(0);
+  expect(storage.unexpectedLocalKeys).toEqual([]);
+  if (storage.themeValue !== null) {
+    expect(['light', 'dark', 'system']).toContain(storage.themeValue);
+  }
 });

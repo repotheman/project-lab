@@ -2,11 +2,8 @@
 
 import { useState } from 'react';
 import { command, type Session } from '@/lib/api/session';
-
-const INPUT_CLASS =
-  'w-full rounded border border-border bg-background px-3 py-1.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-const BTN_PRIMARY =
-  'cursor-pointer rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:brightness-90 disabled:opacity-60';
+import { Alert, Button, Input } from '@/components/ui';
+import { AlertTriangleIcon, ShieldIcon } from '@/components/pilot/icons';
 
 export function AccessReauthPrompt({
   revision,
@@ -40,44 +37,45 @@ export function AccessReauthPrompt({
   return (
     <form
       onSubmit={e => void handleSubmit(e)}
-      className="grid gap-3 rounded border border-amber-700/40 bg-amber-50 p-3 sm:grid-cols-3"
+      className="grid gap-3 rounded-[10px] border border-[#e5c65c] bg-[#fff9e6] p-3.5 sm:grid-cols-3"
     >
-      <p className="text-xs font-semibold text-[#92400E] sm:col-span-3">
-        Fresh authenticator verification (TOTP) is required for access changes (valid for 5 minutes).
+      <p className="flex items-center gap-1.5 text-xs font-semibold text-[#6e5000] sm:col-span-3">
+        <ShieldIcon size={14} className="shrink-0" />
+        Fresh authenticator verification (TOTP) is required for protected changes (valid for 5 minutes).
       </p>
       {error && (
-        <p role="alert" className="text-xs text-destructive sm:col-span-3">
+        <Alert tone="danger" role="alert" icon={<AlertTriangleIcon size={14} />} className="sm:col-span-3">
           {error}
-        </p>
+        </Alert>
       )}
-      <label className="space-y-1 text-xs font-semibold">
+      <label className="grid gap-1 text-xs font-medium text-[#111111]">
         Password
-        <input
+        <Input
           type="password"
           required
           autoComplete="current-password"
-          className={INPUT_CLASS}
           value={password}
           onChange={e => setPassword(e.target.value)}
         />
       </label>
-      <label className="space-y-1 text-xs font-semibold">
+      <label className="grid gap-1 text-xs font-medium text-[#111111]">
         Authenticator code
-        <input
+        <Input
           type="text"
           required
           inputMode="numeric"
           autoComplete="one-time-code"
           maxLength={6}
-          className={INPUT_CLASS}
+          placeholder="000000"
+          className="lb-mono tracking-[0.18em]"
           value={otp}
           onChange={e => setOtp(e.target.value)}
         />
       </label>
       <div className="flex items-end">
-        <button type="submit" disabled={busy} className={BTN_PRIMARY}>
+        <Button type="submit" variant="primary" size="md" loading={busy}>
           {busy ? 'Verifying…' : 'Verify MFA'}
-        </button>
+        </Button>
       </div>
     </form>
   );

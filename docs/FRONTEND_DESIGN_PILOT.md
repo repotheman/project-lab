@@ -2,10 +2,10 @@
 
 **Pilot acceptance** — Apply the [workstation rules](UI_UX_GUIDELINES.md) to Login, Reception and Patients. Show keyboard sign-in and branch selection, patient search and return, inline registration and a saved enquiry. Compare effort with the previous path where possible. Preserve focus, permissions, active branch, patient confirmation and existing booking integrations. Report unmeasured [task targets](PRD.md) honestly.
 
-Status: **Pilot implemented (uncommitted for review)**
-Scope: **Staff Login**, **Reception Workspace**, **Patient List & Search**
+Status: **Promoted into FE-A application-wide design system (pending senior acceptance)**
+Scope: **Global tokens & UI primitives (`components/ui/`)**, **Persistent AppShell & `/workspace/*` routing**, **Staff Login & System Status**, **Reception Workspace**, **Patient List & Search**
 
-This pilot establishes the visual direction for LabBuddy without modifying backend code, database migrations, authentication/session contracts, authorization rules, API payloads, financial calculations, or unrelated workstation modules.
+This pilot has been promoted into the FE-A design system and persistent application shell without modifying backend code, database migrations, authentication/session contracts, authorization rules, API payloads, financial calculations, or unrelated workstation workflows. The P0 unlayered `workstation.css` button color override (`#075985` on `#000000`) and `pilot-theme.css` `[role="alert"]` warning override identified during FE-0/FE-1 have been resolved in FE-A. See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) and [FRONTEND_ROADMAP.md](FRONTEND_ROADMAP.md).
 
 ---
 

@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { z } from 'zod';
-import { PilotAlert, PilotButton } from '@/components/pilot/primitives';
+import { Alert, Button } from '@/components/ui';
 import { AlertTriangleIcon, EyeIcon, EyeOffIcon, ShieldIcon } from '@/components/pilot/icons';
 import { useSchemaForm } from '@/hooks/use-schema-form';
 
@@ -22,6 +22,9 @@ const reset = z.object({
 
 type Props = { submit: (value: object) => Promise<void>; busy: boolean };
 
+const fieldCls =
+  'h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#111111] placeholder:text-[#666e78] focus-visible:border-black focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-black aria-[invalid=true]:border-[#fe432a]';
+
 export function Credentials({ locked, submit, busy }: Props & { locked: boolean }) {
   const { register, handleSubmit, formState: { errors } } = useSchemaForm(credentials);
   const [showPassword, setShowPassword] = useState(false);
@@ -37,7 +40,7 @@ export function Credentials({ locked, submit, busy }: Props & { locked: boolean 
         <input type="hidden" {...register('login', { value: 'locked' })} />
       ) : (
         <div className="grid gap-1.5">
-          <label htmlFor="lb-login-username" className="text-[13px] font-medium text-[#1a1a1a]">
+          <label htmlFor="lb-login-username" className="text-[13px] font-medium text-[#111111]">
             Username
           </label>
           <input
@@ -45,14 +48,14 @@ export function Credentials({ locked, submit, busy }: Props & { locked: boolean 
             autoComplete="username"
             placeholder="Enter your staff username"
             aria-invalid={Boolean(errors.login)}
-            className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a] placeholder:text-[#7a828c]"
+            className={fieldCls}
             {...register('login')}
           />
         </div>
       )}
 
       <div className="grid gap-1.5">
-        <label htmlFor="lb-login-password" className="text-[13px] font-medium text-[#1a1a1a]">
+        <label htmlFor="lb-login-password" className="text-[13px] font-medium text-[#111111]">
           Password
         </label>
         <div className="relative">
@@ -62,11 +65,12 @@ export function Credentials({ locked, submit, busy }: Props & { locked: boolean 
             autoComplete="current-password"
             placeholder="Enter your password"
             aria-invalid={Boolean(errors.password)}
-            className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 pr-11 text-sm text-[#1a1a1a] placeholder:text-[#7a828c]"
+            className={`${fieldCls} pr-11`}
             {...register('password')}
           />
           <button
             type="button"
+            data-lb-control="true"
             onClick={() => setShowPassword(value => !value)}
             aria-label={showPassword ? 'Hide password' : 'Show password'}
             aria-pressed={showPassword}
@@ -78,7 +82,10 @@ export function Credentials({ locked, submit, busy }: Props & { locked: boolean 
       </div>
 
       <div className="grid gap-1.5">
-        <label htmlFor="lb-login-otp" className="flex items-center justify-between text-[13px] font-medium text-[#1a1a1a]">
+        <label
+          htmlFor="lb-login-otp"
+          className="flex items-center justify-between text-[13px] font-medium text-[#111111]"
+        >
           <span className="inline-flex items-center gap-1.5">
             <ShieldIcon size={14} className="text-[#1c3b36]" />
             Authenticator code
@@ -92,7 +99,7 @@ export function Credentials({ locked, submit, busy }: Props & { locked: boolean 
           maxLength={6}
           placeholder="000000"
           aria-invalid={Boolean(errors.otp)}
-          className="lb-mono h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm tracking-[0.22em] text-[#1a1a1a] placeholder:tracking-[0.22em] placeholder:text-[#9aa1aa]"
+          className={`lb-mono ${fieldCls} tracking-[0.22em] placeholder:tracking-[0.22em]`}
           {...register('otp')}
         />
       </div>
@@ -100,22 +107,23 @@ export function Credentials({ locked, submit, busy }: Props & { locked: boolean 
       {errorList.length > 0 && (
         <div className="grid gap-2">
           {errorList.map(e => (
-            <PilotAlert key={e.message} tone="danger" role="alert" icon={<AlertTriangleIcon size={15} />}>
+            <Alert key={e.message} tone="danger" role="alert" icon={<AlertTriangleIcon size={15} />}>
               {e.message}
-            </PilotAlert>
+            </Alert>
           ))}
         </div>
       )}
 
-      <PilotButton type="submit" variant="primary" size="lg" disabled={busy} className="mt-1 w-full font-semibold">
+      <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-1 w-full font-semibold">
         {busy ? (locked ? 'Unlocking…' : 'Signing in…') : (locked ? 'Unlock' : 'Sign in')}
-      </PilotButton>
+      </Button>
     </form>
   );
 }
 
 export function Reset({ submit, busy }: Props) {
   const { register, handleSubmit, formState: { errors } } = useSchemaForm(reset);
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const errorList = Object.values(errors);
   return (
     <form
@@ -123,49 +131,59 @@ export function Reset({ submit, busy }: Props) {
       onSubmit={handleSubmit(({ code, newPassword }) => submit({ code, newPassword }))}
       noValidate
     >
-      <p className="text-sm leading-5 text-[#59606a]">
-        Use your private recovery code or contact your identity operator.
-      </p>
-
       <div className="grid gap-1.5">
-        <label htmlFor="lb-reset-code" className="text-[13px] font-medium text-[#1a1a1a]">
+        <label htmlFor="lb-reset-code" className="text-[13px] font-medium text-[#111111]">
           Recovery code
         </label>
         <input
           id="lb-reset-code"
           type="password"
           autoComplete="off"
+          placeholder="Enter single-use recovery code"
           aria-invalid={Boolean(errors.code)}
-          className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a]"
+          className={fieldCls}
           {...register('code')}
         />
       </div>
 
       <div className="grid gap-1.5">
-        <label htmlFor="lb-reset-new" className="text-[13px] font-medium text-[#1a1a1a]">
+        <label htmlFor="lb-reset-new" className="text-[13px] font-medium text-[#111111]">
           New password
         </label>
-        <input
-          id="lb-reset-new"
-          type="password"
-          autoComplete="new-password"
-          placeholder="15 to 128 characters"
-          aria-invalid={Boolean(errors.newPassword)}
-          className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a] placeholder:text-[#7a828c]"
-          {...register('newPassword')}
-        />
+        <div className="relative">
+          <input
+            id="lb-reset-new"
+            type={showNewPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            placeholder="15 to 128 characters"
+            aria-invalid={Boolean(errors.newPassword)}
+            className={`${fieldCls} pr-11`}
+            {...register('newPassword')}
+          />
+          <button
+            type="button"
+            data-lb-control="true"
+            onClick={() => setShowNewPassword(v => !v)}
+            aria-label={showNewPassword ? 'Hide new password' : 'Show new password'}
+            aria-pressed={showNewPassword}
+            className="absolute inset-y-0 right-0 flex w-10 cursor-pointer items-center justify-center rounded-r-[8px] text-[#59606a] hover:text-black focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-black"
+          >
+            {showNewPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+          </button>
+        </div>
       </div>
 
       <div className="grid gap-1.5">
-        <label htmlFor="lb-reset-repeat" className="text-[13px] font-medium text-[#1a1a1a]">
+        <label htmlFor="lb-reset-repeat" className="text-[13px] font-medium text-[#111111]">
           Confirm password
         </label>
         <input
           id="lb-reset-repeat"
-          type="password"
+          type={showNewPassword ? 'text' : 'password'}
           autoComplete="new-password"
+          placeholder="Re-enter your new password"
           aria-invalid={Boolean(errors.repeat)}
-          className="h-11 w-full rounded-[8px] border border-[#d0d0d0] bg-white px-3 text-sm text-[#1a1a1a]"
+          className={fieldCls}
           {...register('repeat')}
         />
       </div>
@@ -173,16 +191,16 @@ export function Reset({ submit, busy }: Props) {
       {errorList.length > 0 && (
         <div className="grid gap-2">
           {errorList.map(e => (
-            <PilotAlert key={e.message} tone="danger" role="alert" icon={<AlertTriangleIcon size={15} />}>
+            <Alert key={e.message} tone="danger" role="alert" icon={<AlertTriangleIcon size={15} />}>
               {e.message}
-            </PilotAlert>
+            </Alert>
           ))}
         </div>
       )}
 
-      <PilotButton type="submit" variant="primary" size="lg" disabled={busy} className="mt-1 w-full font-semibold">
+      <Button type="submit" variant="primary" size="lg" loading={busy} className="mt-1 w-full font-semibold">
         {busy ? 'Resetting…' : 'Reset password'}
-      </PilotButton>
+      </Button>
     </form>
   );
 }

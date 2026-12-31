@@ -1,6 +1,6 @@
 'use client';
 
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
 import {CommercialApiError,getJson,mutateJson} from '../price-draft-preview/api';
 import {AccessReauthPrompt} from '../organization/access-reauth';
@@ -13,14 +13,22 @@ type Day=Partial<Record<keyof typeof labels,number>>&{date:string;zone:string;mo
 type Job={id:string;state:string;createdAt:string;attempts:number;errorCode?:string;nextRun?:string;successor?:string;requester:boolean};
 type Event={id:string;at:string;actorId?:string;entityType:string;action:string;entityId:string;scope:string};
 type Backup={checkedAt?:string;completedAt?:string;outcome:string};
-type Props={context:string;branch:string;permissions:string[];backup:boolean;close:()=>void;
+type DashboardTab='Daily'|'Audit'|'Jobs'|'Backup';
+type Props={context:string;branch:string;permissions:string[];backup:boolean;initialTab?:DashboardTab;onTabChange?:(tab:DashboardTab)=>void;close:()=>void;
   onSessionUpdate:(s:Session)=>void;open:(task:string)=>void};
-const button='rounded-md border px-3 py-2 text-sm font-medium disabled:opacity-50 hover:bg-slate-100';
+const button='rounded-[8px] border border-[var(--lb-divider-strong)] bg-card px-3 py-1.5 text-sm font-medium text-foreground transition-colors disabled:opacity-50 hover:bg-[var(--lb-hover-bg)]';
 const stamp=(value:string)=>new Date(value).toLocaleString();
-export function Dashboard({context,branch,permissions,backup,close,onSessionUpdate,open}:Props){
+export function Dashboard({context,branch,permissions,backup,initialTab,onTabChange,close,onSessionUpdate,open}:Props){
   const can=(code:string)=>permissions.includes(code);
-  const tabs=['Daily','Audit','Jobs','Backup'].filter((_,i)=>[can('dashboard.read'),can('audit.read'),can('jobs.read'),backup][i]);
-  const [tab,setTab]=useState(tabs[0]);
+  const tabs=(['Daily','Audit','Jobs','Backup'] as const).filter((_,i)=>[can('dashboard.read'),can('audit.read'),can('jobs.read'),backup][i]);
+  const [tab,setTab]=useState<DashboardTab>(initialTab && tabs.includes(initialTab) ? initialTab : tabs[0]);
+  useEffect(()=>{
+    if(initialTab && tabs.includes(initialTab) && initialTab !== tab){
+      setTab(initialTab);
+      setPage(0);setTarget(undefined);setMessage('');setVerify(false);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[initialTab]);
   const [date,setDate]=useState('');
   const [state,setState]=useState('FAILED');
   const [page,setPage]=useState(0);
@@ -62,8 +70,8 @@ export function Dashboard({context,branch,permissions,backup,close,onSessionUpda
     <header className="flex flex-wrap items-center gap-3"><button className={button} onClick={close}>Back</button>
       <h2 className="mr-auto text-xl font-semibold">Dashboard · {branch}</h2>
       <button className={button} onClick={()=>void query.refetch()}>Refresh</button></header>
-    <nav className="flex flex-wrap gap-2">{tabs.map(t=><button key={t} className={button+' aria-pressed:bg-slate-200'}
-      aria-pressed={t===tab} onClick={()=>{reset();setTab(t);}}>{t}</button>)}</nav>
+    <nav aria-label="Dashboard sections" className="flex flex-wrap gap-2">{tabs.map(t=><button key={t} type="button" data-lb-control="true" className={button+(t===tab?' !border-primary !bg-primary !text-primary-foreground':'')}
+      aria-pressed={t===tab} onClick={()=>{reset();setTab(t);onTabChange?.(t);}}>{t}</button>)}</nav>
     <div className="flex flex-wrap items-center gap-3">
     {(tab==='Daily'||tab==='Audit')&&<label>{tab==='Daily'?'Branch date':'Audit date (UTC)'} <input className={button} type="date"
       value={date||(tab==='Daily'?day?.date??'':auditDate)} onChange={e=>{setDate(e.target.value);reset();}}/></label>}

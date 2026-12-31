@@ -12,7 +12,7 @@ export function LabBuddyMark({ size = 28, className }: { size?: number; classNam
       fill="none"
       className={className}
     >
-      <rect width="32" height="32" rx="8" fill="currentColor" />
+      <rect width="32" height="32" rx="8" fill="#111111" />
       <path
         d="M12 8h8m-6.5 0v6.2L8.2 22.8a1.5 1.5 0 0 0 1.3 2.2h13a1.5 1.5 0 0 0 1.3-2.2l-5.3-8.6V8"
         stroke="var(--lb-mint, #6BFF91)"
@@ -188,6 +188,210 @@ export function SettingsIcon({ size = 15, ...props }: IconProps) {
     <svg {...base(size, props)}>
       <circle cx="10" cy="10" r="2.6" />
       <path d="M10 3v1.8M10 15.2V17M3 10h1.8M15.2 10H17M5 5l1.3 1.3M13.7 13.7 15 15M15 5l-1.3 1.3M6.3 13.7 5 15" />
+    </svg>
+  );
+}
+
+export function LayoutDashboardIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <rect x="3" y="3" width="6" height="6" rx="1.2" />
+      <rect x="11" y="3" width="6" height="6" rx="1.2" />
+      <rect x="3" y="11" width="6" height="6" rx="1.2" />
+      <rect x="11" y="11" width="6" height="6" rx="1.2" />
+    </svg>
+  );
+}
+
+export function ClipboardListIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <rect x="4" y="4" width="12" height="13.5" rx="1.5" />
+      <path d="M7.5 4V2.8h5V4M7 9h6M7 12.2h6M7 15h3.5" />
+    </svg>
+  );
+}
+
+export function ReceiptIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M4.5 3h11v14l-2-1.4-2 1.4-1.5-1.4-1.5 1.4-2-1.4-2 1.4V3Z" />
+      <path d="M7.2 7.5h5.6M7.2 10.5h3.8" />
+    </svg>
+  );
+}
+
+export function FlaskIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M7.5 3h5M8.5 3v4.8L4.2 15.2A1.4 1.4 0 0 0 5.4 17h9.2a1.4 1.4 0 0 0 1.2-1.8L11.5 7.8V3" />
+      <path d="M6.3 12.5h7.4" />
+    </svg>
+  );
+}
+
+export function BarcodeIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M3.5 5v10M6 5v10M8.5 5v10M11.5 5v10M14 5v10M16.5 5v10" />
+    </svg>
+  );
+}
+
+export function CheckSquareIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <rect x="3.5" y="3.5" width="13" height="13" rx="2" />
+      <path d="m7 10.2 2 2 4-4.2" />
+    </svg>
+  );
+}
+
+export function UsersIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <circle cx="8" cy="7" r="2.6" />
+      <path d="M3.2 16c.5-2.6 2.3-4 4.8-4s4.3 1.4 4.8 4" />
+      <path d="M13 5.2a2.4 2.4 0 0 1 0 4.4M14.8 12.2c1.2.6 2 1.9 2.2 3.8" />
+    </svg>
+  );
+}
+
+export function LayersIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="m10 3.2 7 3.8-7 3.8-7-3.8 7-3.8Z" />
+      <path d="m3 10.4 7 3.8 7-3.8M3 13.8l7 3.8 7-3.8" />
+    </svg>
+  );
+}
+
+export function HistoryIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M3.8 10a6.2 6.2 0 1 0 1.8-4.4L3.5 7.7" />
+      <path d="M3.5 4.2v3.5H7M10 6.8V10l2.4 1.6" />
+    </svg>
+  );
+}
+
+export function ServerIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <rect x="3.5" y="3.5" width="13" height="5.2" rx="1.2" />
+      <rect x="3.5" y="11.3" width="13" height="5.2" rx="1.2" />
+      <path d="M6.5 6.1h.01M6.5 13.9h.01" />
+    </svg>
+  );
+}
+
+export function DatabaseIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <ellipse cx="10" cy="5.2" rx="6" ry="2.4" />
+      <path d="M4 5.2v9.6c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4V5.2" />
+      <path d="M4 10c0 1.3 2.7 2.4 6 2.4s6-1.1 6-2.4" />
+    </svg>
+  );
+}
+
+export function MenuIcon({ size = 17, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
+    </svg>
+  );
+}
+
+export function PanelLeftIcon({ size = 16, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <rect x="3" y="3.5" width="14" height="13" rx="2" />
+      <path d="M7.8 3.5v13" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="m5.5 7.5 4.5 4.5 4.5-4.5" />
+    </svg>
+  );
+}
+
+export function ChevronRightIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="m7.5 5.5 4.5 4.5-4.5 4.5" />
+    </svg>
+  );
+}
+
+export function LogOutIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M8 3.5H4.5a1.5 1.5 0 0 0-1.5 1.5v10a1.5 1.5 0 0 0 1.5 1.5H8" />
+      <path d="M12.5 6.5 16 10l-3.5 3.5M16 10H7.5" />
+    </svg>
+  );
+}
+
+export function RefreshIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M16 10a6 6 0 1 1-1.7-4.2L16 7.5" />
+      <path d="M16 4v3.5h-3.5" />
+    </svg>
+  );
+}
+
+export function ArrowRightIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M4.5 10h11M11 5.5 15.5 10 11 14.5" />
+    </svg>
+  );
+}
+
+export function SunIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <circle cx="10" cy="10" r="3.4" />
+      <path d="M10 2.8v1.6M10 15.6v1.6M2.8 10h1.6M15.6 10h1.6M4.9 4.9l1.1 1.1M14 14l1.1 1.1M15.1 4.9 14 6M6 14l-1.1 1.1" />
+    </svg>
+  );
+}
+
+export function MoonIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M16.2 11.9A6.6 6.6 0 1 1 8.1 3.8a5.2 5.2 0 0 0 8.1 8.1Z" />
+    </svg>
+  );
+}
+
+export function MonitorIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <rect x="2.8" y="3.5" width="14.4" height="9.8" rx="1.6" />
+      <path d="M7.2 16.5h5.6M10 13.3v3.2" />
+    </svg>
+  );
+}
+
+export function PhoneIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M13.8 12.6v1.8a1.4 1.4 0 0 1-1.5 1.4 13.8 13.8 0 0 1-6-2.1 13.5 13.5 0 0 1-4.2-4.2 13.8 13.8 0 0 1-2.1-6A1.4 1.4 0 0 1 1.4 2h1.8a1.4 1.4 0 0 1 1.4 1.2c.1.7.3 1.4.5 2a1.4 1.4 0 0 1-.3 1.5l-.8.8a11 11 0 0 0 4.2 4.2l.8-.8a1.4 1.4 0 0 1 1.5-.3c.6.2 1.3.4 2 .5a1.4 1.4 0 0 1 1.3 1.5Z" transform="translate(2 2) scale(0.92)" />
+    </svg>
+  );
+}
+
+export function SwapIcon({ size = 14, ...props }: IconProps) {
+  return (
+    <svg {...base(size, props)}>
+      <path d="M4 7h12m0 0-3-3m3 3-3 3M16 13H4m0 0 3-3m-3 3 3 3" />
     </svg>
   );
 }
