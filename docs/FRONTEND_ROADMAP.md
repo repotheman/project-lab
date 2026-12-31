@@ -188,6 +188,8 @@
 
 ## FE-8 — Specimen management and laboratory worklist
 
+FE-C added the specimen queue and custody detail, authorized patient search, label actions and history, and the specimen-to-worklist handoff. The worklist has compact rows, arrow-key navigation, a manual refresh and optional polling. The backlog below records the original phase brief. See [FE-C verification](FRONTEND_ACCEPTANCE.md#fe-c-verification).
+
 - **Objective:** Build fast barcode-first operational queues for phlebotomists and technicians with clear custody chains, label history, overdue/urgent badges, and keyboard row selection.
 - **Existing implementation:** Unstyled `synthetic-specimens.tsx` (192 LOC) and `manual-results.tsx` `Worklist` table (lines 75–147).
 - **Remaining tasks:**
@@ -200,11 +202,13 @@
 - **Employee workflows:** Scan → verify identity → collect/receive/process/reject/recollect → label print/history → worklist triage → open result entry.
 - **Acceptance criteria:** [FRONTEND_ACCEPTANCE.md](FRONTEND_ACCEPTANCE.md) §§3–4, 7; label history visible and accurate.
 - **Verification requirements:** Live Playwright `phase8-booking-live.spec.ts`, `phase9-results-live.spec.ts`, `phase9-access-live.spec.ts` in Chromium + Edge.
-- **Progress status:** Not started.
+- **Progress status:** Frontend delivered for isolated verification. Queue summary and status-filter API gaps remain open.
 
 ---
 
 ## FE-9 — Result entry and clinical authorization
+
+FE-C added a compact parameter sheet, exact-revision confirmations, flags and conflict recovery that retains unsaved input. The backlog below records the original phase brief.
 
 - **Objective:** Deliver a distraction-free, keyboard-first manual result entry sheet and a high-clarity clinical verification/authorization review screen with unmistakable abnormal/critical alerts and zero `window.confirm()`.
 - **Existing implementation:** Unstyled `manual-results.tsx` `DraftForm` (lines 163–307) and `clinical-review.tsx` (320 LOC).
@@ -218,11 +222,13 @@
 - **Employee workflows:** Enter/preview/save/submit results; review/compare/communicate critical/return/verify/authorize/amend exact revisions.
 - **Acceptance criteria:** [FRONTEND_ACCEPTANCE.md](FRONTEND_ACCEPTANCE.md) §§3–4, 7; missing values never coerce to `0`; exact revision binding unmistakable.
 - **Verification requirements:** Live Playwright `phase9-results-live.spec.ts`, `phase9-access-live.spec.ts` (plus `PHASE9_VERIFY_CONFLICT=true`) and Phase 10 clinical review verification in Chromium + Edge.
-- **Progress status:** Not started.
+- **Progress status:** Frontend delivered for isolated verification.
 
 ---
 
 ## FE-10 — Reporting, templates and printing
+
+FE-C grouped release candidates by order, added explicit release confirmation and updated the report archive, PDF actions and template fields. The backlog below records the original phase brief.
 
 - **Objective:** Make releasing, previewing, retrieving, amending, and printing immutable PDF reports effortless and reliable, and fix `Report settings` UX bugs.
 - **Existing implementation:** Unstyled `reports.tsx` (233 LOC, hardcoded `#1c3b36` button, raw keys as labels, hidden iframe printing).
@@ -236,7 +242,7 @@
 - **Employee workflows:** Release report, amend released report, resume MFA-paused job, search/print/download from `Reports` or `Patient profile`, configure letterhead templates.
 - **Acceptance criteria:** [FRONTEND_ACCEPTANCE.md](FRONTEND_ACCEPTANCE.md) §§1–3, 6–7; released bytes immutable; `print=true` audited stream preserved; file-size error actionable.
 - **Verification requirements:** Live Playwright `reporting-live.spec.ts`, `phase9-results-live.spec.ts` (`PHASE13_LOCAL_ONLY=true`), and MFA-pause resume check in Chromium + Edge.
-- **Progress status:** Not started.
+- **Progress status:** Frontend delivered for isolated verification. Archive status filtering remains open.
 
 ---
 

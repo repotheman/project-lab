@@ -1,12 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { AccessReauthPrompt } from '../organization/access-reauth';
 import { CommercialApiError, getJson, mutateJson } from '../price-draft-preview/api';
 import { option } from '../reception/reception-selection';
 import { subtractDecimals, sumDecimals } from '@/lib/decimal';
+import { formatMoney } from '@/lib/money';
 import type { Session } from '@/lib/api/session';
 import {
   Alert,
@@ -33,7 +34,16 @@ import {
 const root = 'billing/synthetic/';
 const money = z.string().regex(/^-?\d+(\.\d+)?$/);
 const uuid = z.uuid();
-const documentSchema = z.object({ id: uuid, number: z.string(), currency: z.string(), amount: money });
+const documentSchema = z.object({
+  id: uuid,
+  number: z.string(),
+  currency: z.string(),
+  amount: money,
+  businessDate: z.string().optional(),
+  snapshot: z.object({ order: uuid.nullish() }).nullish(),
+});
+const linkedOrderSchema = z.object({ order: z.object({ id: uuid, patient: uuid }), invoice: uuid.nullish() });
+const patientIdentitySchema = z.object({ id: uuid, fullName: z.string(), patientNo: z.string() });
 const invoiceSchema = z.object({
   document: documentSchema,
   version: z.number().int(),
@@ -56,7 +66,14 @@ const quoteSchema = z.object({
   digest: z.string(),
   lines: z.array(z.object({ configuration: uuid, label: z.string(), total: money })),
 });
-const draftSchema = z.object({ estimateId: uuid, revision: z.number().int() });
+const draftSchema = z.object({
+  estimateId: uuid,
+  revision: z.number().int(),
+  state: z.string(),
+  note: z.string().nullish(),
+  recordedAt: z.string(),
+  items: z.array(z.object({ name: z.string(), compositionName: z.string().nullish() })),
+});
 const issuedSchema = z.object({ document: documentSchema, state: z.string(), expiresAt: z.string() });
 const summarySchema = z.array(
   z.object({
@@ -76,6 +93,7 @@ const summarySchema = z.array(
 );
 
 type Quote = z.infer<typeof quoteSchema>;
+type EstimateDraft = z.infer<typeof draftSchema>;
 type Tender = { tenderId: string; method: string; amount: string; reference: string };
 type BillingTab = 'invoices' | 'estimates' | 'issue' | 'reconciliation';
 type PendingCorrection = {
@@ -86,6 +104,11 @@ type PendingCorrection = {
 };
 
 const newTender = (): Tender => ({ tenderId: crypto.randomUUID(), method: '', amount: '', reference: '' });
+const estimateServices = (draft: EstimateDraft) =>
+  [...new Set(draft.items.map(item => item.compositionName ?? item.name))];
+const estimateTitle = (draft: EstimateDraft) => draft.note?.trim() || estimateServices(draft)[0] || 'Walk-in enquiry';
+const estimateDate = (value: string) =>
+  new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 export function FinancialWorkspace({
   revision,
@@ -132,9 +155,12 @@ export function FinancialWorkspace({
   const [tab, setTab] = useState<BillingTab>(defaultTab);
   const [invoice, setInvoice] = useState(initialInvoice ?? '');
   const [number, setNumber] = useState('');
+  const [invoiceFilter, setInvoiceFilter] = useState('');
   const [page, setPage] = useState(0);
   const [eventsPage, setEventsPage] = useState(0);
   const [estimate, setEstimate] = useState(initialEstimate ?? '');
+  const [estimatePage, setEstimatePage] = useState(0);
+  const [estimateFilter, setEstimateFilter] = useState('');
   const [order, setOrder] = useState(initialOrder ?? '');
   const [selections, setSelections] = useState<string[]>([]);
   const [review, setReview] = useState<{ target: string; estimate: boolean; revision?: number; quotation: Quote }>();
@@ -166,6 +192,49 @@ export function FinancialWorkspace({
     retry: false,
     queryFn: async ({ signal }) => invoiceSchema.parse(await getJson(root + 'invoices/' + invoice, revision, signal)),
   });
+  const canShowPatient = tab === 'invoices' && has('invoice.read') && has('order.read') && has('patient.read');
+  const invoiceDocuments = list.data ?? [];
+  const identityDocuments = new Map(invoiceDocuments.map(document => [document.id, document]));
+  if (detail.data) identityDocuments.set(detail.data.document.id, detail.data.document);
+  const orderIds = [...new Set([...identityDocuments.values()].flatMap(document =>
+    document.snapshot?.order ? [document.snapshot.order] : [],
+  ))];
+  const linkedOrders = useQueries({
+    queries: canShowPatient ? orderIds.map(orderId => ({
+      queryKey: ['billing-linked-order', revision, orderId],
+      gcTime: 0,
+      staleTime: 30_000,
+      retry: false,
+      queryFn: async ({ signal }: { signal: AbortSignal }) =>
+        linkedOrderSchema.parse(await getJson('reception/synthetic/orders/' + orderId, revision, signal)),
+    })) : [],
+  });
+  const ordersById = new Map(linkedOrders.flatMap(query => query.data ? [[query.data.order.id, query.data] as const] : []));
+  const patientIds = [...new Set([...ordersById.values()].flatMap(record =>
+    record.invoice && identityDocuments.get(record.invoice)?.snapshot?.order === record.order.id ? [record.order.patient] : [],
+  ))];
+  const patientIdentities = useQueries({
+    queries: patientIds.map(patientId => ({
+      queryKey: ['billing-patient-identity', revision, patientId],
+      gcTime: 0,
+      staleTime: 30_000,
+      retry: false,
+      queryFn: async ({ signal }: { signal: AbortSignal }) =>
+        patientIdentitySchema.parse(await getJson('patients/' + patientId + '?receptionSelection=true', revision, signal)),
+    })),
+  });
+  const patientsById = new Map(patientIdentities.flatMap(query => query.data ? [[query.data.id, query.data] as const] : []));
+  function patientFor(document: z.infer<typeof documentSchema>) {
+    const orderId = document.snapshot?.order;
+    const linked = orderId ? ordersById.get(orderId) : undefined;
+    return linked?.invoice === document.id ? patientsById.get(linked.order.patient) : undefined;
+  }
+  const loadingIdentities = linkedOrders.some(query => query.isPending) || patientIdentities.some(query => query.isPending);
+  const invoiceTerm = invoiceFilter.trim().toLocaleLowerCase();
+  const filteredInvoices = invoiceTerm ? invoiceDocuments.filter(item => {
+    const patient = patientFor(item);
+    return [patient?.fullName, patient?.patientNo, item.number].some(value => value?.toLocaleLowerCase().includes(invoiceTerm));
+  }) : invoiceDocuments;
   const history = useQuery({
     queryKey: [...base, 'events', invoice, eventsPage],
     enabled: !!invoice && has('invoice.read'),
@@ -174,11 +243,44 @@ export function FinancialWorkspace({
       z.array(eventSchema).parse(await getJson(root + 'invoices/' + invoice + '/events?page=' + eventsPage, revision, signal)),
   });
   const drafts = useQuery({
-    queryKey: [...base, 'drafts'],
-    enabled: has('estimate.read'),
+    queryKey: [...base, 'drafts', estimatePage],
+    enabled: tab === 'estimates' && has('estimate.read'),
+    gcTime: 0,
     retry: false,
-    queryFn: async ({ signal }) => z.array(draftSchema).parse(await getJson('reception/estimates', revision, signal)),
+    queryFn: async ({ signal }) =>
+      z.array(draftSchema).parse(await getJson('reception/estimates?page=' + estimatePage, revision, signal)),
   });
+  const selectedDraft = useQuery({
+    queryKey: [...base, 'estimate-draft', estimate],
+    enabled: tab === 'estimates' && has('estimate.read') && !!estimate,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) =>
+      z.array(draftSchema).parse(await getJson('reception/estimates?id=' + estimate, revision, signal))
+        .find(draft => draft.estimateId === estimate) ?? null,
+  });
+  const estimateDocument = useQuery({
+    queryKey: [...base, 'estimate-document', estimate],
+    enabled: tab === 'estimates' && has('estimate.read') && !!estimate,
+    gcTime: 0,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      try {
+        return issuedSchema.parse(await getJson(root + 'estimates/' + estimate, revision, signal));
+      } catch (failure) {
+        if (failure instanceof CommercialApiError && failure.status === 404) return null;
+        throw failure;
+      }
+    },
+  });
+  const draft = selectedDraft.data === undefined
+    ? drafts.data?.find(item => item.estimateId === estimate) : selectedDraft.data;
+  const issuedEstimate = estimateDocument.data;
+  const term = estimateFilter.trim().toLocaleLowerCase();
+  const visibleEstimates = (drafts.data ?? []).filter(item =>
+    [item.note, ...estimateServices(item), ...(item.estimateId === estimate ? [issuedEstimate?.document.number] : [])]
+      .some(value => value?.toLocaleLowerCase().includes(term)) || !term,
+  );
   const orders = useQuery({
     queryKey: [...base, 'orders'],
     enabled: has('invoice.create'),
@@ -239,7 +341,7 @@ export function FinancialWorkspace({
     return result;
   }
 
-  async function download(id: string, isEstimate = false) {
+  async function download(id: string, isEstimate = false, filename = 'financial-document.pdf') {
     await run(async () => {
       const response = await fetch('/api/v1/' + root + 'files/' + id + (isEstimate ? '?estimate=true' : ''), {
         cache: 'no-store',
@@ -250,7 +352,7 @@ export function FinancialWorkspace({
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement('a');
       link.href = url;
-      link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? 'financial-document.pdf';
+      link.download = response.headers.get('Content-Disposition')?.match(/filename="([^"]+)"/)?.[1] ?? filename;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     });
@@ -284,6 +386,7 @@ export function FinancialWorkspace({
             digest: review.quotation.digest,
           }),
         );
+        cache.setQueryData([...base, 'estimate-document', review.target], issued);
         setNotice('Issued ' + issued.document.number);
       } else {
         const issued = invoiceSchema.parse(
@@ -374,6 +477,29 @@ export function FinancialWorkspace({
   }
 
   const details = detail.data;
+  const selectedPatient = details ? patientFor(details.document) : undefined;
+  const quotationReview = review && (
+    <section aria-label="Quotation review" className="space-y-3 rounded-lg border border-mint-border bg-mint-soft p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h4 className="text-sm font-semibold">Quotation review</h4>
+        <p className="lb-mono text-sm font-semibold">Total {review.quotation.currency} {review.quotation.total}</p>
+      </div>
+      <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+        {review.quotation.lines.map(line => (
+          <li key={line.configuration} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+            <span>{line.label}</span>
+            <span className="lb-mono whitespace-nowrap">{formatMoney(line.total, review.quotation.currency)}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="secondary" size="sm" onClick={() => setReview(undefined)}>Dismiss</Button>
+        <Button variant="mint" size="sm" loading={pending} onClick={() => void issue()}>
+          Confirm {review.estimate ? 'estimate' : 'invoice'} issuance
+        </Button>
+      </div>
+    </section>
+  );
   const correctionModes = [
     { value: 'refund', label: 'Refund', code: 'refund.approve' },
     { value: 'adjustments', label: 'Adjustment', code: 'invoice.correct' },
@@ -426,106 +552,89 @@ export function FinancialWorkspace({
       )}
 
       <fieldset disabled={pending} className="space-y-5">
-        {/* Shared Quotation Review Card */}
-        {review && (
-          <section
-            aria-label="Quotation review"
-            className="space-y-3 rounded-[12px] border border-mint-border bg-mint-soft/60 p-4 dark:bg-mint-soft"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground">Quotation review</h3>
-                <p className="text-xs text-muted-foreground">
-                  Server-verified pricing snapshot ready for explicit confirmation.
-                </p>
-              </div>
-              <Badge tone="mint">
-                Total {review.quotation.currency} <span className="lb-mono">{review.quotation.total}</span>
-              </Badge>
-            </div>
-            <ul className="divide-y divide-border rounded-[8px] border border-border bg-card">
-              {review.quotation.lines.map(line => (
-                <li key={line.configuration} className="flex items-center justify-between gap-3 px-3.5 py-2 text-sm">
-                  <span className="text-foreground">{line.label}</span>
-                  <span className="lb-mono font-medium text-foreground">{line.total}</span>
-                </li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="lb-mono text-sm font-semibold text-foreground">
-                Total {review.quotation.currency} {review.quotation.total}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button variant="secondary" size="sm" onClick={() => setReview(undefined)}>
-                  Dismiss
-                </Button>
-                <Button variant="primary" size="sm" loading={pending} onClick={() => void issue()}>
-                  Confirm {review.estimate ? 'estimate' : 'invoice'} issuance
-                </Button>
-              </div>
-            </div>
-          </section>
-        )}
+        {tab === 'issue' && review && !review.estimate && quotationReview}
 
         {/* TAB 1: ESTIMATES */}
         {tab === 'estimates' && has('estimate.read') && (
-          <section className="space-y-4 rounded-[12px] border border-border bg-card p-5">
-            <div>
-              <h3 className="text-base font-semibold text-foreground">Estimates</h3>
-              <p className="text-xs text-muted-foreground">
-                Review server-authoritative quotations, issue immutable estimates, or download private PDFs.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="grid min-w-[260px] flex-1 gap-1 text-xs font-medium text-muted-foreground">
-                Saved estimate
-                <Select
-                  value={estimate}
-                  onChange={event => {
-                    setEstimate(event.target.value);
-                    setReview(undefined);
-                  }}
-                >
-                  <option value="">Choose estimate</option>
-                  {drafts.data?.map(draft => (
-                    <option key={draft.estimateId} value={draft.estimateId}>
-                      {draft.estimateId} (Rev {draft.revision})
-                    </option>
-                  ))}
-                </Select>
+          <div className="grid gap-4 xl:grid-cols-[minmax(330px,0.95fr)_minmax(440px,1.4fr)] xl:items-start">
+            <section aria-label="Saved estimates" className="space-y-3 rounded-xl border border-border bg-card p-4">
+              <h3 className="text-base font-semibold">Saved estimates</h3>
+              <label className="block">
+                <span className="text-xs text-muted-foreground">Filter this page</span>
+                <Input type="search" value={estimateFilter} onChange={event => setEstimateFilter(event.target.value)}
+                  placeholder="Enquiry note or service" />
               </label>
-              {has('estimate.create') && (
-                <Button variant="primary" size="md" disabled={!estimate} onClick={() => void reviewQuote(true)}>
-                  Review estimate quote
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                size="md"
-                disabled={!estimate}
-                onClick={() =>
-                  void run(async () => {
-                    const issued = issuedSchema.parse(await getJson(root + 'estimates/' + estimate, revision));
-                    setNotice(issued.state + ' ' + issued.document.number);
-                    const response = await fetch('/api/v1/' + root + 'files/' + issued.document.id + '?estimate=true', {
-                      headers: { 'X-Context-Revision': revision },
-                      cache: 'no-store',
-                    });
-                    if (!response.ok) throw new CommercialApiError(response.status, 'DOCUMENT_UNAVAILABLE');
-                    const url = URL.createObjectURL(await response.blob());
-                    const link = document.createElement('a');
-                    link.href = url;
-                    link.download = issued.document.number + '.pdf';
-                    link.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                  })
-                }
-              >
-                <FileTextIcon size={14} />
-                Download estimate PDF
-              </Button>
-            </div>
-          </section>
+              {drafts.isPending ? <LoadingState label="Loading estimates…" /> : drafts.isError ?
+                <Alert tone="danger" role="alert">Unable to load saved estimates.</Alert> :
+                !drafts.data?.length && estimatePage === 0 ?
+                  <EmptyState title="No saved estimates" description="Start a price enquiry in Reception to create an estimate." /> :
+                  <div className="overflow-hidden rounded-lg border border-border">
+                    <ul className="divide-y divide-border">
+                      {visibleEstimates.map(item => {
+                        const active = item.estimateId === estimate;
+                        const services = estimateServices(item);
+                        return <li key={item.estimateId}>
+                          <button type="button" data-lb-control="true" aria-current={active || undefined}
+                            className={'block w-full cursor-pointer space-y-1 px-3 py-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring '+
+                              (active ? 'bg-mint-soft' : 'hover:bg-[var(--lb-hover-bg)]')}
+                            onClick={() => { setEstimate(item.estimateId); setReview(undefined); setError(''); setNotice(''); }}>
+                            <span className="flex items-start justify-between gap-2">
+                              <span className="line-clamp-2 break-words text-sm font-semibold">{estimateTitle(item)}</span>
+                              {item.state === 'CANCELLED' && <Badge tone="danger">Cancelled</Badge>}
+                              {active && issuedEstimate && issuedEstimate.state !== 'CANCELLED' &&
+                                <Badge tone="mint">{issuedEstimate.document.number}</Badge>}
+                            </span>
+                            <span className="block truncate text-xs text-muted-foreground">{services.join(' · ')}</span>
+                            <span className="block text-xs text-muted-foreground">{estimateDate(item.recordedAt)}</span>
+                          </button>
+                        </li>;
+                      })}
+                      {!visibleEstimates.length && <li className="p-3 text-sm text-muted-foreground">No matches on this page.</li>}
+                    </ul>
+                    <DataTableFooter page={estimatePage} hasNext={drafts.data?.length === 25}
+                      onPrev={() => setEstimatePage(value => value - 1)} onNext={() => setEstimatePage(value => value + 1)} />
+                  </div>}
+            </section>
+            {!estimate ? <EmptyState title="Select an estimate"
+              description="Choose an enquiry to see its services, review prices or download the issued PDF." /> :
+              selectedDraft.isError || estimateDocument.isError ? <Alert tone="danger" role="alert">
+                Unable to open this estimate. Check your access or choose another enquiry.
+              </Alert> : !draft && selectedDraft.isPending ? <LoadingState label="Opening estimate…" /> :
+              !draft && !issuedEstimate ? <EmptyState title="Estimate unavailable" /> :
+              <section aria-label="Estimate details" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5">
+                <header className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+                  <div className="min-w-0 space-y-1">
+                    <h3 className="break-words text-lg font-semibold">{draft ? estimateTitle(draft) : issuedEstimate?.document.number}</h3>
+                    <p className="text-xs text-muted-foreground">{issuedEstimate ? issuedEstimate.document.number :
+                      draft ? 'Saved '+estimateDate(draft.recordedAt) : ''}</p>
+                  </div>
+                  {!estimateDocument.isPending && <Badge tone={issuedEstimate?.state === 'ISSUED' ? 'mint' :
+                    draft?.state === 'CANCELLED' || issuedEstimate?.state === 'CANCELLED' ? 'danger' : 'neutral'}>
+                    {issuedEstimate ? ({ ISSUED: 'Issued', CANCELLED: 'Cancelled', EXPIRED: 'Expired', CONVERTED: 'Booked' } as Record<string,string>)[issuedEstimate.state] ?? issuedEstimate.state :
+                      draft?.state === 'CANCELLED' ? 'Cancelled' : 'Draft'}
+                  </Badge>}
+                </header>
+                {draft && estimateServices(draft).length > 0 && <section aria-label="Requested services">
+                  <h4 className="mb-1 text-xs font-semibold text-muted-foreground">Requested services</h4>
+                  <ul className="divide-y divide-border rounded-lg border border-border">
+                    {estimateServices(draft).map(service => <li key={service} className="px-3 py-2 text-sm">{service}</li>)}
+                  </ul>
+                </section>}
+                {estimateDocument.isPending ? <p role="status" className="text-sm text-muted-foreground">Checking estimate status…</p> :
+                  issuedEstimate ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-[var(--lb-surface-subtle)] p-3">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Estimate total</p>
+                      <p className="lb-mono font-semibold">{formatMoney(issuedEstimate.document.amount, issuedEstimate.document.currency)}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Valid through {estimateDate(issuedEstimate.expiresAt)}</p>
+                    </div>
+                    <Button variant="secondary" size="sm" onClick={() => void download(
+                      issuedEstimate.document.id, true, issuedEstimate.document.number+'.pdf',
+                    )}><FileTextIcon size={14} />Download estimate PDF</Button>
+                  </div> : draft?.state === 'DRAFT' && has('estimate.create') && !(review?.estimate && review.target === estimate) &&
+                    <Button variant="mint" onClick={() => void reviewQuote(true)}>Review estimate quote</Button>}
+                {review?.estimate && review.target === estimate && !issuedEstimate && quotationReview}
+              </section>}
+          </div>
         )}
 
         {/* TAB 2: ISSUE INVOICE */}
@@ -596,24 +705,34 @@ export function FinancialWorkspace({
 
         {/* TAB 3: INVOICES + CASHIER VIEW */}
         {tab === 'invoices' && has('invoice.read') && (
-          <div className="grid gap-5 lg:grid-cols-[minmax(320px,0.95fr)_minmax(420px,1.4fr)] lg:items-start">
+          <div className="grid gap-4 xl:grid-cols-[minmax(330px,0.95fr)_minmax(440px,1.4fr)] xl:items-start">
             {/* Left: Invoice List */}
             <section className="space-y-3 rounded-[12px] border border-border bg-card p-4">
-              <h3 className="text-sm font-semibold text-foreground">Invoices</h3>
-              <form
-                className="flex gap-2"
-                onSubmit={event => {
+              <h3 className="text-base font-semibold text-foreground">{number ? 'Invoice search' : 'Recent invoices'}</h3>
+              <label className="block">
+                <span className="text-xs text-muted-foreground">Filter this page</span>
+                <Input type="search" value={invoiceFilter}
+                  onChange={event => setInvoiceFilter(event.target.value)}
+                  placeholder={canShowPatient ? 'Patient name, patient number or invoice' : 'Invoice number'} />
+              </label>
+              <details className="text-xs text-muted-foreground">
+                <summary className="cursor-pointer">Find an exact invoice number</summary>
+                <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={event => {
                   event.preventDefault();
                   setPage(0);
+                  setInvoiceFilter('');
                   setNumber(String(new FormData(event.currentTarget).get('number')).trim());
-                }}
-              >
-                <Input name="number" aria-label="Invoice number" placeholder="Search invoice number" className="flex-1" />
-                <Button type="submit" variant="secondary" size="md">
-                  <SearchIcon size={14} />
-                  Search invoices
-                </Button>
-              </form>
+                }}>
+                  <Input name="number" aria-label="Invoice number" maxLength={100} placeholder="Invoice number" className="min-w-36 flex-1" />
+                  <Button type="submit" variant="secondary" size="sm">
+                    <SearchIcon size={14} />
+                    Search invoices
+                  </Button>
+                </form>
+              </details>
+              {number && <Button size="sm" variant="ghost" onClick={() => { setNumber(''); setPage(0); }}>
+                Show recent invoices
+              </Button>}
               {list.isPending ? (
                 <LoadingState label="Loading invoices…" />
               ) : list.isError ? (
@@ -625,37 +744,45 @@ export function FinancialWorkspace({
                   <DataTable ariaLabel="Invoices" className="rounded-none border-0">
                     <thead className="border-b border-border bg-[var(--lb-surface-subtle)] text-[11px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
                       <tr>
-                        <th scope="col" className="px-3 py-2">Invoice</th>
-                        <th scope="col" className="px-3 py-2 text-right">Amount</th>
-                        <th scope="col" className="px-3 py-2 text-right">Action</th>
+                        <th scope="col" className="px-3 py-2">{canShowPatient ? 'Patient and invoice' : 'Invoice'}</th>
+                        <th scope="col" className="px-3 py-2 text-right">Invoice total</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border">
-                      {list.data?.map(item => {
+                      {filteredInvoices.map(item => {
                         const active = item.id === invoice;
+                        const patient = patientFor(item);
                         return (
                           <tr key={item.id} className={active ? 'bg-mint-soft/50 dark:bg-mint-soft' : 'hover:bg-[var(--lb-hover-bg)]'}>
-                            <td className="lb-mono px-3 py-2 text-xs font-semibold text-foreground">{item.number}</td>
-                            <td className="lb-mono px-3 py-2 text-right text-xs text-muted-foreground">
-                              {item.currency} {item.amount}
-                            </td>
-                            <td className="px-3 py-2 text-right">
-                              <Button
-                                variant={active ? 'primary' : 'secondary'}
-                                size="sm"
+                            <td className="px-3 py-2">
+                              <button type="button" data-lb-control="true"
+                                aria-label={'Open '+item.number+(patient ? ' for '+patient.fullName : '')}
+                                aria-current={active || undefined}
+                                className="block w-full cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                 onClick={() => {
+                                  if (active) return;
                                   setInvoice(item.id);
                                   setEventsPage(0);
                                   setTenders([]);
                                   setRefundPayment('');
                                 }}
                               >
-                                Open {item.number}
-                              </Button>
+                                <span className="block break-words font-semibold text-foreground">{patient?.fullName ?? item.number}</span>
+                                {patient && <span className="block text-xs text-muted-foreground">{patient.patientNo}</span>}
+                                <span className="lb-mono block text-xs text-muted-foreground">
+                                  {[patient ? item.number : undefined, item.businessDate].filter(Boolean).join(' · ')}
+                                </span>
+                              </button>
+                            </td>
+                            <td className="lb-mono whitespace-nowrap px-3 py-2 text-right text-xs text-muted-foreground">
+                              {formatMoney(item.amount, item.currency)}
                             </td>
                           </tr>
                         );
                       })}
+                      {!filteredInvoices.length && <tr><td colSpan={2} className="px-3 py-4 text-sm text-muted-foreground">
+                        {loadingIdentities ? 'Loading patient names…' : 'No matches on this page.'}
+                      </td></tr>}
                     </tbody>
                   </DataTable>
                   <DataTableFooter
@@ -673,25 +800,32 @@ export function FinancialWorkspace({
               {!invoice && (
                 <EmptyState
                   title="Select an invoice"
-                  description="Choose an invoice on the left to view balances, download receipts, collect split payments, or record authorized corrections."
+                  description="Open a patient’s invoice to check the balance, collect payment or download a receipt."
                 />
               )}
+              {invoice && detail.isPending && <LoadingState label="Opening invoice…" />}
+              {invoice && detail.isError && <Alert tone="danger" role="alert">
+                This invoice could not be opened. Check your branch access and try again.
+              </Alert>}
               {details && (
                 <div className="space-y-5 rounded-[12px] border border-border bg-card p-5">
                   {/* Invoice header */}
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="lb-mono text-lg font-semibold text-foreground">
-                          Invoice {details.document.number}
+                        <h3 className="text-lg font-semibold text-foreground">
+                          {selectedPatient?.fullName ?? 'Invoice '+details.document.number}
                         </h3>
                         <Badge tone={details.cancelled ? 'danger' : details.balance.state === 'PAID' ? 'mint' : 'warning'}>
                           {details.cancelled ? 'Cancelled' : details.balance.state}
                         </Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground">
-                        Version {details.version} · {details.document.currency}
-                      </p>
+                      {selectedPatient && <p className="text-sm text-muted-foreground">
+                        {selectedPatient.patientNo} · <span className="lb-mono">{details.document.number}</span>
+                      </p>}
+                      {details.document.businessDate && <p className="text-xs text-muted-foreground">
+                        Issued {details.document.businessDate}
+                      </p>}
                     </div>
                     <Button variant="secondary" size="sm" onClick={() => void download(details.document.id)}>
                       <FileTextIcon size={14} />

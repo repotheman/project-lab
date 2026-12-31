@@ -149,3 +149,63 @@ When a phase replaces `window.confirm()` with `ConfirmDialog`, renames labels to
 - [x] Sticky `Booking summary` displays count badge, line items with remove controls, `Subtotal`, `Discount`, `Tax`, `Total payable`, `Review booking →`, and `Only checking prices? Create estimate`.
 - [x] `BookingReviewView` and `BookingSuccessPanel` (`Collect payment`, `Print invoice`, `Collect sample`, `New booking`) implemented and visually verified against approved reference in Light & Dark modes.
 - [ ] Live real-backend execution of priced catalog/booking/payment specs (`reception-live.spec.ts`, `phase8-booking-live.spec.ts`, `financial-workspace-live.spec.ts`) awaits a disposable priced Phase 8/9 fixture seed.
+
+## FE-C verification
+
+The clinical journey uses a disposable copy of the synthetic V91 fixture with PostgreSQL, Java, Next.js and a loopback proxy on ports 21958–21961. The baseline FE-B patient, session, shell-routing and theme checks use a separate basic fixture database in the disposable cluster. No formal acceptance is recorded here.
+
+| ID | Scenario | Result | Evidence |
+| --- | --- | --- | --- |
+| C01 | Booking-to-specimen handoff | Passed | Booking row opened a queue filtered to the confirmed order. |
+| C02 | Barcode lookup | Passed | Scanned the compact label barcode and checked the displayed patient. |
+| C03 | Specimen collection | Passed | Collection recorded with patient and sample number confirmation. |
+| C04 | Specimen receipt | Passed | Receipt recorded, including receipt of the replacement. |
+| C05 | Specimen rejection | Passed | Explicitly confirmed the configured rejection after MFA. |
+| C06 | Replacement specimen | Passed | Distinct sample number, original and replacement links, and independent custody history. |
+| C07 | Label printing | Passed | The browser print action delivered archived label bytes identical to the original download. Label history showed the reprint reason. Physical output remains open. |
+| C08 | Laboratory worklist filtering | Passed | Specimen handoff applied the sample filter. Barcode search returned the corresponding test. |
+| C09 | Urgent specimen visibility | Passed | The urgent booking remained urgent on the specimen and worklist rows. |
+| C10 | Keyboard-first result entry | Passed | First editable field received focus, and Enter advanced to the next input. |
+| C11 | Save and reopen result draft | Passed | Reopened the saved synthetic value from the worklist. |
+| C12 | Configured calculation presentation | Passed | Reviewed the server-calculated synthetic value and its pinned formula. |
+| C13 | Configured reference presentation | Passed | The saved numeric result displayed the configured critical band. |
+| C14 | Critical warning visibility | Passed | The saved critical flag remained visible after reopening. |
+| C15 | Ineligible specimen submission rejection | Passed | Worklist marked the uncollected specimen ineligible. Submission returned HTTP 409 with `RESULT_SPECIMEN_UNAVAILABLE`. |
+| C16 | Result submission | Passed | Validation focused the missing value. The completed saved draft required explicit submission. |
+| C17 | Return for correction | Passed | Reviewer returned revision 3. Technician opened the reason and submitted corrected revision 5. |
+| C18 | Clinical verification | Passed | Reviewer verified corrected revision 5. |
+| C19 | Independent authorization | Passed | A different signatory authorized the verified revision. |
+| C20 | Qualification and MFA enforcement | Failed | Qualification blockers were visible and an expired session was denied. Successful reauthentication closed the selected authorization case. The follow-up is paused. |
+| C21 | Report eligibility | Passed | Release became available after authorization of revision 5. |
+| C22 | Report generation | Passed | Reviewed and explicitly released the selected report in the workstation. |
+| C23 | Private PDF access and printing | Passed | Archived preview opened and authenticated download and print delivered identical PDF bytes. |
+| C24 | Report amendment history | Passed | Opened a previously amended fixture report by number and verified that the superseded original still offered download. |
+| C25 | Concurrent editing and stale revisions | Passed | Second tab retained its typed value after the conflict and explicitly reloaded the saved revision. |
+| C26 | Permission revocation | Passed | The disposable restriction made the open review stale. The decision was denied, the case cleared from the browser, and authorized removal restored access. |
+| C27 | Branch and tenant isolation | Passed | Authorized readers in a sibling branch and a different laboratory saw no matching Branch A report and received HTTP 404 for its archived PDF. |
+| C28 | Light and Dark themes | Passed | Captured nine populated workspaces at four viewport sizes in both themes. Chrome and Edge theme smoke tests passed. |
+| C29 | Unsaved-work protection | Passed | The discard dialog focused Cancel. Cancellation kept the unsaved field value. |
+| C30 | Integrated patient-to-report workflow | Passed | Real synthetic registration, priced booking, payment, specimen replacement, result entry, correction, independent authorization, report release and archived print. |
+
+Chromium and Edge each passed the integrated journey. The FE-B patient, session, shell routing and theme suite passed six checks in each browser. The journey also checked priced booking, payment and the booking-to-specimen handoff. Remaining estimate, mixed tender, refund and cancellation cases still require their dedicated regression runs.
+
+Commands from the repository root:
+
+- `pnpm --dir apps/web typecheck` passed.
+- `pnpm --dir apps/web test` passed 68 tests.
+- `pnpm --dir apps/web build` passed.
+- `git diff --check` passed.
+- `node .local/fe-c/fixture.cjs test chromium patient.spec.ts session.spec.ts shell-routing.spec.ts theme.spec.ts --output=../../.local/fe-c/b-chromium` and the same suite with `msedge` and `b-edge` passed.
+- `node .local/fe-c/clinical.cjs chromium screens` and `node .local/fe-c/clinical.cjs msedge` passed against the disposable clinical stack. The wrapper supplies fixture-specific credentials and runs `node node_modules/@playwright/test/cli.js test phase9-results-live.spec.ts` from `apps/web`.
+- The Chromium rerun with `PHASE10_BROWSER_ACCESS=true` passed after the standard disposable Phase 10 restriction fixture was applied. `node .local/fe-c/report-isolation.cjs` and the separate foreign-account run checked archive isolation using the fixture's branch and tenant host scopes.
+
+The Chromium run wrote 72 images to `.local/fe-c/screens`, covering specimen collection, tracking, worklist, result entry, clinical review, authorization, report list, preview and history at 1366×768, 1440×900, 1920×1080 and 390×844 in Light and Dark. Narrow viewports use scrollable tables. Keyboard checks covered focus on result entry, Enter to advance, Cancel as the default in the discard confirmation, and focus restoration on returning to the worklist. The specimen queue makes one paged queue request with separate reads for the selected specimen, its history and its authorized patient projection. A browser journey measured opening result entry at 404 ms in Chromium and 219 ms in Edge on the local fixture.
+
+The frontend-only refresh at `http://127.0.0.1:20961/login` passed the login and health probes. The served FE-C JavaScript matched the verified build byte for byte. Primary PostgreSQL and Java listener process IDs matched before and after the refresh.
+
+### Backend follow-up
+
+- `GET /api/v1/reception/synthetic/specimens` needs an authorized branch-scoped summary with display name, patient number, specimen material and container, associated tests and collection timestamp. FE-C fetches a minimal identity projection only for the selected specimen. A custody-only employee without `patient.read` needs an approved way to confirm identity using the patient number. The current UI disables the custody form when that projection is unavailable.
+- `GET /api/v1/worklist` supports search, department, booked dates, urgency and paging. Status tabs need server-side result and readiness filters across the whole queue. A business order label and patient demographics for pre-draft identity would require a scoped response projection.
+- `GET /api/v1/reports` supports search, patient, order and paging. Pending, released and amended queues need a status and lineage filter applied before paging, plus a predecessor report number independent of the current page. Archived preview uses the existing private download endpoint and its permission and audit path.
+- Browser runs are synthetic. Human workflow timing, physical printer and scanner checks, qualification of customer configuration, and production gates remain open.

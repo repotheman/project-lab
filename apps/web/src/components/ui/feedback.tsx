@@ -26,6 +26,7 @@ export function Badge({
 }) {
   return (
     <span
+      data-lb-surface={tone === 'mint' || tone === 'acid' ? 'fixed-light' : undefined}
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-4 tracking-[0.01em]',
         badgeTones[tone],

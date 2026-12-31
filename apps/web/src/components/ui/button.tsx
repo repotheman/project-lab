@@ -41,6 +41,7 @@ export function Button({
     <button
       type={type}
       data-lb-control="true"
+      data-lb-surface={variant === 'mint' ? 'fixed-light' : undefined}
       aria-busy={loading || undefined}
       disabled={disabled || loading}
       className={cn(

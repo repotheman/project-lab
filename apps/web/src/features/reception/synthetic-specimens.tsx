@@ -64,6 +64,7 @@ export function SyntheticSpecimens({revision,permissions,close,onSessionUpdate,i
   const cache=useQueryClient();
   const has=(code:string)=>permissions.includes(code);
   const [selected,setSelected]=useState<string>();
+  const selectedHeading=useRef<HTMLHeadingElement>(null);
   const [state,setState]=useState('');
   const [page,setPage]=useState(0);
   const [urgent,setUrgent]=useState(false);
@@ -182,6 +183,9 @@ export function SyntheticSpecimens({revision,permissions,close,onSessionUpdate,i
     }
   }
   const sample=detail.data;
+  useEffect(()=>{
+    if(sample?.id===selected) selectedHeading.current?.focus();
+  },[sample?.id,selected]);
   const actions:{id:string;label:string}[]=[];
   if (sample && !sample.cancelled) {
     if (sample.state==='PENDING_COLLECTION' && has('sample.collect')) actions.push({id:'COLLECTED',label:'Record collection'});
@@ -276,7 +280,7 @@ export function SyntheticSpecimens({revision,permissions,close,onSessionUpdate,i
     {selected&&detail.isPending&&<p role="status">Opening specimen…</p>}
     {detail.isError && <p role="alert">The selected specimen is unavailable.</p>}
     {sample && <section aria-label="Selected specimen" className="space-y-3 rounded-lg border border-border bg-card p-3">
-      <h3 className="lb-mono font-semibold">{sample.sampleNumber}</h3>
+      <h3 ref={selectedHeading} tabIndex={-1} className="lb-mono scroll-mt-36 break-all font-semibold">{sample.sampleNumber}</h3>
       <Badge tone={sample.state==='REJECTED'?'danger':'neutral'}>{sample.cancelled?'Cancelled':stateNames[sample.state]}</Badge>
       {patient.data?<p><strong>{patient.data.fullName}</strong> · <span className="lb-mono">{patient.data.patientNo}</span></p>:
         <p className="text-sm text-muted-foreground">{patient.isFetching?'Opening patient identity…':'Patient identity is unavailable with your current access.'}</p>}

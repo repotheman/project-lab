@@ -31,16 +31,20 @@ function reportSearch(value:string){
     'SYN-$1-$2-$3-$4-$5');
 }
 
-async function file(context:string,entry:Entry,print:boolean,signal:AbortSignal){
+async function reportFile(context:string,entry:Entry,print:boolean,signal:AbortSignal){
   const response=await fetch('/api/v1/reports/'+entry.id+'/file?print='+print,
     {headers:{'X-Context-Revision':context},cache:'no-store',redirect:'error',signal});
   if(!response.ok)throw new CommercialApiError(response.status);
   const bytes=await response.blob();
   signal.throwIfAborted();
-  const url=URL.createObjectURL(bytes);
+  return URL.createObjectURL(bytes);
+}
+
+function deliverFile(url:string,entry:Entry,print:boolean){
   if(print){
     const frame=document.createElement('iframe');
     frame.hidden=true;
+    frame.title='Report print';
     frame.onload=()=>frame.contentWindow?.print();
     frame.src=url;
     document.body.append(frame);
@@ -68,19 +72,26 @@ export function ReportHistory({context,permissions,patient,amend,generate,query=
   const [page,setPage]=useState(0);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const [preview,setPreview]=useState<{url:string;number:number}>();
   const active=useRef<AbortController|null>(null);
   useEffect(()=>()=>active.current?.abort(),[context]);
+  useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
   const rows=useQuery<Entry[]>({queryKey:['reports',context,patient,query,page,generation],gcTime:0,retry:false,
     refetchInterval:state=>state.state.data?.some(r=>r.state==='PENDING'&&r.requester&&!r.awaitingMfa&&!r.recovery?.endsWith('REQUIRED'))?5000:false,
     queryFn:({signal})=>getJson('reports?'+new URLSearchParams({page:String(page),q:reportSearch(query).replace(/^SYN-(\d+)$/i,'$1'),...(patient?{patient}:{})}),
       context,signal) as Promise<Entry[]>});
-  function open(entry:Entry,print:boolean){
+  function open(entry:Entry,action:'preview'|'print'|'download'){
     if(active.current)return;
     setError('');setNotice('');
     const controller=new AbortController();
     active.current=controller;
-    void file(context,entry,print,controller.signal).then(()=>{
-      setNotice(print?'Opening the print dialog for SYN-'+entry.number+'.':'Downloaded SYN-'+entry.number+'.');
+    void reportFile(context,entry,action==='print',AbortSignal.any([controller.signal,AbortSignal.timeout(20000)])).then(url=>{
+      if(action==='preview'){
+        setPreview({url,number:entry.number});
+        return;
+      }
+      deliverFile(url,entry,action==='print');
+      setNotice(action==='print'?'Opening the print dialog for SYN-'+entry.number+'.':'Downloaded SYN-'+entry.number+'.');
     }).catch(()=>{
       if(!controller.signal.aborted)setError('File unavailable. Check your branch and reporting permissions.');
     }).finally(()=>{if(active.current===controller)active.current=null;});
@@ -108,8 +119,9 @@ export function ReportHistory({context,permissions,patient,amend,generate,query=
           {e.state==='FAILED'&&<small className="block">Review current results and settings before requesting a replacement.</small>}
         </td><td><div className="flex flex-wrap gap-2">
         {e.state==='RELEASED'?<>
-          {permissions.includes('report.print')&&<Button variant="secondary" size="sm" onClick={()=>open(e,true)}>Print</Button>}
-          {permissions.includes('report.download')&&<Button variant="secondary" size="sm" onClick={()=>open(e,false)}>Download</Button>}
+          {permissions.includes('report.download')&&<Button variant="secondary" size="sm" onClick={()=>open(e,'preview')}>Preview PDF</Button>}
+          {permissions.includes('report.print')&&<Button variant="secondary" size="sm" onClick={()=>open(e,'print')}>Print</Button>}
+          {permissions.includes('report.download')&&<Button variant="secondary" size="sm" onClick={()=>open(e,'download')}>Download</Button>}
           {!e.superseded&&amend&&<button className={button} onClick={()=>amend(e)}>Amend</button>}
         </>:e.state==='PENDING'&&(!e.requester?<span>Waiting for the original requester</span>:
           generate&&(!e.previous||permissions.includes('report.amend'))&&
@@ -120,6 +132,13 @@ export function ReportHistory({context,permissions,patient,amend,generate,query=
     </DataTable>}
     <button type="button" className={button} disabled={!page} onClick={()=>setPage(page-1)}>Previous</button>
     <button type="button" className={button} disabled={rows.data?.length!==25} onClick={()=>setPage(page+1)}>Next</button>
+    {preview&&permissions.includes('report.download')&&<section aria-label="Archived report preview" className="space-y-2 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">Report SYN-{preview.number}</h3>
+        <Button variant="secondary" size="sm" onClick={()=>setPreview(undefined)}>Close preview</Button>
+      </div>
+      <iframe title={'Report SYN-'+preview.number} src={preview.url} className="h-[65vh] w-full rounded-lg border border-border bg-white" data-lb-surface="fixed-light"/>
+    </section>}
   </div>;
 }
 
@@ -155,6 +174,7 @@ export function Reports({context,permissions,close,onSessionUpdate,startInHistor
   useEffect(()=>{setLayout(active?.layout??initial);setProof(undefined);},[active,organization]);
   const rows=useQuery({queryKey:['release-queue',context,q,page],gcTime:0,enabled:tab==='ready',retry:false,
     queryFn:({signal})=>getJson('reports/ready?q='+encodeURIComponent(reportSearch(q))+'&page='+page,context,signal) as Promise<Row[]>});
+  const byOrder=Map.groupBy(rows.data??[],row=>row.order);
   function change(next:string){
     setTab(next);setQ('');setSearch('');setPage(0);setSelected([]);setPrevious(undefined);setReason('');setProof(undefined);setMessage('');
   }
@@ -239,7 +259,7 @@ export function Reports({context,permissions,close,onSessionUpdate,startInHistor
         </div>}
         {layout.mode!=='INHERIT'&&<button className={button} onClick={()=>void run(async()=>{
           setProof(await post('/settings/preview',template) as Proof);})}>Preview sample</button>}
-        <button className={primary} disabled={settings.isError||settings.isLoading||(!proof&&layout.mode!=='INHERIT')}
+        <button className={primary} data-lb-surface="fixed-light" disabled={settings.isError||settings.isLoading||(!proof&&layout.mode!=='INHERIT')}
           onClick={()=>void run(async()=>{await post('/settings',template);setProof(undefined);setGeneration(n=>n+1);setMessage('Template saved.');})}>
           {layout.mode==='INHERIT'?'Restore organization settings':'Approve and save version'}</button>
       </>}
@@ -248,18 +268,27 @@ export function Reports({context,permissions,close,onSessionUpdate,startInHistor
           onChange={e=>{setReason(e.target.value);setProof(undefined);}}/></label>}
         {rows.isError&&<p role="alert">Unable to load authorized results.</p>}
         {rows.data?.length===0&&<p>No matching authorized results.</p>}
-        {rows.data?.map(r=><label className="flex gap-3 border-b py-2" key={r.item}>
-          <input type="checkbox" checked={selected.some(s=>s.item===r.item)}
-            disabled={!r.eligibility?.eligible||!!selected.length&&selected[0].order!==r.order}
-            onChange={e=>{setSelected(e.target.checked?[...selected,r]:selected.filter(s=>s.item!==r.item));setProof(undefined);}}/>
-          {r.patientName} · {r.patientNumber} · {r.testName}
-          {r.eligibility?.blockers.map(code=><span key={code}>{code.toLowerCase().replaceAll('_',' ')}</span>)}</label>)}
+        {[...byOrder].map(([order,items])=><fieldset key={order} className="rounded-lg border border-border bg-card px-3 pb-2">
+          <legend className="px-1 text-sm font-semibold">{items[0].patientName} · {items[0].patientNumber}</legend>
+          {items.map(r=><div key={r.item} className="flex flex-wrap items-center justify-between gap-2 border-b border-border py-2 last:border-b-0">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" aria-label={r.patientName+' · '+r.testName} checked={selected.some(s=>s.item===r.item)}
+                disabled={!r.eligibility?.eligible||!!selected.length&&selected[0].order!==r.order}
+                onChange={e=>{setSelected(e.target.checked?[...selected,r]:selected.filter(s=>s.item!==r.item));setProof(undefined);}}/>
+              {r.testName}
+            </label>
+            <div className="flex flex-wrap gap-1">
+              {r.eligibility?.eligible?<Badge tone="mint">Ready for release</Badge>:
+                r.eligibility?.blockers.map(code=><Badge key={code} tone="warning">{code.toLowerCase().replaceAll('_',' ')}</Badge>)}
+            </div>
+          </div>)}
+        </fieldset>)}
         <button className={button} disabled={!page} onClick={()=>setPage(page-1)}>Previous</button>
         <button className={button} disabled={rows.data?.length!==25} onClick={()=>setPage(page+1)}>Next</button>
         {selected.length>0&&<p>{selected[0].patientName} · {selected.map(r=>r.testName).join(', ')}</p>}
         <button className={button} disabled={!selected.length||!!previous&&!reason.trim()} onClick={()=>void run(async()=>{
           setProof(await post('/preview',selection) as Proof);})}>Preview report</button>
-        {proof&&<button className={primary} onClick={()=>setConfirmRelease(true)}>Release report</button>}
+        {proof&&<button className={primary} data-lb-surface="fixed-light" onClick={()=>setConfirmRelease(true)}>Release report</button>}
       </>}
     </fieldset>
     {message&&<p role="status">{message}</p>}

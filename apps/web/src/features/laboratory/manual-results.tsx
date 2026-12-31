@@ -81,9 +81,10 @@ function Worklist({context,canRead,canEnter,close,onAccessLost,initialSample,onI
   useEffect(()=>{if(onInitialSampleConsumed)onInitialSampleConsumed();},[onInitialSampleConsumed]);
   const [page,setPage]=useState(0);
   const [item,setItem]=useState<string>();
+  const [autoRefresh,setAutoRefresh]=useState(true);
   const lastItem=useRef<HTMLButtonElement|null>(null);
   const result=useQuery({queryKey:['laboratory-worklist',context,filters,page],gcTime:0,retry:false,
-    refetchInterval:15000,
+    refetchInterval:autoRefresh&&!item?15000:false,
     queryFn:async({signal})=>await getJson('worklist?'+new URLSearchParams(filters)+
       (filters?'&':'')+'page='+page,context,signal) as Task[]});
   const departments=useQuery({queryKey:['laboratory-departments',context],gcTime:0,retry:false,
@@ -116,9 +117,14 @@ function Worklist({context,canRead,canEnter,close,onAccessLost,initialSample,onI
       {result.error && <p role="alert">{message(result.error)}</p>}
       {departments.error && <p role="alert">Department filters are unavailable. {message(departments.error)}</p>}
       {result.data?.length===0 && <p>No matching tests.</p>}
-      <DataTable ariaLabel="Laboratory tests" className="[&_td]:p-2 [&_th]:bg-muted">
+      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Button size="sm" variant="secondary" onClick={()=>void result.refetch()}>Refresh worklist</Button>
+        <label><input type="checkbox" checked={autoRefresh} onChange={event=>setAutoRefresh(event.target.checked)}/> Auto-refresh</label>
+        {result.dataUpdatedAt>0&&<span>Last refreshed {new Date(result.dataUpdatedAt).toLocaleTimeString()}</span>}
+      </div>
+      <DataTable ariaLabel="Laboratory tests" className="[&_td]:p-2 [&_th]:bg-[var(--lb-surface-subtle)]">
         <thead><tr>{['Priority','Patient','Specimen requirements','Test','Department','Result status','Booked','Turnaround','Action'].map(label=>
-          <th key={label} className="p-2">{label}</th>)}</tr></thead>
+          <th key={label} scope="col" className="p-2">{label}</th>)}</tr></thead>
         <tbody>{(result.data??[]).map(row=><tr key={row.item} className="border-t">
           <td className="p-2"><Badge tone={row.urgent?'warning':'neutral'}>{row.urgent?'Urgent':'Routine'}</Badge></td>
           <td><strong>{row.patientName}</strong><br/><span className="lb-mono text-muted-foreground">{row.patientNumber}</span></td>
@@ -132,8 +138,13 @@ function Worklist({context,canRead,canEnter,close,onAccessLost,initialSample,onI
             (row.entryAllowed?'Draft saved':'Draft saved · entry blocked'):(row.entryAllowed?'Ready for result entry':'Entry blocked'))}</td>
           <td>{new Date(row.bookedAt).toLocaleString()}</td>
           <td>{row.dueAt ? <><time dateTime={row.dueAt}>{new Date(row.dueAt).toLocaleString()}</time>
-            {row.state==='PENDING'&&!row.cancelled&&Date.parse(row.dueAt)<Date.now()&&' · Overdue'}</> : 'Unconfigured'}</td>
-          <td>{canRead&&<Button variant={row.entryAllowed?'mint':'secondary'} size="sm" onClick={event=>{
+            {row.state==='PENDING'&&!row.cancelled&&Date.parse(row.dueAt)<Date.now()&&<Badge tone="warning">Overdue</Badge>}</> : 'Unconfigured'}</td>
+          <td>{canRead&&<Button data-worklist-row variant={row.entryAllowed?'mint':'secondary'} size="sm" onKeyDown={event=>{
+            if(event.key!=='ArrowUp'&&event.key!=='ArrowDown') return;
+            event.preventDefault();
+            const buttons=Array.from(event.currentTarget.closest('table')?.querySelectorAll<HTMLButtonElement>('[data-worklist-row]')??[]);
+            buttons[buttons.indexOf(event.currentTarget)+(event.key==='ArrowUp'?-1:1)]?.focus();
+          }} onClick={event=>{
             lastItem.current=event.currentTarget;
             scrollPosition.current={x:window.scrollX,y:window.scrollY};
             setItem(row.item);

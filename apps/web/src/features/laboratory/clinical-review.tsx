@@ -113,7 +113,7 @@ function ReviewQueue({context,onSessionUpdate,onLost,onOpenReports}:Props & {onL
       {queue.error&&<p role="alert">{errorText(queue.error)}</p>}
       {queue.isSuccess&&!rows.length&&<p>No matching results.</p>}
       <DataTable ariaLabel="Clinical review queue" className="[&_td]:p-2 [&_th]:bg-muted [&_th]:p-2">
-        <thead><tr>{['Patient','Order and specimens','Test and department','Result status','Entry','Action']
+        <thead><tr>{['Patient','Specimens','Test and department','Result status','Entry','Action']
           .map(label=><th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{rows.map((row,index)=><tr key={row.item} className="border-t">
           <td><strong>{row.patientName}</strong><br/><span className="lb-mono">{row.patientNumber}</span></td><td>{row.samples.join(' · ')||'—'}</td>
@@ -207,6 +207,11 @@ function CaseReview({row,context,onSessionUpdate,onLost,back,next,onOpenReports}
           ].filter(Boolean).join(' · ')}</p>}
         <p>{row.department} · {row.urgent?'Urgent':'Routine'} · {current.state} revision {current.revision}
           {current.actor===row.enteredById && ' · '+row.enteredBy} · {time(current.recordedAt)}</p>
+        {workspace.result.task.clinicalState&&<Badge tone={workspace.eligibility?.eligible?'mint':'neutral'}>
+          {({VERIFIED:'Verified',AUTHORIZED:'Authorized',RETURNED:'Returned for correction',
+            AMENDMENT_REQUESTED:'Amendment requested',CORRECTIVE_DRAFT:'Corrective draft'} as Record<string,string>)[workspace.result.task.clinicalState]
+            ??workspace.result.task.clinicalState}
+        </Badge>}
         <p>{workspace.result.specimens.map(s=>[s.sampleNumber??'Missing specimen',s.state??'Unknown'].join(' · ')).join(' / ')}</p>
         <p>{workspace.workflow?models[workspace.workflow.model]+' · Workflow revision '+workspace.workflow.version:
           'No applicable synthetic workflow'}</p>
