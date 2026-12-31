@@ -24,12 +24,12 @@ public record ManualResultService(TenantTransactions tx, ManualResultRepository 
     private static final List<String> CONTEXT_PERMISSIONS=List.of("patient.read","order.read","sample.read");
 
     public List<Task> worklist(SessionAccess actor, UUID context, String q, UUID department,
-                               LocalDate from, LocalDate through, Boolean urgent, int page) {
+                               LocalDate from, LocalDate through, Boolean urgent, int page, Bucket bucket) {
         if (q.length()>160 || (from!=null && through!=null && from.isAfter(through)))
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
         return tx.execute(actor,context,"worklist.read",false,scope->{
             require(actor,context,CONTEXT_PERMISSIONS);
-            return store.worklist(null,q.strip().toLowerCase(Locale.ROOT),department,from,through,urgent,offset(page));
+            return store.worklist(null,q.strip().toLowerCase(Locale.ROOT),department,from,through,urgent,offset(page),bucket);
         });
     }
 
@@ -117,7 +117,7 @@ public record ManualResultService(TenantTransactions tx, ManualResultRepository 
                         throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"RESULT_VALIDATION_FAILED");
                     var evidence=json.createObjectNode();
                     evidence.set("configuration",config);
-                    evidence.set("specimens",json.valueToTree(specimens));
+                    evidence.set("specimens",json.valueToTree(specimens.stream().map(SpecimenEvidence::new).toList()));
                     evidence.set("manual",json.valueToTree(values));
                     evidence.set("values",json.valueToTree(evaluation.values()));
                     evidence.put("formulaGrammar",com.labbuddy.catalog.domain.FormulaPlan.GRAMMAR);

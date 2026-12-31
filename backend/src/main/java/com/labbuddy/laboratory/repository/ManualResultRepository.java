@@ -23,9 +23,15 @@ public class ManualResultRepository {
 
     public List<Task> worklist(UUID item, String search, UUID department, LocalDate from, LocalDate through,
                                Boolean urgent, int offset) {
+        return worklist(item,search,department,from,through,urgent,offset,null);
+    }
+
+    public List<Task> worklist(UUID item, String search, UUID department, LocalDate from, LocalDate through,
+                               Boolean urgent, int offset, Bucket bucket) {
+        String function=bucket==null ? "synthetic_laboratory_worklist_with_requirements" : "synthetic_laboratory_bucket";
         return db.query("""
             SELECT task.*,synthetic_result_due_at(task.item_id) AS due_at,clinical.stage
-            FROM synthetic_laboratory_worklist_with_requirements(?,?,?,?,?,?,?) task
+            FROM %s(?,?,?,?,?,?,?) task
             LEFT JOIN LATERAL (
                 SELECT CASE
                     WHEN r.state='DRAFT' AND r.correction_decision_id IS NOT NULL THEN 'CORRECTIVE_DRAFT'
@@ -45,7 +51,7 @@ public class ManualResultRepository {
                     ORDER BY recorded_at DESC,id DESC LIMIT 1
                 ) d ON true
             ) clinical ON true
-            """,(row,index)->
+            """.formatted(function),(row,index)->
             new Task(row.getObject("item_id",UUID.class),row.getObject("order_id",UUID.class),
                 row.getObject("patient_id",UUID.class),row.getString("patient_no"),row.getString("patient_name"),
                 row.getObject("test_revision",UUID.class),row.getString("test_code"),row.getString("test_name"),
@@ -54,14 +60,28 @@ public class ManualResultRepository {
                     .map(java.sql.Timestamp::toInstant).orElse(null),row.getString("result_state"),
                 List.of((String[])row.getArray("samples").getArray()),row.getBoolean("entry_allowed"),
                 row.getBoolean("submit_allowed"),row.getBoolean("cancelled"),evidence.readTree(row.getString("requirements")),
-                row.getString("stage")),item,search,department,from,through,urgent,offset);
+                row.getString("stage")),bucket==null ? item : bucket.name(),search,department,from,through,urgent,offset);
     }
 
     public List<Specimen> specimens(Task task) {
-        return db.query("SELECT * FROM synthetic_result_specimens(?,?) ORDER BY requirement",(row,index)->
+        return db.query("""
+            SELECT s.*,t.* FROM synthetic_result_specimens(?,?) s
+            CROSS JOIN LATERAL (
+                SELECT max(recorded_at) FILTER (WHERE state='COLLECTED') collected_at,
+                       max(recorded_at) FILTER (WHERE state='RECEIVED') received_at,
+                       max(recorded_at) FILTER (WHERE state='PROCESSED') processed_at
+                FROM synthetic_specimen_events h
+                WHERE h.organization_id=nullif(current_setting('lab.org',true),'')::uuid
+                    AND h.branch_id=nullif(current_setting('lab.branch',true),'')::uuid
+                    AND h.specimen_id=s.specimen
+            ) t ORDER BY requirement
+            """,(row,index)->
             new Specimen(row.getObject("requirement",UUID.class),row.getObject("specimen",UUID.class),
                 row.getString("state"),row.getString("sample_number"),row.getBoolean("entry_allowed"),
-                row.getBoolean("submit_allowed")),task.order(),task.item());
+                row.getBoolean("submit_allowed"),
+                Optional.ofNullable(row.getTimestamp("collected_at")).map(java.sql.Timestamp::toInstant).orElse(null),
+                Optional.ofNullable(row.getTimestamp("received_at")).map(java.sql.Timestamp::toInstant).orElse(null),
+                Optional.ofNullable(row.getTimestamp("processed_at")).map(java.sql.Timestamp::toInstant).orElse(null)),task.order(),task.item());
     }
 
     public List<Department> departments() {

@@ -1,6 +1,8 @@
 package com.labbuddy.specimen.controller;
 
 import com.labbuddy.shared.tenancy.SessionAccess;
+import com.labbuddy.specimen.dto.SyntheticSpecimenModels.Booking;
+import com.labbuddy.specimen.dto.SyntheticSpecimenModels.LabelBatch;
 import com.labbuddy.specimen.dto.SyntheticSpecimenModels.Event;
 import com.labbuddy.specimen.dto.SyntheticSpecimenModels.LabelRequest;
 import com.labbuddy.specimen.dto.SyntheticSpecimenModels.LabelEvent;
@@ -37,6 +39,24 @@ record SyntheticSpecimenController(SyntheticSpecimenService service) {
                         @RequestParam(required=false) Boolean urgent,@RequestParam(required=false) Instant from,
                         @RequestParam(required=false) Instant before,@RequestParam(defaultValue="0") int page) {
         return service.list(user,revision,state,sampleNumber,order,patient,urgent,from,before,page);
+    }
+
+    @GetMapping("/bookings")
+    ResponseEntity<List<Booking>> bookings(@AuthenticationPrincipal SessionAccess user,
+            @RequestHeader(REVISION) UUID revision, @RequestParam(required=false) UUID order,
+            @RequestParam(required=false) UUID patient, @RequestParam(defaultValue="") String q,
+            @RequestParam(required=false) Boolean urgent, @RequestParam(required=false) State state,
+            @RequestParam(defaultValue="0") int page) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+            .body(service.bookings(user,revision,order,patient,q,urgent,state,page));
+    }
+
+    @PostMapping("/labels")
+    ResponseEntity<byte[]> labels(@AuthenticationPrincipal SessionAccess user,@RequestHeader(REVISION) UUID revision,
+            @RequestHeader("Idempotency-Key") UUID key,@RequestBody @Valid LabelBatch input) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).contentType(MediaType.APPLICATION_PDF)
+            .header(HttpHeaders.CONTENT_DISPOSITION,"attachment; filename=specimen-labels.pdf")
+            .body(service.labels(user,revision,key,input));
     }
 
     @GetMapping("/{id}")

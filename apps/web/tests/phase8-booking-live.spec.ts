@@ -241,6 +241,7 @@ test('one patient progresses from issued estimate through payment, replacement a
   await button(name+' · '+patientNo).click();
   expect((await patientScope).status()).toBe(200);
   const plannedDay=new Date().toISOString().slice(0,10);
+  await page.getByText('Planning dates',{exact:true}).click();
   await page.getByLabel('Planned from (UTC)').fill(plannedDay);
   await page.getByLabel('Planned through (UTC)').fill(plannedDay);
   const filtered=page.waitForResponse(response=>{
@@ -250,8 +251,10 @@ test('one patient progresses from issued estimate through payment, replacement a
   });
   await button('Filter specimens').click();
   expect((await filtered).status()).toBe(200);
-  await expect(page.getByRole('button',{name:/^SYN-[A-F\d-]+$/})).toHaveCount(2);
-  await button(specimens[0].sampleNumber).click();
+  const openSpecimen=(number:string)=>page.getByRole('button',{name:'Open specimen '+number+' for '+name,exact:true});
+  await expect(page.getByRole('button',{name:/^Open specimen SYN-/})).toHaveCount(2);
+  await openSpecimen(specimens[0].sampleNumber).click();
+  await page.getByText('Specimen labels',{exact:true}).click();
   const label=post('/'+specimens[0].id+'/label');
   await button('Download specimen label').click();
   const pdf=await label;
@@ -261,13 +264,17 @@ test('one patient progresses from issued estimate through payment, replacement a
   await button('Find specimen').click();
 
   async function record(view:Page,sample:string,action:string,endpoint:string,explanation?:string) {
-    await view.getByRole('combobox',{name:'Specimen action'}).selectOption(action);
+    const actions:Record<string,string>={COLLECTED:'Record collection',RECEIVED:'Record receipt',
+      PROCESSING:'Start processing',PROCESSED:'Complete processing',REJECTED:'Reject specimen',recollect:'Plan replacement specimen'};
+    const picker=view.getByRole('combobox',{name:'Specimen action',exact:true});
+    if(await picker.isVisible())await picker.selectOption(action);
     await view.getByLabel('Confirm patient number').fill(patientNo);
-    await view.getByLabel('Confirm sample number').fill(sample);
+    const sampleNumber=view.getByLabel('Confirm sample number');
+    if(await sampleNumber.isVisible())await sampleNumber.fill(sample);
     if (explanation) await view.getByLabel('Reason or note').fill(explanation);
     if (action==='REJECTED') await view.getByRole('combobox',{name:'Rejection reason',exact:true}).selectOption('SYN_VERIFY');
     const response=post(endpoint);
-    await button('Record specimen action').click();
+    await button(actions[action]).click();
     if(action==='REJECTED'||action==='recollect')await view.getByRole('dialog').getByRole('button',{
       name:action==='REJECTED'?'Reject specimen':'Plan replacement specimen',exact:true,
     }).click();
@@ -292,18 +299,18 @@ test('one patient progresses from issued estimate through payment, replacement a
   await record(page,sample.sampleNumber,'REJECTED','/events/REJECTED','Synthetic rejection');
   await record(page,sample.sampleNumber,'recollect','/recollect','Synthetic recollection');
   const selectedSpecimen=page.getByRole('region',{name:'Selected specimen'});
-  const replacementNumber=await selectedSpecimen.getByRole('heading',{level:3}).innerText();
+  const replacementNumber=await selectedSpecimen.getByLabel('Sample number',{exact:true}).innerText();
   expect(replacementNumber).not.toBe(sample.sampleNumber);
   await button('Open original specimen').click();
-  await expect(selectedSpecimen.getByRole('heading',{name:sample.sampleNumber})).toBeVisible();
+  await expect(selectedSpecimen.getByText(sample.sampleNumber,{exact:true})).toBeVisible();
   await button('Open replacement specimen').click();
-  await expect(selectedSpecimen.getByRole('heading',{name:replacementNumber})).toBeVisible();
+  await expect(selectedSpecimen.getByText(replacementNumber,{exact:true})).toBeVisible();
   for (const state of ['COLLECTED','RECEIVED','PROCESSING','PROCESSED'])
     await record(page,replacementNumber,state,'/events/'+state);
-  await button(specimens[1].sampleNumber).click();
+  await openSpecimen(specimens[1].sampleNumber).click();
   for (const state of ['COLLECTED','RECEIVED','PROCESSING','PROCESSED'])
     await record(page,specimens[1].sampleNumber,state,'/events/'+state);
-  await expect(page.getByRole('region',{name:'Selected specimen'})).toContainText('PROCESSED');
+  await expect(page.getByRole('region',{name:'Selected specimen'})).toContainText('Processed');
   await workspace();
   await button('Order history').click();
   await page.getByLabel('Patient identifier').fill(patient);
@@ -490,7 +497,7 @@ test('D-7 grants, restricts and revokes specimen read scope',async({page,browser
     const staff=await employee.newPage();
     await signIn(staff,staffLogin);
     await staff.getByRole('button',{name:'Specimen tracking',exact:true}).click();
-    await expect(staff.getByRole('heading',{name:'Specimens',exact:true})).toBeVisible();
+    await expect(staff.getByRole('heading',{name:'Specimen tracking',exact:true})).toBeVisible();
     await expect(staff.getByRole('button',{name:/^SYN-[A-F\d-]+$/}).first()).toBeVisible();
     const revision=await staff.evaluate(async()=>String((await (await fetch('/api/v1/me')).json()).contextRevision));
     await page.getByRole('button',{name:'Permission restrictions',exact:true}).click();

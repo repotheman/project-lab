@@ -2,6 +2,9 @@ package com.labbuddy.specimen.service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.util.List;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import java.util.Locale;
 import java.util.UUID;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -23,6 +26,22 @@ final class SyntheticSpecimenLabel {
 
     static String barcode(UUID specimen) {
         return specimen.toString().replace("-","").toUpperCase(Locale.ROOT);
+    }
+
+    static byte[] combine(List<byte[]> labels) {
+        if (labels.size()==1) return labels.getFirst();
+        try (var document=new PDDocument(); var output=new ByteArrayOutputStream()) {
+            var merger=new PDFMergerUtility();
+            for (var bytes:labels) {
+                try (var label=Loader.loadPDF(bytes)) {
+                    merger.appendDocument(document,label);
+                }
+            }
+            document.save(output);
+            return output.toByteArray();
+        } catch (IOException failed) {
+            throw new IllegalStateException("Cannot assemble archived labels",failed);
+        }
     }
 
     static byte[] render(String number, UUID specimen, int width, int height, String brand) {

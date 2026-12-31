@@ -15,9 +15,9 @@ Use the independently provisioned disposable branch, authenticated employee and 
 
 ## Specimen tracking
 
-1. Open **Collect sample** from the booking or open **Specimen tracking**. Filter by state, urgency, patient or planning dates in UTC. Select a specimen or scan its barcode.
+1. Open **Collect sample** from the booking or open **Specimen tracking**. Scan the specimen label or search for the patient by name, mobile or patient number. The queue shows authorized patient names, sample labels and custody status. Use the status, urgency and planning date filters to narrow the queue.
 2. Download or print the private specimen label. Select **Reprint label**, re-verify MFA and enter a reason to use the archived label. Check recorded deliveries under **Label history**.
-3. Confirm the patient number and sample number before recording collection or receipt. The patient number is available when your current access permits it.
+3. Check the patient number against the patient’s paperwork. A successful scan confirms the current sample label. When opening a specimen from the queue, enter the number printed on the label. The specimen panel shows the actions available for its current state.
 4. Re-verify MFA for processing or rejection. Choose an approved synthetic rejection reason and record the note. Plan a replacement from a rejected item and collect and receive it under its new identifier.
 5. Review specimen history and follow the original or replacement link. Open the **Laboratory worklist** from the selected specimen to see the associated test requirements.
 

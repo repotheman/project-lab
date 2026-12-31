@@ -13,7 +13,10 @@ import com.labbuddy.specimen.dto.SyntheticSpecimenModels.Scan;
 import com.labbuddy.specimen.dto.SyntheticSpecimenModels.Specimen;
 import com.labbuddy.specimen.dto.SyntheticSpecimenModels.State;
 import com.labbuddy.specimen.repository.SyntheticSpecimenRepository;
+import com.labbuddy.specimen.dto.SyntheticSpecimenModels.Booking;
+import com.labbuddy.specimen.dto.SyntheticSpecimenModels.LabelBatch;
 import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
@@ -39,6 +42,42 @@ public record SyntheticSpecimenService(TenantTransactions tx, SyntheticSpecimenR
             specimens.list(scope,state,sample,order,patient,urgent,from,before,page));
     }
 
+    public List<Booking> bookings(SessionAccess actor, UUID revision, UUID order, UUID patient,
+                                   String query, Boolean urgent, State state, int page) {
+        verifyPage(page);
+        if (query.length()>160) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        return tx.execute(actor,revision,"sample.read",false,scope->{
+            if (!tx.hasPermission(actor,revision,"order.read",false) ||
+                !tx.hasPermission(actor,revision,"patient.read",false))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            return specimens.bookings(scope,order,patient,query.strip(),urgent,state,page,
+                tx.hasPermission(actor,revision,"sample.label",false));
+        });
+    }
+
+    public byte[] labels(SessionAccess actor, UUID revision, UUID key, LabelBatch input) {
+        if (new HashSet<>(input.specimens()).size()!=input.specimens().size())
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"SPECIMEN_DUPLICATE_LABEL");
+        return tx.execute(actor,revision,"sample.label",false,scope->{
+            if (!tx.hasPermission(actor,revision,"sample.read",false))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            specimens.lockOrder(scope,input.order());
+            // Same order-first lock hierarchy as single issuance and cancellation, including retries.
+            for (UUID id:input.specimens()) {
+                if (!find(scope,id).order().equals(input.order()))
+                    throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            input.specimens().stream().sorted().forEach(id->specimens.lock(scope,id));
+            var selected=input.specimens().stream().map(id->eligibleLabel(scope,id)).toList();
+            replay.once(scope,"synthetic-specimen/labels",key,json.writeValueAsBytes(input),()->{
+                for (var specimen:selected) issue(scope,specimen,null);
+                return input.order();
+            });
+            return SyntheticSpecimenLabel.combine(input.specimens().stream()
+                .map(id->specimens.label(scope,id).orElseThrow()).toList());
+        });
+    }
+
     public Specimen detail(SessionAccess actor, UUID revision, UUID id) {
         return tx.execute(actor,revision,"sample.read",false,scope->find(scope,id));
     }
@@ -58,24 +97,29 @@ public record SyntheticSpecimenService(TenantTransactions tx, SyntheticSpecimenR
             specimens.lockOrder(scope,find(scope,id).order());
             specimens.lock(scope,id);
             var specimen=eligibleLabel(scope,id);
-            replay.once(scope,"synthetic-specimen/label/"+id,key,json.writeValueAsBytes(input),()->{
-                boolean archived=specimens.label(scope,id).isPresent();
-                if (archived!=reprint) throw new ResponseStatusException(HttpStatus.CONFLICT,
-                    archived ? "SPECIMEN_REPRINT_REASON_REQUIRED" : "SPECIMEN_LABEL_NOT_ISSUED");
-                if (!archived) {
-                    var template=specimens.template(scope).orElseThrow(()->
-                        new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"SPECIMEN_LABEL_TEMPLATE_MISSING"));
-                    specimens.archiveLabel(scope,id,template,SyntheticSpecimenLabel.render(specimen.sampleNumber(),id,
-                        template.width(),template.height(),template.brand()));
-                }
-                UUID event=specimens.labelEvent(scope,id,reprint,reprint ? input.reason().strip() : null);
-                audit.append(scope,reprint ? "SYNTHETIC_LABEL_REPRINTED" : "SYNTHETIC_LABEL_ISSUED","synthetic_specimen",id);
-                return event;
-            });
+            replay.once(scope,"synthetic-specimen/label/"+id,key,json.writeValueAsBytes(input),
+                ()->issue(scope,specimen,input.reason()));
             return specimens.label(scope,id).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
         };
         return reprint ? tx.executeFreshTotp(actor,revision,"sample.label",false,work)
             : tx.execute(actor,revision,"sample.label",false,work);
+    }
+
+    private UUID issue(Scope scope, Specimen specimen, String reason) {
+        UUID id=specimen.id();
+        boolean reprint=reason!=null;
+        boolean archived=specimens.label(scope,id).isPresent();
+        if (archived!=reprint) throw new ResponseStatusException(HttpStatus.CONFLICT,
+            archived ? "SPECIMEN_REPRINT_REASON_REQUIRED" : "SPECIMEN_LABEL_NOT_ISSUED");
+        if (!archived) {
+            var template=specimens.template(scope).orElseThrow(()->
+                new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT,"SPECIMEN_LABEL_TEMPLATE_MISSING"));
+            specimens.archiveLabel(scope,id,template,SyntheticSpecimenLabel.render(specimen.sampleNumber(),id,
+                template.width(),template.height(),template.brand()));
+        }
+        UUID event=specimens.labelEvent(scope,id,reprint,reprint ? reason.strip() : null);
+        audit.append(scope,reprint ? "SYNTHETIC_LABEL_REPRINTED" : "SYNTHETIC_LABEL_ISSUED","synthetic_specimen",id);
+        return event;
     }
 
     public List<LabelEvent> labelHistory(SessionAccess actor, UUID revision, UUID id, int page) {

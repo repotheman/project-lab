@@ -94,7 +94,10 @@ async function prepareSpecimen(page:Page,reauthenticate:()=>Promise<void>) {
   await button('Find specimen').click();
   expect((await scanned).status()).toBe(200);
   await expect(page.getByRole('region',{name:'Selected specimen'}).getByText(name,{exact:true})).toBeVisible();
+  await expect(page.getByText('Barcode matched this specimen.',{exact:true})).toBeVisible();
+  await expect(page.getByLabel('Confirm sample number')).toHaveCount(0);
   await capture(page,'specimen-collection',page.getByRole('region',{name:'Selected specimen'}).getByRole('heading',{level:3}));
+  await page.getByText('Specimen labels',{exact:true}).click();
   const label=post('/'+sample.id+'/label');
   await button('Download specimen label').click();
   const labelBytes=await (await label).body();
@@ -112,17 +115,24 @@ async function prepareSpecimen(page:Page,reauthenticate:()=>Promise<void>) {
   });
   expect(invalid.status()).toBe(409);
   expect((await invalid.json()).code).toBe('RESULT_SPECIMEN_UNAVAILABLE');
+  await page.getByLabel('Confirm patient number').fill('PAT-WRONG');
+  await button('Record collection').click();
+  await expect(page.getByRole('alert')).toContainText('The patient number does not match');
   async function record(state:string,expected:string) {
-    await page.getByRole('combobox',{name:'Specimen action'}).selectOption(state);
+    const actions:Record<string,string>={COLLECTED:'Record collection',RECEIVED:'Record receipt',
+      PROCESSING:'Start processing',PROCESSED:'Complete processing',REJECTED:'Reject specimen',recollect:'Plan replacement specimen'};
+    const action=page.getByRole('combobox',{name:'Specimen action',exact:true});
+    if(await action.isVisible())await action.selectOption(state);
     await page.getByLabel('Confirm patient number').fill(patientNo);
-    await page.getByLabel('Confirm sample number').fill(sample.sampleNumber);
+    const sampleNumber=page.getByLabel('Confirm sample number');
+    if(await sampleNumber.isVisible())await sampleNumber.fill(sample.sampleNumber);
     if(state==='REJECTED'){
       await page.getByRole('combobox',{name:'Rejection reason',exact:true}).selectOption('SYN_VERIFY');
       await page.getByLabel('Reason or note',{exact:true}).fill('Synthetic collection verification');
     }
     if(state==='recollect')await page.getByLabel('Reason or note',{exact:true}).fill('Synthetic replacement verification');
     const recorded=post(state==='recollect'?'/recollect':'/events/'+state);
-    await button('Record specimen action').click();
+    await button(actions[state]).click();
     if(state==='REJECTED'||state==='recollect')await page.getByRole('dialog').getByRole('button',{
       name:state==='REJECTED'?'Reject specimen':'Plan replacement specimen',exact:true,
     }).click();
@@ -149,9 +159,9 @@ async function prepareSpecimen(page:Page,reauthenticate:()=>Promise<void>) {
   sample=await (await record('recollect','Pending collection')).json();
   expect(sample.sampleNumber).not.toBe(original.sampleNumber);
   await button('Open original specimen').click();
-  await expect(page.getByRole('heading',{name:original.sampleNumber,exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Selected specimen'}).getByText(original.sampleNumber,{exact:true})).toBeVisible();
   await button('Open replacement specimen').click();
-  await expect(page.getByRole('heading',{name:sample.sampleNumber,exact:true})).toBeVisible();
+  await expect(page.getByRole('region',{name:'Selected specimen'}).getByText(sample.sampleNumber,{exact:true})).toBeVisible();
   await record('COLLECTED','Collected');
   await record('RECEIVED','Received');
   await record('PROCESSING','Processing');

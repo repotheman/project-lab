@@ -20,8 +20,8 @@ record ManualResultController(ManualResultService service) {
     List<Task> worklist(@AuthenticationPrincipal SessionAccess actor,@RequestHeader("X-Context-Revision") UUID context,
         @RequestParam(defaultValue="") String q,@RequestParam(required=false) UUID departmentId,
         @RequestParam(required=false) LocalDate from,@RequestParam(required=false) LocalDate through,
-        @RequestParam(required=false) Boolean urgent,@RequestParam(defaultValue="0") int page) {
-        return service.worklist(actor,context,q,departmentId,from,through,urgent,page);
+        @RequestParam(required=false) Boolean urgent,@RequestParam(required=false) Bucket bucket,@RequestParam(defaultValue="0") int page) {
+        return service.worklist(actor,context,q,departmentId,from,through,urgent,page,bucket);
     }
 
     @GetMapping("/worklist/departments")

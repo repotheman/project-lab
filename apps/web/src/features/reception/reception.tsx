@@ -821,7 +821,11 @@ export function Reception({
           confirmed={confirmedReceipt}
           revision={revision}
           patientLabel={patient ? `${patient.fullName} · ${patient.patientNo}` : undefined}
+          patientName={patient?.fullName}
+          patientMeta={patientMeta}
           canReadInvoice={can('invoice.read')}
+          canReadSamples={can('sample.read')}
+          canLabelSamples={can('sample.label')}
           onCollectPayment={onOpenBilling ? invoiceId => onOpenBilling({ invoiceId }) : undefined}
           onCollectSample={onOpenSpecimens}
           onNewBooking={startNewBooking}

@@ -59,7 +59,7 @@ class SecurityConfiguration {
                 .requestMatchers(HttpMethod.POST,"/api/v1/reception/synthetic/orders/{id}/cancel",
                     "/api/v1/reception/synthetic/orders/{id}/cancel/approval").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/reception/synthetic/specimens/{id}/recollect",
-                    "/api/v1/reception/synthetic/specimens/{id}/label").authenticated()
+                    "/api/v1/reception/synthetic/specimens/{id}/label","/api/v1/reception/synthetic/specimens/labels").authenticated()
                 .requestMatchers(HttpMethod.POST,"/api/v1/patients","/api/v1/patients/search","/api/v1/doctors").authenticated()
                 .requestMatchers(HttpMethod.PATCH,"/api/v1/patients/{id}").authenticated()
                 .requestMatchers(HttpMethod.GET,"/api/v1/catalog/departments","/api/v1/catalog/tests").authenticated()
